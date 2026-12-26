@@ -226,6 +226,10 @@ class Beside:
         its = store.q("SELECT id, deck FROM cards WHERE front = ?", (front,)).fetchone()
         store.update_text(its["id"], front, back, its["deck"])
 
+    def _delete(self, front: str):
+        store = self._its.store
+        store.delete([r[0] for r in store.q("SELECT id FROM cards WHERE front = ?", (front,)).fetchall()])
+
     def _round(self):
         done = self._its.sync() if self._its.step.on else self._its.turn_on(self.dropbox.folder)
         return {"changed": sorted(done.changed), "waiting": done.waiting, "others": [c.name for c in done.others]}
@@ -270,6 +274,14 @@ class Beside:
                 self.dropbox._delete(path)
             else:
                 self.dropbox._put({"path": path}, base64.b64decode(data))
+
+    def _read(self) -> dict[str, str]:
+        """Everything that's in Dropbox: {a path: what's in it}."""
+        out = {}
+        for path in self.dropbox.files():
+            with open(self.dropbox._path(path), "rb") as f:
+                out[path] = base64.b64encode(f.read()).decode()
+        return out
 
     def _mend(self):
         """Nothing fails any more."""

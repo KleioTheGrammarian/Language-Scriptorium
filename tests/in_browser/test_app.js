@@ -163,6 +163,59 @@ export const tests = {
     same((await desk('files')).filter(f => /Phone-.*index/.test(f)).length, 1);
   },
 
+  async 'or through a folder, which another app keeps the same'() {
+    const its = frame.contentWindow, root = await its.navigator.storage.getDirectory(), folder = await root.getDirectoryHandle('chosen folder', { create: true });
+    /** What such an app does: the folder on the computer (which is Dropbox's here) and the phone's come to the same. */
+    const carry = async (up = false) => {
+      if (up) {
+        const files = {}, walk = async (dir, path) => { for await (const [name, x] of dir.entries()) if (x.kind === 'directory') await walk(x, `${path}/${name}`); else files[`${path}/${name}`] = btoa(String.fromCharCode(...new Uint8Array(await (await x.getFile()).arrayBuffer()))); };
+        await walk(folder, '');
+        await desk('put', { files });
+      } else for (const [path, data] of Object.entries(await desk('read'))) {
+        let to = folder;
+        const names = path.split('/').filter(Boolean), last = names.pop();
+        for (const n of names) to = await to.getDirectoryHandle(n, { create: true });
+        const w = await (await to.getFileHandle(last, { create: true })).createWritable();
+        await w.write(Uint8Array.from(atob(data), c => c.charCodeAt(0)));
+        await w.close();
+      }
+    };
+    await click('More', () => $('[data-tab=more]'));
+    await click('Phone and computer', () => button('Phone and computer'));
+    await click('disconnect', () => button('Disconnect'));
+    await click('really', () => button('Really disconnect?'));
+    await desk('card', { front: 'ἡ νῆσος', back: 'island' });
+    await desk('round');
+    await carry();
+    its.showDirectoryPicker = async () => folder;
+    await click('choose it', () => button('Choose the folder'));
+    await until('in step', () => /In step with Desk/.test(said()) && /“chosen folder”/.test(said()) && !button('Do it now').disabled && !$('main [role=status] .note'));
+    await decks(3, 1);
+    await click('a card of somebody’s own', () => button('Add a card'));
+    await until('its two sides', () => $('#f-front') && $('#f-back'));
+    [$('#f-front').value, $('#f-back').value] = ['ὁ ποταμός', 'river'];
+    await click('add it', () => button('Add it'));
+    await until('that it is saved', () => /Saved: ὁ ποταμός/.test(said()));
+    await click('More', () => $('[data-tab=more]'));
+    await click('Phone and computer', () => button('Phone and computer'));
+    await stepped();
+    await carry(true);
+    await desk('round');
+    same((await desk('cards')).map(c => c[1]).sort(), ['horse', 'island', 'river', 'way', 'word']);
+    await open();
+    await click('More', () => $('[data-tab=more]'));
+    await click('Phone and computer', () => button('Phone and computer'));
+    await until('that it still knows the folder', () => /“chosen folder”/.test(said()), 60);
+    await click('stop', () => button('Don’t use it any more'));
+    await click('really', () => button('Really stop using it?'));
+    await click('Dropbox again', () => button('Connect Dropbox'));
+    await until('back, and in step', () => /In step with Desk/.test(said()) && /It’s connected/.test(said()), 90);
+    for (const front of ['ἡ νῆσος', 'ὁ ποταμός']) await desk('delete', { front });
+    await desk('round');
+    await stepped();
+    await decks(2, 1);
+  },
+
   async 'what is done on the one comes to the other'() {
     await click('Train', () => $('[data-tab=train]'));
     await click('a card of somebody’s own', () => button('Add a card'));

@@ -137,12 +137,12 @@ function today() {
   const day = el('div', {}, duty(app.day)), days = daysSince();
   if (app.ready) app.dayNow().then(() => fill(day, duty(app.day)), () => {});
   out.push(day, goOn());
-  if (app.day?.total && days > 7 && !app.step.dropbox) {
+  if (app.day?.total && days > 7 && !app.step.dropbox && !app.step.folder) {
     out.push(el('div.card', {}, el('h2', {}, 'Save a copy of your cards'), el('p', {}, `They’re only on this phone. The last copy was ${days} days ago.`),
       el('button', { onclick: () => app.go({ at: 'copies' }) }, 'Save one')));
   }
-  if (app.step.older || app.step.lost) {
-    out.push(el('div.card', {}, el('h2', {}, 'This phone isn’t in step with your computer'), el('p', {}, app.step.older ? 'An older copy of your cards was put back. Say what is to count.' : 'Dropbox wants you to sign in again.'),
+  if (app.step.older || app.step.lost || app.step.barred) {
+    out.push(el('div.card', {}, el('h2', {}, 'This phone isn’t in step with your computer'), el('p', {}, app.step.older ? 'An older copy of your cards was put back. Say what is to count.' : app.step.barred ? 'The app has to be allowed to use the folder again.' : 'Dropbox wants you to sign in again.'),
       el('button', { onclick: () => app.go({ at: 'together', tab: 'more' }) }, 'Look at it')));
   }
   if (app.ready && none) {
@@ -209,7 +209,7 @@ const STEP = 5 * 60e3;
 let stepped = 0;
 /** Keep in step with a computer, if it's through Dropbox and this is a good moment: not while cards are being answered. */
 function keepStep() {
-  if (!app.ready || !app.step.dropbox || now.at === 'review' && document.visibilityState === 'visible') return;
+  if (!app.ready || !(app.step.dropbox || app.step.folder && !app.step.barred) || now.at === 'review' && document.visibilityState === 'visible') return;
   stepped = Date.now();
   send('step').catch(() => { /* (the page about it says what's wrong) */ });
 }
@@ -245,7 +245,7 @@ listen(({ pack: its, here, elsewhere, texts, gone, reading, catalogue, step, car
   if (step) {
     const was = app.step;
     app.step = step;
-    if (now.at === 'today' && (was.older !== step.older || was.lost !== step.lost)) redraw();
+    if (now.at === 'today' && (was.older !== step.older || was.lost !== step.lost || was.barred !== step.barred)) redraw();
   }
   if (cards) { tellAhead(); app.dayNow().then(() => { if (AFTER_STEP.includes(now.at)) redraw(); }, () => {}); }
   if (gone) app.gone(texts);
