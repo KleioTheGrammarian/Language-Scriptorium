@@ -126,7 +126,7 @@ input::placeholder { font-family: var(--sans); font-size: 1rem; color: var(--mut
 .whole { --tabs: 0px; }
 .whole #tabs { display: none; }
 .whole main { padding-bottom: 0; }
-.review { height: calc(100dvh - env(safe-area-inset-top)); display: flex; flex-direction: column; }
+.review { height: calc(min(100dvh, var(--room, 100dvh)) - env(safe-area-inset-top)); display: flex; flex-direction: column; }
 .r-top { flex: none; display: flex; align-items: center; min-height: 3.2rem; }
 .r-top button.icon:first-child { margin-left: -.7rem; }
 .r-where { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

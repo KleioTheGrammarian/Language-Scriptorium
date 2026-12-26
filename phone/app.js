@@ -194,6 +194,8 @@ document.addEventListener('visibilitychange', () => {        // (it may be anoth
   if (document.visibilityState === 'visible' && app.ready && ['today', 'train'].includes(now.at)) redraw();
 });
 history.scrollRestoration = 'manual';
+// (an iPhone's page stays as high as it was when the keyboard comes up, and only what can be seen of it gets smaller)
+visualViewport?.addEventListener('resize', () => document.documentElement.style.setProperty('--room', `${visualViewport.height}px`));
 tabs.append(...Object.entries(TABS).map(([name, title]) => el('button', { 'data-tab': name, onclick: () => tab(name) }, icon(name), title)));
 app.begun = new Promise(() => {});
 show(history.state ?? { at: 'today', tab: 'today', deep: 0 });
