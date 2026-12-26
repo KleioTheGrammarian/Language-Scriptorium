@@ -24,7 +24,10 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 import zipfile
+
+from tests.in_browser.dropbox import Beside
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -85,6 +88,14 @@ class Server(http.server.ThreadingHTTPServer):
         super().__init__(("127.0.0.1", 0), Handler)
         self.names, self.at_once, self.stored, self.program, self.came = names, at_once, stored, program(), queue.Queue()
         self.app, self.off = app, False                     # the folder with the phone app; whether it can't be reached any more
+        self.folder, self.besides, self.lock = tempfile.TemporaryDirectory(ignore_cleanup_errors=True), {}, threading.Lock()
+
+    def beside(self, name: str) -> Beside:
+        """The Dropbox of a file of tests, and the computer that uses it too (dropbox.py)."""
+        with self.lock:
+            if name not in self.besides:
+                self.besides[name] = Beside(os.path.join(self.folder.name, name))
+            return self.besides[name]
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -98,9 +109,24 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _beside(self, status: int, headers: dict[str, str], data: bytes):
+        """What Dropbox says. 0: nothing, as the connection is lost."""
+        if not status:
+            self.close_connection = True
+            return
+        self.send_response(status)
+        for name, value in {"Content-Length": str(len(data)), **headers}.items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_GET(self):
-        path = self.path.split("?")[0].lstrip("/")
-        if path == "program.zip":
+        path, _, asked = self.path.partition("?")
+        path = path.lstrip("/")
+        if path.startswith("dropbox/"):
+            _, name, what = path.split("/", 2)
+            self._beside(*self.server.beside(name).get(what, dict(urllib.parse.parse_qsl(asked))))
+        elif path == "program.zip":
             self._send(self.server.program, "application/zip")
         elif path == "what.json":
             self._send(json.dumps({"names": self.server.names, "atOnce": self.server.at_once, "pyodide": PYODIDE,
@@ -119,6 +145,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         said = self.rfile.read(int(self.headers["Content-Length"]))
+        if self.path.startswith("/dropbox/"):
+            _, _, name, what = self.path.split("/", 3)
+            self._beside(*self.server.beside(name).post(what, self.headers, said))
+            return
+        if self.path.startswith("/desk/"):
+            self._send(json.dumps(self.server.beside(self.path[6:]).desk(json.loads(said))).encode(), "application/json")
+            return
         if self.path == "/off":
             self.server.off = True
         else:
@@ -136,7 +169,8 @@ def phone_app(to: str) -> str:
     data, out = os.path.join(to, "data"), os.path.join(to, "app")
     os.makedirs(data)
     phone_data.make(data)
-    build(out, data)
+    at = {x: f"/dropbox/app/{x}" for x in ("www", "api", "content")}
+    build(out, data, dropbox={"key": "test", "name": "Scriptorium", "at": at})
     return out
 
 

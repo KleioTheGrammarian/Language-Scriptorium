@@ -1,13 +1,14 @@
 // Python with Scriptorium's core, the files in the phone's own storage, and the downloads. The page sends {id, does, ...} and gets
 // {id, ok} or {id, no: what went wrong}. What it isn't waiting for comes without an id: {pack: how a download is getting on}, and
 // {elsewhere: true} when another window has taken the files over.
+import { Dropbox } from './dropbox.js';
 import { Files } from './files.js';
 import { mount } from './mount.js';
 
 const PYODIDE = new URL('python/', import.meta.url).href, FOLDER = 'scriptorium';
 const others = new BroadcastChannel('scriptorium'), pause = ms => new Promise(done => setTimeout(done, ms));
 const later = new Map();                               // questions whose answer takes a while: their numbers, and who waits for it
-let files, py, seen, ask, goOn, said, letGo, packs = [], due = 0;
+let files, py, seen, ask, goOn, said, letGo, packs = [], due = 0, dropbox = null;
 
 // ---------------------------------------------------------------- the files
 /** Only one window can have the files. `take`: have the others give them up. */
@@ -246,6 +247,86 @@ async function downloads() {
   busy = false;
 }
 
+// ---------------------------------------------------------------- in step with a computer
+/** The phone's own folder for it, as dropbox.js wants it. */
+const step = {
+  /** What's in a file, or nothing; or only whether it's there. */
+  get(path, only = false) {
+    const f = files.find(`step/${path}`);
+    if (only || !f) return f ? true : null;
+    const b = new Uint8Array(f.size);
+    files.read(f, b, 0);
+    return b;
+  },
+  put(path, bytes) {
+    const names = `step/${path}`.split('/'), name = names.pop();
+    let up = files.root;
+    for (const n of names) up = up.folder.get(n) ?? files.makeFolder(up, n);
+    const f = files.make(up, `${name}.new`);
+    files.write(f, bytes, 0);
+    files.save(f);
+    if (up.folder.has(name)) { files.move(f, up, name); seen.changed(`step/${path}`); } else files.move(f, up, name);
+  },
+  list: folder => [...files.find(`step/${folder}`)?.folder?.keys() ?? []].filter(n => /^[0-9a-f]{64}$/.test(n)),
+  /** A file, or a folder with all that's in it. */
+  remove(path) {
+    const its = files.find(`step/${path}`);
+    if (!its) return;
+    for (const name of [...its.folder?.keys() ?? []]) step.remove(`${path}/${name}`);
+    files.remove(its);
+    seen.changed(`step/${path}`);
+  },
+};
+let stepping = null, turn = Promise.resolve(), trouble = '', older = false;
+/** What has to do with the folder is done one after the other. */
+const inTurn = fn => { const its = turn.then(fn); turn = its.catch(() => {}); return its; };
+const ITS_TURN = ['step_look', 'step_begin', 'step_off', 'step_file', 'step_bring', 'go_back'];
+
+/** Tell the page how it stands. */
+const stepNews = (more = {}) => postMessage({ step: { dropbox: dropbox.on, can: dropbox.can, trouble, older, ...more } });
+
+/** Bring what the others have written to Dropbox. Whether there was anything. */
+async function bringStep(mine) {
+  let came = false;
+  for (let tries = 1; tries < 4; tries++) {
+    await dropbox.look();
+    came = await dropbox.bring(mine, (n, all) => stepNews({ busy: `Bringing what’s new: ${n} of ${all}…` })) || came;
+    await files.settle();
+    if (!dropbox.missed) break;
+    await pause(1000 * tries);
+  }
+  return came;
+}
+
+/** Cards, marks or texts of somebody's own have come from another device. */
+function stepCame(done) { if (done?.changed?.length) { postMessage({ cards: done.changed }); readUnread(); } }
+
+/** Once round: bring what the others have written, put it together with what's here, and send what's new. Asked for again meanwhile,
+ * it's the same round. always: also if nothing seems to have changed. back: what to do with older cards (Together.step_round). */
+function keepStep({ always = false, back = '' } = {}) {
+  return stepping ??= inTurn(async () => {
+    const its = asked('step_state');
+    if (!its.on) return null;
+    let done = null;
+    try {
+      stepNews({ busy: 'Looking what’s new…' });
+      const came = dropbox.on && await bringStep(its.mine);
+      if (came || its.changed || always || back || older) {
+        stepNews({ busy: 'Putting it together…' });
+        done = await answered('step_round', { back });
+        older = !!done.older;
+        stepCame(done);
+      }
+      if (dropbox.on && !older) await dropbox.give(its.mine, (n, all) => stepNews({ busy: `Sending what’s new: ${n} of ${all}…` }));
+      trouble = '';
+      return done ?? {};
+    } catch (e) {
+      trouble = e.message;
+      throw e;
+    } finally { if (files) await files.settle(); }
+  }).finally(() => { stepping = null; stepNews(); });
+}
+
 // ---------------------------------------------------------------- what the page can ask for
 const does = {
   async begin({ take }) {
@@ -255,16 +336,18 @@ const does = {
     const listed = Promise.all(['dictionaries', 'texts'].map(x => fetch(`${x}/all.json`).then(r => r.json()))).then(([its, texts]) => [...its, ...textPacks(texts)]);
     [py, files, packs] = await Promise.all([python(), root.getDirectoryHandle(FOLDER, { create: true }).then(d => Files.open(d)), listed]);
     seen = mount(py.FS, files, '/data');
+    dropbox = new Dropbox(await fetch('dropbox.json').then(r => r.json()), { get: () => list('dropbox.json'), set: its => write('dropbox.json', its) }, step);
     const phone = py.runPython("from scriptorium.phone.asked import Phone; Phone('/data')");
     [ask, goOn, said] = [phone.ask, phone.go_on, phone.said];
     const { version, here } = asked('start');
     beside();
     await files.settle();
     if (Object.values(here).some(x => x.length)) readUnread();
-    return { version, here, packs: packs.map(state), took: performance.now() - t };
+    return { version, here, packs: packs.map(state), took: performance.now() - t, step: { dropbox: dropbox.on, can: dropbox.can } };
   },
   async ask({ what, its, id }) {
-    const answer = await answered(what, its, sofar => postMessage({ id, sofar }));
+    const now = () => answered(what, its, sofar => postMessage({ id, sofar })), answer = await (ITS_TURN.includes(what) ? inTurn(now) : now());
+    if (what === 'step_begin') stepCame(answer);
     if (what === 'go_back') readUnread();              // (the cards of a computer can have texts of somebody's own with them)
     return answer;
   },
@@ -320,6 +403,20 @@ const does = {
     if (pack.kind !== 'text') itsThere(pack);
     if (pack.kind === 'text') postMessage({ texts: pack.urn, gone: true });
   },
+  /** Once round, now. */
+  step: its => keepStep(its),
+  /** Somebody comes back from Dropbox with a code: what's there is brought at once, so that it can be looked at. */
+  async dropbox(its) {
+    try {
+      await dropbox.connect(its);
+      if (asked('step_state').on) await keepStep({ always: true });
+      else await inTurn(() => bringStep(''));
+      trouble = '';
+    } finally { await files.settle(); stepNews(); }
+  },
+  /** Bring what's in Dropbox, before it's put together the first time. */
+  async there() { try { await inTurn(() => bringStep('')); trouble = ''; } finally { stepNews(); } },
+  async undropbox() { await dropbox.disconnect(); await files.settle(); stepNews(); },
   async room() { return { ...await navigator.storage.estimate(), kept: await navigator.storage.persisted() }; },
 };
 

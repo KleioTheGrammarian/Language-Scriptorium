@@ -18,7 +18,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from scriptorium.core import look, sync
+from scriptorium.core import look, sync, sync_file
 from scriptorium.notebook.in_step import Done
 from scriptorium.ui import in_step, two_computers
 from scriptorium.ui.in_step import Keeper
@@ -431,7 +431,7 @@ class SettingsTest(Case):
 
     def test_off(self):
         part = self.part(self.a)
-        self.assertEqual([b.cget("text") for b in self.buttons(part)], ["Choose the folder…"])
+        self.assertEqual([b.cget("text") for b in self.buttons(part)], ["Choose the folder…", "Open a file from your phone…"])
         self.assertIn("two computers", part.said.cget("text"))
 
     def test_the_first_computer(self):
@@ -448,6 +448,44 @@ class SettingsTest(Case):
         self.assertTrue(self.a.keeper.step.on)
         self.assertIn("No other computer has used the folder yet", part.said.cget("text"))
         self.assertIn("Stop", [b.cget("text") for b in self.buttons(part)])
+
+    def test_a_file_from_the_phone_and_one_for_it(self):
+        there = Desk(os.path.dirname(self.shared), "Phone", ())
+        there.card("ὁ λόγος", "word")
+        there.turn_on(os.path.join(there.dir, "step"))
+        path, back = os.path.join(there.dir, "its.zip"), os.path.join(there.dir, "back.zip")
+        sync_file.pack(there.step.folder, there.step.me[0], path)
+        self.a.store.add("νόμος", "law", "Greek")
+        notes = os.path.join(self.a.dir, "notes")
+        os.makedirs(notes)
+        with open(os.path.join(notes, "Laws.md"), "w", encoding="utf-8") as f:
+            f.write("νόμος")
+        part = self.part(self.a)
+        with mock.patch.object(two_computers.filedialog, "askopenfilename", return_value=path):
+            self.press(part, "Open a file from your phone…")
+        window = next(w for w in self.root.winfo_children() if isinstance(w, tk.Toplevel))
+        self.settle(self.a)
+        self.assertIn("Phone", self.said(window))
+        self.assertFalse(self.a.keeper.step.on)                                     # (nothing's done yet)
+        self.press(window, "Put them together")
+        self.settle(self.a)
+        self.assertEqual(self.a.fronts(), {"ὁ λόγος", "νόμος"})
+        self.assertIn("In step with Phone", part.said.cget("text"))
+        self.assertTrue(self.a.keeper.step.folder.startswith(self.a.dir))
+        self.assertEqual(os.listdir(notes), ["Laws.md"])                            # (the phone has no notes, and says nothing of them)
+        with mock.patch.object(two_computers.filedialog, "asksaveasfilename", return_value=back), \
+                mock.patch.object(two_computers.messagebox, "showinfo") as said:
+            self.press(part, "Save a file for it…")
+            self.settle(self.a)
+        self.assertIn("It's saved", said.call_args.args[1])
+        self.assertEqual([c.name for c in sync_file.unpack(back, there.step.folder, there.step.me[0])], ["Desk"])
+        there.sync()
+        self.assertEqual({r[0] for r in there.store.q("SELECT front FROM cards")}, {"ὁ λόγος", "νόμος"})
+        with mock.patch.object(two_computers.filedialog, "askopenfilename", return_value=back), \
+                mock.patch.object(two_computers.messagebox, "showerror") as said:
+            self.press(part, "Open a file from your phone…")
+        self.assertIn("from this device itself", said.call_args.args[1])
+        there.stop()
 
     def test_the_second_shows_what_would_be_put_together(self):
         self.a.store.add("λόγος", "word", "Greek")
@@ -562,7 +600,7 @@ class SettingsTest(Case):
         with mock.patch.object(two_computers.messagebox, "askyesno", return_value=True):
             self.press(part, "Stop")
         self.assertFalse(self.b.keeper.step.on)
-        self.assertEqual([b.cget("text") for b in self.buttons(part)], ["Choose the folder…"])
+        self.assertEqual([b.cget("text") for b in self.buttons(part)], ["Choose the folder…", "Open a file from your phone…"])
 
     def test_a_backup_put_back(self):
         self.on()

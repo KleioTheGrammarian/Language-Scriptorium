@@ -155,6 +155,11 @@ class Reading:
         cov = yield from self._vocab.covering(urn)
         return {"words": cov.pct(KNOWN_FROM, tokens=True), "cards": cov.pct(1, tokens=True)}
 
+    def changed(self) -> None:
+        """Your cards or your marks aren't what they were: another device has changed them."""
+        self._text = self._parsed = None
+        self._vocab.refresh()
+
     # ------------------------------------------------------------ a page
     def page(self, urn: str, page: int = -1, scan: bool = False, ahead: bool = False) -> dict:
         """A page of a text, or with none given, the one you were on: its rows, each word with what colours it, and your

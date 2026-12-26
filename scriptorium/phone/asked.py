@@ -11,6 +11,7 @@ from scriptorium.phone.cards import Cards
 from scriptorium.phone.catalogue import Catalogue
 from scriptorium.phone.reading import Reading
 from scriptorium.phone.searching import Searching
+from scriptorium.phone.together import Together
 from scriptorium.phone.uses import Uses
 from scriptorium.phone.words import Words
 from scriptorium.texts.dictionaries import Lexicon
@@ -34,6 +35,9 @@ LIBRARY = ("authors", "browse", "bands", "text", "recommended", "hide", "bring_b
 READING = ("where", "read_in", "look_at", "own", "keep_own", "read_own", "unread", "forget_own")
 SEARCH = ("can_ask", "search", "places")
 USES = ("family", "used", "rare")                        # (of Uses)
+# and about keeping in step with a computer, of Together
+TOGETHER = ("step_state", "step_name", "step_look", "step_begin", "step_off", "step_round", "step_file", "step_bring", "step_kept",
+            "step_forget")
 
 
 class Phone:
@@ -47,7 +51,7 @@ class Phone:
         self.reading = Reading(folder, library, self.cards, lex)
         self.catalogue = Catalogue(folder, self.reading)
         self.by_itself, self.searching = ByItself(folder, self.catalogue), Searching(self.reading, self.words)
-        self.uses = Uses(folder, self.reading)
+        self.uses, self.together = Uses(folder, self.reading), Together(folder, self.reading)
         self._later, self._said = 0, []                 # answers that take a while: how many there were, and those that are ready
         self.questions: dict[str, Callable] = {
             "start": self.start,
@@ -58,7 +62,8 @@ class Phone:
             "entry": self.words.entry,
         } | {name: getattr(self.cards, name) for name in CARDS} | {name: getattr(self.reading, name) for name in TEXTS} | {
             name: getattr(whose, name) for whose, names in (
-                (self.catalogue, LIBRARY), (self.by_itself, READING), (self.searching, SEARCH), (self.uses, USES))
+                (self.catalogue, LIBRARY), (self.by_itself, READING), (self.searching, SEARCH), (self.uses, USES),
+                (self.together, TOGETHER))
             for name in names}
 
     def start(self) -> dict:

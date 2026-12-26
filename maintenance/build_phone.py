@@ -385,8 +385,9 @@ def fonts() -> str:
     return "\n".join(out) + "\n"
 
 
-def build(out: str = OUT, data: str = "", python: str = PYTHON) -> str:
-    """The app in a folder. What it's called: a number that changes whenever anything in it does."""
+def build(out: str = OUT, data: str = "", python: str = PYTHON, dropbox: dict | None = None) -> str:
+    """The app in a folder. What it's called: a number that changes whenever anything in it does. dropbox: for the tests, what
+    to have in place of phone/dropbox.json."""
     if os.path.isdir(out) and os.listdir(out) and not os.path.exists(os.path.join(out, MADE)):
         sys.exit(f"{out} has something else in it")
     os.makedirs(out, exist_ok=True)
@@ -400,11 +401,14 @@ def build(out: str = OUT, data: str = "", python: str = PYTHON) -> str:
         path = os.path.join(PHONE, name)
         if name == "fonts":
             shutil.copytree(path, os.path.join(out, name))
-        elif name.endswith((".js", ".html", ".css", ".webmanifest")) and name != "sw.js":
+        elif (name.endswith((".js", ".html", ".css", ".webmanifest")) or name == "dropbox.json") and name != "sw.js":
             with open(path, encoding="utf-8") as f, open(os.path.join(out, name), "w", encoding="utf-8", newline="\n") as g:
                 g.write(f.read())
         elif name.endswith(".png"):
             shutil.copy(path, os.path.join(out, name))
+    if dropbox:
+        with open(os.path.join(out, "dropbox.json"), "w", encoding="utf-8", newline="\n") as f:
+            json.dump(dropbox, f)
     with open(os.path.join(out, ".gitattributes"), "w", encoding="utf-8", newline="\n") as f:
         f.write("# What's here must arrive as it is, to the byte: the app checks what it adds up to\n* -text\n")
     with open(os.path.join(out, "fonts.css"), "w", encoding="utf-8", newline="\n") as f:

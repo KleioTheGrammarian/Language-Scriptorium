@@ -1,5 +1,6 @@
-"""Settings → Two computers: turning it on (JoinWindow shows first what would be put together), how it stands, and the
-things that were changed on two computers at once (ChangedTwice). ui/in_step.py does the work."""
+"""Settings → Two computers: turning it on (JoinWindow shows first what would be put together), how it stands, the things that
+were changed on two computers at once (ChangedTwice), and the files that the phone app makes and opens. ui/in_step.py does the
+work."""
 from __future__ import annotations
 
 import os
@@ -8,7 +9,7 @@ import tkinter as tk
 from datetime import datetime
 from tkinter import filedialog, messagebox, ttk
 
-from scriptorium.core import sync
+from scriptorium.core import sync, sync_file
 from scriptorium.core.scheduler import format_gap
 from scriptorium.notebook.files import title
 from scriptorium.ui import keys
@@ -24,6 +25,8 @@ COUNTS = {"cards": "Cards", "answers": "Answers", "notes": "Highlights and their
 KINDS = {"cards": "Card", "notes": "Note on a text", "written": "Written in Production", "translations": "Your translation",
          "pages": "Manuscript page you typed", "cutouts": "Cutout's name", "own": "Text of your own"}
 PARTS = {"front": "front", "back": "back", "hint": "hint"}
+PHONE = "phone"                         # the folder among your data where the phone's files go, if there's no shared one
+ZIP = [("Files from Scriptorium", "*.zip")]
 
 
 def names(those: list[str]) -> str:
@@ -83,7 +86,9 @@ class TwoComputers(tk.Frame):
             return ("If you use Scriptorium on two computers, it can keep them in step: your cards and answers, notes and "
                     "graphs, highlights, quotes, cutouts, what you've finished and your own texts. Choose a "
                     "folder that both can see, such as one in OneDrive or Dropbox, or on a USB stick, and do the same on the other computer. It's all kept in that "
-                    "folder and goes nowhere else.", [("", [choose])])
+                    "folder and goes nowhere else.",
+                    [("", [choose]), ("With the phone app you can also do it by hand: make a file there, and open it here.",
+                                      [("Open a file from your phone…", self.open_file, "normal")])])
         if keeper.said == "older":
             return ("Your cards here are older than what this computer last put in the folder, so a backup was probably put "
                     "back. Nothing is done till you say which you want.",
@@ -104,6 +109,9 @@ class TwoComputers(tk.Frame):
                          "change counts, and the other one is kept for you to look at.",
                          [("Look…", lambda: ChangedTwice(self.app, self.winfo_toplevel(), self.show), "normal")]))
         rows += [(note, []) for note in self.about_notes()]
+        rows.append(("The phone app, if it doesn't use this folder through Dropbox, takes part with files that you carry over.",
+                     [("Open a file from your phone…", self.open_file, "normal"),
+                      ("Save a file for it…", self.save_file, "normal")]))
         return self.how_it_stands() + f"\n{step.folder}", rows
 
     def about_notes(self) -> list[str]:
@@ -173,6 +181,43 @@ class TwoComputers(tk.Frame):
                                "computer. You can turn it on again at any time.", parent=self.winfo_toplevel()):
             self.keeper.step.turn_off()
             self.show()
+
+    def open_file(self) -> None:
+        """A file that the phone made: what's in it goes in the folder. Without one, it's in a folder among your data."""
+        top, step = self.winfo_toplevel(), self.keeper.step
+        path = filedialog.askopenfilename(parent=top, title="A file from your phone", filetypes=ZIP)
+        if not path:
+            return
+        chosen = step.folder if step.on else os.path.join(self.app.dir, PHONE)
+        try:
+            sync_file.unpack(path, sync.the_folder(chosen), step.me[0])
+        except sync_file.NotOne as e:
+            messagebox.showerror(TITLE, str(e), parent=top)
+        except OSError as e:
+            messagebox.showerror(TITLE, f"That didn't work: {e.strerror or e}", parent=top)
+        else:
+            if step.on:
+                self.keeper.now()
+            else:
+                JoinWindow(self.app, top, chosen, self.show)
+
+    def save_file(self) -> None:
+        """A file with what's on this computer, for the phone. What's been done till now is written down first."""
+        name = f"Scriptorium, {sync.safe_name(self.keeper.step.me[1])} {time.strftime('%Y-%m-%d %H.%M')}.zip"
+        path = filedialog.asksaveasfilename(parent=self.winfo_toplevel(), title="A file for your phone", initialfile=name,
+                                            defaultextension=".zip", filetypes=ZIP)
+        if path:
+            self.keeper.now(then=lambda: self._save(path))
+
+    def _save(self, path: str) -> None:
+        step, top = self.keeper.step, self.winfo_toplevel() if self.winfo_exists() else self.app.root
+        try:
+            sync_file.pack(step.folder, step.me[0], path)
+        except OSError as e:
+            messagebox.showerror(TITLE, f"The file couldn't be saved: {e.strerror or e}", parent=top)
+            return
+        messagebox.showinfo(TITLE, "It's saved. Send it to your phone, and open it in the app: More → Phone and computer → Open "
+                            "one from there.", parent=top)
 
     def older(self, back: str) -> None:
         """Say what to do now that a backup was put back."""

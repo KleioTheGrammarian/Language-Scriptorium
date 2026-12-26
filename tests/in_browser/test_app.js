@@ -34,6 +34,22 @@ async function find(text) {
 
 const click = async (about, fn) => (await until(about, fn)).click();
 const button = text => all('button').find(b => b.innerText.includes(text));
+/** Something is done on a computer beside the phone, or with its Dropbox (dropbox.py). */
+const desk = (does, its = {}) => fetch('/desk/app', { method: 'POST', body: JSON.stringify({ does, ...its }) }).then(r => r.json());
+const give = (field, file) => { const its = new DataTransfer(); its.items.add(file); field.files = its.files; field.dispatchEvent(new Event('change')); };
+/** What's done now has been put together with what's in Dropbox. trouble: something will be said of it. */
+async function stepped(trouble = false) {
+  await click('do it now', () => button('Do it now') && !button('Do it now').disabled && button('Do it now'));
+  await until('that it begins', () => button('Do it now').disabled || $('[role=status] .note'));
+  await until('that it is done', () => button('Do it now') && !button('Do it now').disabled && !$('main [role=status] .note:not(.wrong)'));
+  if (!trouble) same($('main .wrong')?.innerText, undefined);
+}
+
+/** Train shows as many cards in the two decks. */
+async function decks(greek, mine) {
+  await click('Train', () => $('[data-tab=train]'));
+  await until(`${greek} and ${mine} cards`, () => new RegExp(`\\nGreek\\s[^\\n]*\\b${greek} cards?\\s+My words\\s[^\\n]*\\b${mine} cards?\\s`).test(said()));
+}
 
 export const tests = {
   async 'it starts, and offers the dictionaries'() {
@@ -103,6 +119,87 @@ export const tests = {
     await click('use it', () => button('Replace the cards here'));
     await click('really', () => button('Really replace them?'));
     await until('Train', () => /1 card answered/.test(said()));
+  },
+
+  async 'a file is carried to a computer, and one back'() {
+    await desk('card', { front: 'ἡ ὁδός', back: 'way' });
+    await click('More', () => $('[data-tab=more]'));
+    await click('Phone and computer', () => button('Phone and computer'));
+    await until('what it would be called', () => $('#t-name')?.value === 'Phone');
+    await click('make a file', () => button('Make a file for your computer'));
+    const link = await until('the file', () => $('a[download]')), bytes = new Uint8Array(await (await fetch(link.href)).arrayBuffer());
+    same(/^Scriptorium, Phone .+\.zip$/.test(link.download), true, link.download);
+    await desk('round');
+    same(await desk('open', { data: btoa(String.fromCharCode(...bytes)) }), ['Phone']);
+    same((await desk('round')).others, ['Phone']);
+    same((await desk('cards')).map(c => c[1]), ['way', 'word']);
+    const its = Uint8Array.from(atob(await desk('file')), c => c.charCodeAt(0));
+    await until('it is on', () => /It’s on. No computer has joined yet/.test(said()));
+    give($('input[type=file]'), new File([its.slice(0, its.length - 200)], 'broken.zip'));
+    await until('that one is broken', () => /That isn’t a file that Scriptorium made to carry over, or it’s damaged/.test(said()));
+    give($('input[type=file]'), new File([its], 'its.zip'));
+    await until('both the same', () => /In step with Desk/.test(said()) && /What’s on Desk is here now/.test(said()));
+    await decks(1, 1);
+    await click('More', () => $('[data-tab=more]'));
+    await click('Phone and computer', () => button('Phone and computer'));
+    await click('stop', () => button('Stop keeping in step'));
+    await click('really', () => button('Really stop?'));
+    await until('that it is off', () => $('#t-name'));
+  },
+
+  async 'signing in to Dropbox, and both are the same'() {
+    await desk('card', { front: 'ὁ ἵππος', back: 'horse' });
+    await desk('round');
+    await click('connect', () => button('Connect Dropbox'));
+    await until('back from Dropbox, with all that is there', () => /Put this phone and Desk together\?/.test(said()), 90);
+    same(frame.contentWindow.location.search, '');
+    same($('.table').innerText.split('\n').filter(x => x.trim()).slice(3, 7), ['Cards', '2', '3', '3'], $('.table').innerText);
+    await click('together', () => button('Put them together'));
+    await until('in step', () => /In step with Desk/.test(said()) && /It’s connected/.test(said()) && !button('Do it now').disabled);
+    same($('main .wrong')?.innerText, undefined);
+    same((await desk('round')).others, ['Phone']);
+    same((await desk('files')).filter(f => /Phone-.*index/.test(f)).length, 1);
+  },
+
+  async 'what is done on the one comes to the other'() {
+    await click('Train', () => $('[data-tab=train]'));
+    await click('a card of somebody’s own', () => button('Add a card'));
+    await until('its two sides', () => $('#f-front') && $('#f-back'));
+    [$('#f-front').value, $('#f-back').value] = ['ἡ θάλαττα', 'sea'];
+    await click('add it', () => button('Add it'));
+    await until('that it is saved', () => /Saved: ἡ θάλαττα/.test(said()));
+    await desk('change', { front: 'ἡ ὁδός', back: 'road' });
+    await desk('round');
+    await click('More', () => $('[data-tab=more]'));
+    await click('Phone and computer', () => button('Phone and computer'));
+    await stepped();
+    await desk('round');
+    same((await desk('cards')).map(c => c[1]).sort(), ['horse', 'road', 'sea', 'word']);
+    await decks(2, 2);
+  },
+
+  async 'when Dropbox is slow, half there or not there'() {
+    await desk('card', { front: 'ὁ δῆμος', back: 'people' });
+    await desk('round');
+    await desk('hide');
+    await click('More', () => $('[data-tab=more]'));
+    await click('Phone and computer', () => button('Phone and computer'));
+    await stepped();
+    await until('that it waits', () => /Not everything from Desk has arrived yet/.test(said()));
+    await desk('show');
+    await desk('fail', { what: 'files/download', status: 429, times: 2, headers: { 'Retry-After': '1' } });
+    await desk('fail', { what: 'files/upload', status: 401, times: 1, said: 'expired_access_token/' });
+    await stepped();
+    await until('that all is there', () => /In step with Desk/.test(said()) && !/Not everything/.test(said()));
+    await desk('fail', { what: 'files/list_folder/continue', status: 409, times: 1, said: 'reset/' });
+    await stepped();
+    await desk('forget');
+    await desk('fail', { what: 'files/list_folder/continue', status: 401, times: 1, said: 'invalid_access_token/' });
+    await stepped(true).catch(() => {});
+    await until('that somebody has to sign in again', () => button('Connect Dropbox') && /Sign in once more/.test(said()));
+    await click('again', () => button('Connect Dropbox'));
+    await until('back, and in step', () => /In step with Desk/.test(said()) && /It’s connected/.test(said()), 90);
+    await decks(3, 2);
   },
 
   async 'a text is downloaded, and read'() {

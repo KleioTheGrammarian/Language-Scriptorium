@@ -48,6 +48,7 @@ class Keeper:
         self.others: list[sync.Computer] | None = None      # (None: it hasn't looked yet)
         self.shows: Callable[[], object] | None = None      # what to call when there's something else to say
         self.asked: dict | None = None              # a round you've asked for that has to wait a moment (try_again)
+        self._then: Callable[[], object] | None = None      # and what to do when it's over
         self._not_before = 0.0
         self._thread: threading.Thread | None = None
 
@@ -63,8 +64,10 @@ class Keeper:
             return
         self._begin(own=self.step.changed_here and time.time() >= self._not_before)
 
-    def now(self, mine: bool = False, back: str = ""):
-        """A round at once, as you asked for it (see InStep.prepare for `mine` and `back`)."""
+    def now(self, mine: bool = False, back: str = "", then: Callable[[], object] | None = None):
+        """A round at once, as you asked for it (see InStep.prepare for `mine` and `back`). then: what to do when it's over,
+        however it went."""
+        self._then = then or self._then
         if self.step.on and not self.doing:
             waits, self.asked = self.asked is not None, {"mine": mine, "back": back}
             self.said, self.busy = "", True
@@ -196,6 +199,9 @@ class Keeper:
             return
         self.doing, self.busy, self.said = False, False, said
         self.show()
+        then, self._then = self._then, None
+        if then is not None and not self.app.quitting:
+            then()
 
     # ------------------------------------------------------------ your notes and graphs
     def _papers(self, folder: str, me: tuple[str, str], said: str):

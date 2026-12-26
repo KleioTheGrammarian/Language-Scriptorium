@@ -405,7 +405,9 @@ class PagesTest(unittest.TestCase):
             self.assertEqual((dark[f"r{n}"], light[f"r{n}"]), (dark_one, light_one), n)
 
     def test_nothing_from_elsewhere(self):
-        for name in os.listdir(PAGES):
+        self.assertEqual(set(re.findall(r"https?://[\w./-]+", read("dropbox.js"))),
+                         {"https://www.dropbox.com", "https://api.dropboxapi.com", "https://content.dropboxapi.com"})
+        for name in set(os.listdir(PAGES)) - {"dropbox.js"}:
             if name.endswith((".js", ".html", ".css")):
                 for link in re.findall(r"https?://[\w./-]+", read(name)):
                     self.assertIn(link, ("https://github.com/KleioTheGrammarian/Language-Scriptorium", "http://www.w3.org/2000/svg",
