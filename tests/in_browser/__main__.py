@@ -126,6 +126,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path.startswith("dropbox/"):
             _, name, what = path.split("/", 2)
             self._beside(*self.server.beside(name).get(what, dict(urllib.parse.parse_qsl(asked))))
+        elif path == "app":                             # (as GitHub Pages does with a folder's address)
+            self._beside(301, {"Location": f"/app/?{asked}"}, b"")
         elif path == "program.zip":
             self._send(self.server.program, "application/zip")
         elif path == "what.json":

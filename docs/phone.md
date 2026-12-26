@@ -134,7 +134,9 @@ are being answered.
 
 **To have it at another address**, or as an app of your own: at <https://www.dropbox.com/developers/apps> make an app with *Scoped
 access* and *App folder*. Under *Permissions* tick `files.metadata.read`, `files.content.read` and `files.content.write`. Under
-*Settings* write down the address of the app as a *Redirect URI*, with the slash at its end. Then put its *App key* in
+*Settings* write down the address of the app as a *Redirect URI*, without the slash at its end
+(`https://www.languagescriptorium.org/app`): Dropbox wants it to the letter, and the web server has to add the slash and keep what's after it, as
+GitHub Pages does. Then put its *App key* in
 `phone/dropbox.json`, and the name you gave it, which is also its folder's (Dropbox → Apps → that name).
 
 ## Fonts
