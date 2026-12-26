@@ -7,9 +7,10 @@ from __future__ import annotations
 import json
 import random
 import sqlite3
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
 from dataclasses import dataclass
 from functools import cached_property
+from typing import NamedTuple
 
 from scriptorium.lang import lyric, meter, scan_help
 from scriptorium.lang.languages import LANGUAGES
@@ -18,6 +19,7 @@ from scriptorium.texts.scansion import GreekMetres, TextMetres, lengths, text_me
 SIZE = 8                        # lines in a round
 MARK, FEET = "mark", "feet"     # the two ways to practise
 WAYS = {MARK: "Mark long and short", FEET: "Choose the feet"}
+FOOT = {"LSS": "– ⏑ ⏑", "LL": "– –"}         # what a foot of WITH_FEET can be
 # the metres to choose from -> what each is called in a language, and the names its lines have
 KINDS = {
     "hexameter": {"grc": "Hexameter", "la": "Hexameter"},
@@ -31,6 +33,16 @@ KIND_OF = {"Dactylic hexameter": "hexameter", "Elegiac pentameter": "pentameter"
 SURE, MARGIN = 1.3, 0.8         # what a line may cost at most, and how far off the next reading of it must be
 WINDOW, FROM_ONE = 60, 3        # lines looked at together, and how many of them can be asked
 TRIES = 60
+
+
+class Checked(NamedTuple):
+    """What's said of an answer: whether it's right, that in a few words, which syllables or feet are wrong, and which syllables to
+    say something of, after what `about` has to say, if it has."""
+    right: bool
+    heading: str
+    wrong: list[int]
+    explain: list[int]
+    about: str = ""
 
 
 @dataclass(frozen=True)
@@ -71,6 +83,50 @@ class Line:
         """Why the kth syllable is long or short."""
         return scan_help.why(self.marked, self.lang, self.scansion, k)
 
+    # ------------------------------------------------------------ an answer: a mark for each syllable, or a foot for each of `feet`
+    def wrong(self, way: str, given: list[str]) -> list[int]:
+        """The syllables marked wrongly or not at all, or the feet."""
+        n = len(self.scansion.syllables) if way == MARK else len(self.feet)
+        given = [*given, *[""] * (n - len(given))]
+        if way == MARK:
+            return [k for k, m in enumerate(given) if not self.right(k, m)]
+        return [n for n, i in enumerate(self.feet) if self.foot(i) != given[n]]
+
+    def ready(self, way: str, given: list[str]) -> bool:
+        """Whether everything that can be marked is."""
+        if way == MARK:
+            return len(given) == len(self.scansion.syllables) and all(m or k in self.either for k, m in enumerate(given))
+        return len(given) == len(self.feet) and all(given)
+
+    def spans(self, given: list[str]) -> list[tuple[int, int, str]]:
+        """The feet that were chosen, from the start of the line on: (the first syllable, the one after the last, the foot)."""
+        out, k, n = [], 0, len(self.scansion.syllables)
+        for i in range(max(self.feet) + 1):
+            foot = given[self.feet.index(i)] if i in self.feet else self.foot(i)
+            if not foot or k >= n:
+                break
+            out.append((k, min(k + len(foot), n), foot))
+            k += len(foot)
+        return out
+
+    def left_over(self, given: list[str]) -> int:
+        """With every foot chosen, how many syllables too few they come to for the line; less than 0 if it's too many."""
+        others = sum(len(self.foot(i)) for i in range(len(self.scansion.metre.slots)) if i not in self.feet)
+        return len(self.scansion.syllables) - others - sum(len(f) for f in given)
+
+    def check(self, way: str, given: list[str]) -> Checked:
+        """What there is to say of an answer; of one that isn't whole, just how the line scans."""
+        wrong, tried = self.wrong(way, given), self.ready(way, given)
+        them = ("syllable" if way == MARK else "foot") if len(wrong) == 1 else ("syllables" if way == MARK else "feet")
+        heading = "That's right." if not wrong else f"{len(wrong)} {them} wrong." if tried else "How it scans:"
+        if way == MARK:
+            return Checked(not wrong, heading, wrong, [k for k in wrong if k < len(given) and given[k]] if any(given) else [])
+        if not wrong or not tried:
+            return Checked(not wrong, heading, wrong, [])
+        first = self.feet[wrong[0]]                     # (it puts those after it out, so just that one)
+        return Checked(False, heading, wrong, [k for k, syl in enumerate(self.scansion.syllables) if syl.slot == first],
+                       f"Foot {first + 1} is {FOOT[self.foot(first)]}:")
+
 
 def sure(metres: TextMetres, pidx: int, lang: str) -> meter.Scansion | None:
     """How a line scans, if there's no doubt about it."""
@@ -98,6 +154,12 @@ def lines(path: str, lang: str, kinds: set[str], way: str, lemmas: dict, morphs:
           stopped: Callable[[], bool] = lambda: False, rng: random.Random | None = None) -> Iterator[Line]:
     """Lines to scan, from anywhere in your verse: fewer than asked for, or none, if there aren't that many. kinds: some of
     KINDS, or none for all of them. lemmas and morphs are the library's. For a thread: it opens the library itself."""
+    return (line for line in looking(path, lang, kinds, way, lemmas, morphs, size, stopped, rng) if line is not None)
+
+
+def looking(path: str, lang: str, kinds: set[str], way: str, lemmas: dict, morphs: dict, size: int = SIZE,
+            stopped: Callable[[], bool] = lambda: False, rng: random.Random | None = None) -> Generator[Line | None, None, None]:
+    """The same in small steps (turns.py), with None in between."""
     rng = rng or random.Random()
     db = sqlite3.connect(f"file:{path.replace(chr(92), '/')}?mode=ro", uri=True, timeout=15)
     try:
@@ -110,7 +172,9 @@ def lines(path: str, lang: str, kinds: set[str], way: str, lemmas: dict, morphs:
             rows = [(seq, cite or "", kind, text, json.loads(toks)) for seq, cite, kind, text, toks in db.execute(
                 "SELECT seq, cite, kind, text, toks FROM passages WHERE urn = ? AND seq BETWEEN ? AND ? ORDER BY seq",
                 (urn, at, at + WINDOW))]
+            yield None
             metres = text_metres(rows, lang, True, lemmas, (0, len(rows)), morphs)
+            yield None
             its = [i for i, r in enumerate(rows) if r[2] == "l" and (urn, r[0]) not in asked] if metres else []
             rng.shuffle(its)
             here = 0
@@ -118,6 +182,7 @@ def lines(path: str, lang: str, kinds: set[str], way: str, lemmas: dict, morphs:
                 if stopped() or here >= FROM_ONE or found >= size:
                     break
                 sc = sure(metres, i, lang)
+                yield None
                 if sc is None:
                     continue
                 seq, cite, _, text, _ = rows[i]

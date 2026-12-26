@@ -44,17 +44,17 @@ class LineToScan(tk.Canvas):
     @property
     def ready(self) -> bool:
         """Whether everything that can be marked is."""
-        if self.way == MARK:
-            return all(m or k in self.line.either for k, m in enumerate(self.marks))
-        return all(self.feet)
+        return self.line.ready(self.way, self.given)
+
+    @property
+    def given(self) -> list[str]:
+        """What's been marked or chosen so far."""
+        return self.marks if self.way == MARK else self.feet
 
     @property
     def wrong(self) -> list[int]:
         """The syllables marked wrongly or not at all, or the feet."""
-        line = self.line
-        if self.way == MARK:
-            return [k for k, m in enumerate(self.marks) if not line.right(k, m)]
-        return [n for n, i in enumerate(line.feet) if line.foot(i) != self.feet[n]]
+        return self.line.wrong(self.way, self.given)
 
     def move(self, by: int):
         """Go to the next syllable that can be marked, or the one before."""
@@ -108,22 +108,6 @@ class LineToScan(tk.Canvas):
         """It's been checked: show how the line scans."""
         self.checked = True
         self.draw()
-
-    def spans(self) -> list[tuple[int, int, str]]:
-        """The feet you've chosen from the start of the line on: (the first syllable, the one after the last, the foot)."""
-        out, k = [], 0
-        for i in range(max(self.line.feet) + 1):
-            foot = self.feet[self.line.feet.index(i)] if i in self.line.feet else self.line.foot(i)
-            if not foot or k >= len(self.marks):
-                break
-            out.append((k, min(k + len(foot), len(self.marks)), foot))
-            k += len(foot)
-        return out
-
-    def left_over(self) -> int:
-        """With every foot chosen, how many syllables too few they come to for the line; less than 0 if it's too many."""
-        others = sum(len(self.line.foot(i)) for i in range(len(self.line.scansion.metre.slots)) if i not in self.line.feet)
-        return len(self.marks) - others - sum(len(f) for f in self.feet)
 
     # ------------------------------------------------------------ drawing
     def draw(self):
@@ -197,7 +181,7 @@ class LineToScan(tk.Canvas):
         """The feet you've chosen, laid along the line from its start."""
         s, wrong = self.s, set(self.wrong) if self.checked else set()
         gap = max(2, round(3 * s))
-        for n, (a, b, foot) in enumerate(self.spans()):
+        for n, (a, b, foot) in enumerate(self.line.spans(self.feet)):
             color = FOOT_COLORS.get(FOOT_NAMES.get(foot, ""), MUTED)
             if self.checked:
                 color = WARN if n < len(self.feet) and self.line.feet[n] == n and n in wrong else GOOD

@@ -13,7 +13,7 @@ from scriptorium.lang.languages import LANG_NAMES
 from scriptorium.lang.meter import MARK as SIGN
 from scriptorium.texts import scansion_drill
 from scriptorium.texts.library import work_names
-from scriptorium.texts.scansion_drill import FEET, KINDS, MARK, WAYS, Line
+from scriptorium.texts.scansion_drill import FEET, FOOT, KINDS, MARK, WAYS, Line
 from scriptorium.ui.language_ui import UI
 from scriptorium.ui.library_shelf import panel_width
 from scriptorium.ui.scansion_line import LineToScan
@@ -23,7 +23,6 @@ from scriptorium.ui.theme import (BG, F_LABEL, F_SMALL, F_SMALL_BOLD, F_UI, GOOD
 
 TITLE = "Scansion"
 ALL = "Every metre"
-FOOT = {"LSS": "– ⏑ ⏑", "LL": "– –"}
 HOW = {MARK: "Click a syllable to make it long (–), and again to make it short (⏑). Or use the keys: ↑ long, ↓ short, ← and → "
              "to move. × is a syllable that may be either: there's nothing to mark there.",
        FEET: "Say what each foot is, from the first on. Or use the keys: 3 for three syllables (– ⏑ ⏑), 2 for two (– –), and "
@@ -254,7 +253,7 @@ class ScansionPage:
         for n, chips in enumerate(self.foot_chips):
             for foot, chip in chips.items():
                 chip.set(view.feet[n] == foot)
-        over = view.left_over() if self.way == FEET and view.ready else 0
+        over = view.line.left_over(view.feet) if self.way == FEET and view.ready else 0
         self.say("" if not over else f"With these feet the line would have {abs(over)} {'more' if over < 0 else 'fewer'} "
                  f"syllable{'' if abs(over) == 1 else 's'} than it has.")
 
@@ -270,27 +269,21 @@ class ScansionPage:
         view = self.view
         if view is None or self.marked is not None:
             return
-        line, wrong, tried = view.line, view.wrong, view.ready
-        self.marked = not wrong
+        line, tried = view.line, view.ready
+        its = line.check(self.way, view.given)
+        self.marked = its.right
         self.round.answer(self.marked)
         for w in self.panel.body.winfo_children():
             w.destroy()
         view.show_right()
         self.panel.to_top()
-        body, whole = self.panel.body, len(view.marks if self.way == MARK else view.feet)
-        them = ("syllable" if self.way == MARK else "foot") if len(wrong) == 1 else ("syllables" if self.way == MARK else "feet")
-        self.line(body, "That's right." if not wrong else f"{len(wrong)} {them} wrong." if tried else "How it scans:",
-                  ui_semibold(13), GOOD if not wrong else WARN if tried else TEXT)
-        if self.way == MARK:
-            its = [k for k in wrong if view.marks[k]] if tried or any(view.marks) else []
-        else:                                   # the first wrong foot puts the others out, so just that one
-            first = line.feet[wrong[0]] if wrong and tried else -1
-            its = [k for k, syl in enumerate(line.scansion.syllables) if syl.slot == first]
-            if its:
-                self.line(body, f"Foot {first + 1} is {FOOT[line.foot(first)]}:", F_UI, TEXT, gap=6)
-        for k in its:
+        body = self.panel.body
+        self.line(body, its.heading, ui_semibold(13), GOOD if its.right else WARN if tried else TEXT)
+        if its.about:
+            self.line(body, its.about, F_UI, TEXT, gap=6)
+        for k in its.explain:
             self._reason(body, line, k)
-        self.line(body, "Click any syllable to see why it's long or short." if len(its) < whole else "", F_SMALL, TEXT_DIM,
+        self.line(body, "Click any syllable to see why it's long or short." if len(its.explain) < len(view.given) else "", F_SMALL, TEXT_DIM,
                   gap=14)
         if line.scansion.caesura is not None:
             before = line.text[:line.scansion.caesura].rstrip().split()[-1].strip(",.;:·!?“”‘")

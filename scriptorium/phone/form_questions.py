@@ -13,21 +13,20 @@ from scriptorium.grammar.links import BOOK_SHORT
 from scriptorium.lang.first_forms import GRAMMAR
 from scriptorium.lang.languages import LANG_NAMES, LANGUAGES
 from scriptorium.phone.cards import Cards
+from scriptorium.phone.practice import Rounds
 from scriptorium.texts import sentences
-from scriptorium.turns import TURNS
 
 FEW = 60                        # with fewer words than this, the commonest are asked about too
 
 
-class FormQuestions:
+class FormQuestions(Rounds):
     """A round of them. `sentences` is the list of sentences of the phone's texts."""
+    WHAT = "forms"
 
     def __init__(self, cards: Cards, its_sentences: sentences.Sentences):
+        super().__init__()
         self.cards, self.sentences = cards, its_sentences
         self._forms: Forms | None = None
-        self.round: Round | None = None
-        self._thinking = None                           # what thinks up the questions of the round,
-        self._job = None                                # and what goes on with that in between
         self._here: list[str] = []                      # what the form is in its sentence, and that sentence with where it's from
         self._sentence = ("", "")
         self._answered: Question | None = None
@@ -76,49 +75,23 @@ class FormQuestions:
                       stopped=lambda: self.round is not its)
         if drill == NAME:
             yield from maker.looking_through()
-        self._thinking = maker.thinking(drill)
-        return (yield from self._wait())
+        return (yield from self.begin(its, maker.thinking(drill)))
 
     def stop_forms(self) -> None:
-        """Somebody has left, or begins anew: nothing more is thought up."""
-        self.round = self._thinking = self._answered = None
-
-    def _wait(self) -> Generator:
-        """The next question, thought up now if it hasn't been. The others follow by themselves."""
-        its = self.round
-        while its.waiting:
-            self._think()
-            yield
-        if not its.all_in and (self._job is None or self._job.ended):
-            self._job = TURNS.begin(self._go_on(its), "forms")
-        return self._asked()
-
-    def _go_on(self, its: Round) -> Generator:
-        while self.round is its and not its.all_in:
-            self._think()
-            yield 0.05                                  # (whatever somebody taps comes first)
-
-    def _think(self) -> None:
-        for q in self._thinking:
-            if q is not None:
-                self.round.add(q)
-            return
-        self.round.add(None)                            # (there are no more)
+        """Somebody has left: nothing more is thought up."""
+        self.stop()
+        self._answered = None
 
     # ------------------------------------------------------------ a question
-    def _about(self) -> dict:
-        its = self.round
-        return {"done": its.done, "of": its.there if its.all_in else its.size}
-
     def _asked(self) -> dict:
         """What's asked now, or how the round went."""
         its, q = self.round, self.round.question
         self._answered, self._here, self._sentence = None, [], ("", "")
         if q is None:
-            return {**self._about(), "over": True, "first": its.first, "tables": its.drill == TABLE,
+            return {**self.about(), "over": True, "first": its.first, "tables": its.drill == TABLE,
                     "missed": [m.in_short() for m in its.missed]}
         p = q.paradigm
-        out = {**self._about(), "drill": q.drill, "lang": p.lang, "lemma": p.lemma, "gloss": self.cards.lex.gloss(p.lemma),
+        out = {**self.about(), "drill": q.drill, "lang": p.lang, "lemma": p.lemma, "gloss": self.cards.lex.gloss(p.lemma),
                "again": any(m is q for m in its.missed), "before": q.before, "few": self._few < FEW, "none": not self._few}
         if q.drill == NAME:
             moods = q.moods()
@@ -176,7 +149,7 @@ class FormQuestions:
             table, lit = None, set()
         self.round.answer(marked.right)
         self._answered = q
-        return {**self._about(), **out, "right": marked.right, "heading": marked.heading, "said": marked.said, "kind": kind_of(p),
+        return {**self.about(), **out, "right": marked.right, "heading": marked.heading, "said": marked.said, "kind": kind_of(p),
                 "table": self._table(p, table, lit) if table else None, "card": q.drill != TABLE,
                 "section": f"{BOOK_SHORT[GRAMMAR[p.lang]]} {p.section}" if p.section else ""}
 
@@ -187,8 +160,7 @@ class FormQuestions:
 
     def next_form(self) -> Generator:
         """Go on to the next question, in small steps, as it may still have to be thought up."""
-        self.round.next()
-        return (yield from self._wait())
+        return self.go_on()
 
     def card_of_form(self, both: bool = False) -> dict:
         """Make a card of the form that was just asked. both: also one that asks for the form."""

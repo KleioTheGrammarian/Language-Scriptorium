@@ -226,7 +226,7 @@ class PageTest(WindowTest):
         view, line = page.view, page.view.line
         for i in line.feet:
             view.put_foot(line.foot(i))
-        self.assertEqual((page.told.cget("text"), view.left_over()), ("", 0))
+        self.assertEqual((page.told.cget("text"), view.line.left_over(view.feet)), ("", 0))
         page.enter()
         self.assertIn("That's right.", self.said(page))
 

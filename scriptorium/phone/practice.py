@@ -2,14 +2,74 @@
 own (form_questions.py, reading_sentences.py, scanning.py, both.py). They're the computer's exercises, with the same rounds."""
 from __future__ import annotations
 
+from collections.abc import Generator, Iterator
+
 from scriptorium.core.first_weeks import LETTERS, FirstWeeks
+from scriptorium.core.form_drill import Round
 from scriptorium.lang.languages import LANG_NAMES
 from scriptorium.phone.cards import Cards
 from scriptorium.speech.letters import ALPHABETS, Letter, Quiz
+from scriptorium.turns import TURNS, Job
 
 
 def _letter(its: Letter) -> dict:
     return {**its._asdict(), "trap": ""}
+
+
+class Rounds:
+    """A round of questions (core/form_drill.py: Round) that take a while to think up. The first is asked as soon as it's there, and
+    the others are thought up while somebody answers. What's made of this says with _asked() what the page is told of a question."""
+    WHAT = "practice"                                   # what thinking them up is called in turns.TURNS
+
+    def __init__(self):
+        self.round: Round | None = None
+        self._thinking: Iterator | None = None          # what thinks up the questions of the round,
+        self._job: Job | None = None                    # and what goes on with that in between
+
+    def begin(self, its: Round, thinking: Iterator) -> Generator:
+        """Begin this round: the first question, in small steps. thinking: its questions, with None now and then."""
+        self.stop()
+        self.round, self._thinking = its, thinking
+        return self._wait()
+
+    def go_on(self) -> Generator:
+        """The next question, once one has been answered, or how the round went."""
+        self.round.next()
+        return self._wait()
+
+    def stop(self) -> None:
+        """Somebody has left, or begins anew: nothing more is thought up."""
+        self.round = self._thinking = None
+
+    def about(self) -> dict:
+        """How far the round is."""
+        its = self.round
+        return {"done": its.done, "of": its.there if its.all_in else its.size}
+
+    def _asked(self) -> dict:
+        raise NotImplementedError
+
+    def _wait(self) -> Generator:
+        """The question that's asked now, thought up if it hasn't been. The others follow by themselves."""
+        its = self.round
+        while its.waiting:
+            self._think()
+            yield
+        if not its.all_in and (self._job is None or self._job.ended):
+            self._job = TURNS.begin(self._think_on(its), self.WHAT)
+        return self._asked()
+
+    def _think_on(self, its: Round) -> Generator:
+        while self.round is its and not its.all_in:
+            self._think()
+            yield 0.05                                  # (whatever somebody taps comes first)
+
+    def _think(self) -> None:
+        for q in self._thinking:
+            if q is not None:
+                self.round.add(q)
+            return
+        self.round.add(None)                            # (there are no more)
 
 
 class Letters:

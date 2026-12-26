@@ -390,6 +390,12 @@ class Reading:
             last = None
         return its, next((e for e in its if e.file == last), its[0])
 
+    def spot(self, urn: str, seq: int, letter: int) -> dict | None:
+        """A place in a text, to open it there: a letter of the passage with this number."""
+        text = self._open(urn)
+        p = next((k for k, passage in enumerate(text.passages) if passage[0] == seq), None)
+        return None if p is None else {"urn": urn, "page": text.page_of(p), "p": p, "s": letter}
+
     def translation(self, urn: str, page: int, p: int = -1, s: int = 0) -> Generator:
         """The translation of a page, or of the passage that a word is in. If its file isn't here yet: where to get it, and
         where it goes."""

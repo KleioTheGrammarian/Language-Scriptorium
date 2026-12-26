@@ -40,6 +40,11 @@ def work_names(w: dict) -> tuple[str, str]:
     return both_names(w.get("author_grc"), w.get("author")), both_names(w.get("title_grc"), w.get("title"))
 
 
+def short_names(w: dict) -> str:
+    """The same in short: "Homer, Iliad"."""
+    return ", ".join(filter(None, (w.get("author") or w.get("author_grc"), w.get("title") or w.get("title_grc"))))
+
+
 class Tokens(Sequence):
     """A passage's words, as Library.passages() gives them, but taken out of their JSON when they're first asked for."""
     __slots__ = ("_its",)

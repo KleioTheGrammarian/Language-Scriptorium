@@ -17,7 +17,7 @@ from scriptorium.phone.reading import TRANSLATIONS, Reading
 from scriptorium.texts import sentences, translations
 from scriptorium.texts.dictionaries import short_gloss
 from scriptorium.texts.in_translation import Finder
-from scriptorium.texts.library import work_names
+from scriptorium.texts.library import short_names
 from scriptorium.texts.my_translations import MyTranslations
 from scriptorium.texts.quotes import Quote, in_text
 
@@ -82,7 +82,7 @@ class ReadingSentences:
     def _places(self, lang: str) -> list[tuple[str, str]]:
         """What sentences can come from: any text, or one of those there are."""
         works = [w for w in self.reading.library.works() if lang_of_urn(w["urn"]) == lang]
-        return [("", "All your texts"), *((w["urn"], ", ".join(filter(None, work_names(w)))) for w in works)]
+        return [("", "All your texts"), *((w["urn"], short_names(w)) for w in works)]
 
     def _chosen(self) -> dict:
         its = self._line
@@ -168,11 +168,7 @@ class ReadingSentences:
 
     def sentence_place(self) -> dict | None:
         """Where it is in its text, to open it there."""
-        got = self._words()
-        if got is None:
-            return None
-        _, first, ((i, a), _) = got
-        return {"urn": self._quote.urn, "page": self.reading._open(self._quote.urn).page_of(first + i), "p": first + i, "s": a}
+        return self.reading.spot(self._quote.urn, *self._quote.start) if self._words() else None
 
     # ------------------------------------------------------------ in English
     def keep_sentence(self, mine: str) -> int:

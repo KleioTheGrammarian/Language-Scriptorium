@@ -8,6 +8,7 @@ import { ask, asking } from './python.js';
 const ALL = {
   sentences: ['read', 'Sentences', 'Whole ones from your texts, with words you know'],
   forms: ['forms', 'Forms', 'Name them, give them, or fill in a table'],
+  scansion: ['scan', 'Scansion', 'Lines of verse to mark long and short'],
   letters: ['letters', 'Letters', 'How each is said, and a quiz'],
 };
 

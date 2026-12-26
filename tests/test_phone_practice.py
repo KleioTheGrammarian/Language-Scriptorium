@@ -17,11 +17,13 @@ from scriptorium.forms.model import MOOD
 from scriptorium.lang.languages import match_key
 from scriptorium.importing import translation_tei
 from scriptorium.phone.asked import Phone
-from scriptorium.texts import sentences, translations
+from scriptorium.texts import scansion_drill, sentences, translations
 from scriptorium.turns import TURNS
 from tests.tables import make_forms
 from tests.test_concordance import make_library
 from tests.test_form_drill import TEXTS, WORDS
+from tests.test_scansion_drill import ILIAD, OVID
+from tests.test_scansion_drill import TEXTS as VERSE
 from tests.test_sentences import FIN, HOMER, PLATO
 
 
@@ -181,6 +183,56 @@ class FormsTest(PracticeTest):
         while TURNS.go_on(0) is not None:
             self.assertLess(time.monotonic(), until, "it goes on")
         self.assertIsNone(self.phone.forms.round)
+
+
+class ScansionTest(PracticeTest):
+    texts, words, dictionaries = VERSE, {}, False
+
+    def test_what_there_is_to_choose(self):
+        its = self.ask("scan_choices")
+        self.assertEqual((its["lang"], its["way"], its["there"], list(its["kinds"])), ("grc", "mark", True, ["hexameter", "pentameter", "iambic"]))
+        self.ask("begin_scan", lang="la", way="feet", kinds=["pentameter"])
+        its = self.ask("scan_choices")
+        self.assertEqual((its["lang"], its["way"], its["chosen"], its["kinds"]["iambic"]), ("la", "feet", ["pentameter"], "Iambic senarius"))
+
+    def test_a_round_of_marking(self):
+        with mock.patch.object(scansion_drill, "SIZE", 3):
+            q = self.ask("begin_scan", lang="grc", way="mark", kinds=[])
+        self.assertEqual((q["done"], q["of"], q["metre"], q["source"].rpartition(".")[0]), (0, 3, "Dactylic hexameter", "Homer, Iliad 1"))
+        self.assertEqual("".join(q["text"][a:b] for a, b, *_ in q["syllables"]), q["text"])
+        n, asked = len(q["syllables"]), 0
+        said = self.ask("say_scan", given=None)
+        self.assertEqual((said["right"], said["heading"], said["explain"], len(said["whys"]), len(said["wrong"])),
+                         (False, "How it scans:", [], n, n - said["lengths"].count("X")))
+        self.assertEqual(self.ask("scan_place")["urn"], ILIAD)
+        while not self.phone.scanning.round.all_in:
+            TURNS.go_on(0)                              # (or the one that was missed comes straight back)
+        while not (q := self.ask("next_scan")).get("over"):
+            asked += 1
+            line = self.phone.scanning.round.question
+            right = ["" if k in line.either else s.length for k, s in enumerate(line.scansion.syllables)]
+            if asked == 1:
+                k = next(k for k, m in enumerate(right) if m)
+                right[k] = "S" if right[k] == "L" else "L"
+            said = self.ask("say_scan", given=right)
+            self.assertEqual((said["right"], len(said["explain"])), (asked > 1, int(asked == 1)))
+        self.assertEqual((asked, q["done"], q["of"], q["first"]), (4, 3, 3, 1))
+
+    def test_choosing_the_feet(self):
+        q = self.ask("begin_scan", lang="la", way="feet", kinds=["hexameter"])
+        line = self.phone.scanning.round.question
+        self.assertEqual(line.urn, OVID)
+        self.assertEqual(q["feet"].count(None), len(line.feet))
+        self.assertEqual(q["rest"] + sum(len(line.foot(i)) for i in range(len(q["feet"]))), len(q["syllables"]))
+        feet = [line.foot(i) for i in line.feet]
+        wrong = ["LL" if feet[0] == "LSS" else "LSS", *feet[1:]]
+        said = self.ask("say_scan", given=wrong)
+        self.assertEqual((said["heading"], said["wrong"], said["about"][:7]), ("1 foot wrong.", [0], "Foot 1 "))
+        self.assertEqual(said["explain"], list(range(len(feet[0]))))
+
+    def test_without_verse_in_it(self):
+        q = self.ask("begin_scan", lang="grc", way="mark", kinds=["iambic"])
+        self.assertEqual((q["over"], q["of"]), (True, 0))
 
 
 class GapsTest(PracticeTest):

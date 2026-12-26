@@ -256,7 +256,7 @@ select { font: 1rem var(--sans); min-height: 2.6rem; background: var(--surface);
 .tiles { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; }
 .tiles button { font-family: var(--serif); font-size: 1.35rem; font-weight: 400; min-width: 3.2rem; padding: .35rem .6rem; background: var(--surface); }
 .tiles button[aria-expanded=true] { background: var(--select); }
-.choice + .picks, .choice + div > h2:first-child { margin-top: 1.1rem; } h2 + .picks { margin-top: .5rem; }
+.choice + .picks, .choice + div > :is(h2, .picks):first-child { margin-top: 1.1rem; } .r-bottom button:disabled { opacity: .45; } h2 + .picks { margin-top: .5rem; }
 .picks { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .9rem; }
 .picks button { background: var(--surface); color: var(--muted); font-weight: 400; padding-inline: .8rem; min-height: 2.6rem; }
 .picks button[aria-pressed=true] { background: var(--select); color: var(--text); }
@@ -280,6 +280,13 @@ table.forms { border-collapse: collapse; width: 100%; } .forms th { font: 400 .8
 .sentence { font: 1.45rem/1.65 var(--serif); } .sentence .new { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; }
 .r-card .beneath h2 { margin: 1.2rem 0 .3rem; } .published { margin: .5rem 0; font: 1.1rem/1.55 var(--serif); } .published mark { text-decoration: none; }
 .each { margin: 0; } .each dt { font: 600 1.15rem/1.4 var(--serif); } .each dd { margin: 0 0 .6rem; }
+.scan-line { font: 1.62rem/2.75 var(--serif); margin: .4rem 0 .2rem !important; }
+.syl { cursor: pointer; padding: .62em 0 .16em; background: var(--surface); box-shadow: inset 2px 0 var(--bg); -webkit-box-decoration-break: clone; box-decoration-break: clone; } .syl .unheard { color: var(--muted); }
+.syl.here { background: var(--select); } .syl.not { color: var(--warn); } .syl.rest { border-right: 3px double var(--warn); }
+.syl.dactyl { background: color-mix(in srgb, var(--accent-hi) 20%, transparent); } .syl.spondee { background: color-mix(in srgb, var(--spondee) 20%, transparent); }
+.syl.dactyl.odd { background: color-mix(in srgb, var(--accent-hi) 32%, transparent); } .syl.spondee.odd { background: color-mix(in srgb, var(--spondee) 32%, transparent); }
+.syl [data-q]::before { top: -.3em; } .syl [data-q=long]::before { top: -.16em; } .syl [data-q=either]::before { top: -.45em; color: var(--muted); }
+.signs b { font-size: 1.35rem; }
 
 /* the Library, and searching */
 .beneath { margin: .6rem 0 1.2rem; }

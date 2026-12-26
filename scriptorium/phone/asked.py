@@ -13,6 +13,7 @@ from scriptorium.phone.form_questions import FormQuestions
 from scriptorium.phone.practice import Letters
 from scriptorium.phone.reading import Reading
 from scriptorium.phone.reading_sentences import ReadingSentences
+from scriptorium.phone.scanning import Scanning
 from scriptorium.phone.searching import Searching
 from scriptorium.phone.together import Together
 from scriptorium.phone.uses import Uses
@@ -52,6 +53,9 @@ FORMS = ("sentences_there", "forms_choices", "begin_forms", "say_form", "next_fo
 SENTENCES = ("sentences_choices", "choose_sentences", "sentences_on", "next_sentence", "sentence_before", "sentence_now", "sentence_place",
              "keep_sentence", "compare_sentence", "my_sentences", "forget_sentence")
 
+# and verse to scan (of Scanning)
+SCANSION = ("scan_choices", "begin_scan", "say_scan", "next_scan", "scan_place", "stop_scan")
+
 
 class Phone:
     """All that the pages can ask for, over the files in a folder."""
@@ -68,6 +72,7 @@ class Phone:
         self.uses, self.together = Uses(folder, self.reading), Together(folder, self.reading)
         self.letters, self.forms = Letters(self.cards), FormQuestions(self.cards, self.sentences)
         self.reading_sentences = ReadingSentences(self.reading, self.sentences)
+        self.scanning = Scanning(self.reading)
         self._later, self._said = 0, []                 # answers that take a while: how many there were, and those that are ready
         self.questions: dict[str, Callable] = {
             "start": self.start,
@@ -80,7 +85,8 @@ class Phone:
             name: getattr(whose, name) for whose, names in (
                 (self.catalogue, LIBRARY), (self.by_itself, READING), (self.searching, SEARCH), (self.uses, USES),
                 (self.together, TOGETHER), (self.letters, LETTERS),
-                (self.forms, FORMS), (self.reading_sentences, SENTENCES))
+                (self.forms, FORMS), (self.reading_sentences, SENTENCES),
+                (self.scanning, SCANSION))
             for name in names}
 
     def start(self) -> dict:
