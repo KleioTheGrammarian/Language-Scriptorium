@@ -69,7 +69,7 @@ def taking_in(db: sqlite3.Connection, path: str) -> Generator[None, None, str]:
             yield
         db.executemany("INSERT OR IGNORE INTO meta VALUES (?, ?)", its.execute("SELECT key, value FROM meta"))
         db.execute(f"INSERT INTO works ({', '.join(columns)}) VALUES ({', '.join('?' * len(columns))})", work)
-        db.execute("UPDATE works SET imported = ? WHERE urn = ?", (time.time(), urn))           # (that's what tells one copy from another)
+        db.execute("UPDATE works SET imported = ? WHERE urn = ?", (time.time(), urn))           # (it tells one copy from another)
         db.commit()
     return urn
 
@@ -89,12 +89,13 @@ def set_apart(library: str, urn: str, to: str) -> None:
 
         def here(which: int, n: int | None) -> int | None:
             return numbers[which].setdefault(n, len(numbers[which]))
-        for row in db.execute("SELECT urn, seq, cite, kind, text, toks FROM its.passages WHERE urn = ? ORDER BY seq", (urn,)).fetchall():
+        for row in db.execute("SELECT urn, seq, cite, kind, text, toks FROM its.passages WHERE urn = ? ORDER BY seq",
+                              (urn,)).fetchall():
             toks = [[s, e, here(0, lemma), here(1, morph)] for s, e, lemma, morph in json.loads(row[5])]
             db.execute("INSERT INTO passages (urn, seq, cite, kind, text, toks) VALUES (?, ?, ?, ?, ?, ?)",
                        (*row[:5], json.dumps(toks, separators=(",", ":"))))
-        forms = db.execute("SELECT lemma_id, form_key, pos, count FROM its.work_forms WHERE urn = ? ORDER BY form_key, pos, count",
-                           (urn,)).fetchall()
+        forms = db.execute("SELECT lemma_id, form_key, pos, count FROM its.work_forms WHERE urn = ? "
+                           "ORDER BY form_key, pos, count", (urn,)).fetchall()
         db.executemany("INSERT INTO work_forms (urn, lemma_id, form_key, pos, count) VALUES (?, ?, ?, ?, ?)",
                        sorted((urn, here(0, lemma), *rest) for lemma, *rest in forms))
         for which, table in enumerate(("lemmas", "morphs")):
