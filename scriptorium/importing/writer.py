@@ -16,6 +16,8 @@ from scriptorium.texts import mend, schema
 from scriptorium.texts.moves import follow
 from scriptorium.turns import finish
 
+WORDS, ROWS = 200, 500          # how much is done in one step
+
 
 class LibraryWriter:
     """Writes to library.db for the import tool. Headwords and parses are kept once each in tables of their
@@ -66,19 +68,21 @@ class LibraryWriter:
         """Save a text with its words: saving(), at once."""
         return finish(self.saving(*its, **more))
 
-    def saving(self, urn, meta, edition, source, passages, tokens, engine, sections=None) -> Generator[None, None, int]:
+    def saving(self, urn, meta, edition, source, passages, tokens, engine, sections=None, in_parts=False) -> Generator:
         """Save a text with its words, in place of an earlier copy, and return how many words it has. Your
         place in it and your categories stay. Speaker names and headings are kept, but their words aren't
-        counted. In small steps (turns.py): the last one puts all of the text there at once."""
+        counted. in_parts: in small steps (turns.py), which say how much of it is done, with
+        `tokens` found as they're wanted. The text is on the list when all of it is there. Otherwise it's all done at once."""
         db = self.db
         forms: Counter = Counter()
         n_tokens = 0
         rows = []
-        words = word_re(lang_of_urn(urn))
+        words, told = word_re(lang_of_urn(urn)), 0
         for seq, ((cite, kind, text), toks) in enumerate(zip(passages, tokens)):
-            if seq % 200 == 199:
+            if in_parts and n_tokens - told >= WORDS:
+                told = n_tokens
                 db.commit()                                 # (headwords and parses that no text has yet do no harm)
-                yield
+                yield "read", seq / len(passages)
             packed = []
             for start, end, form, lemma, pos, feats in toks:
                 if kind in ("sp", "h") or not words.fullmatch(form):
@@ -88,17 +92,19 @@ class LibraryWriter:
                 forms[(lid, match_key(form), pos)] += 1
                 n_tokens += 1
             rows.append((urn, seq, cite, kind, text, json.dumps(packed, separators=(",", ":"))))
-        db.commit()
-        yield
         follow(db, urn, [(seq, *p, []) for seq, p in enumerate(passages)])
-        for table in ("passages", "sections", "work_forms"):
+        for table in ("works", "passages", "sections", "work_forms")[not in_parts:]:
             db.execute(f"DELETE FROM {table} WHERE urn=?", (urn,))
         db.executemany("INSERT INTO sections VALUES (?, ?, ?, ?)",
                        [(urn, seq, at, n) for seq, marks in (sections or {}).items() for at, n in marks])
-        db.executemany("INSERT INTO passages (urn, seq, cite, kind, text, toks) "
-                       "VALUES (?, ?, ?, ?, ?, ?)", rows)
-        db.executemany("INSERT INTO work_forms VALUES (?, ?, ?, ?, ?)",
-                       [(urn, lid, fk, pos, n) for (lid, fk, pos), n in forms.items()])
+        each = [(urn, lid, fk, pos, n) for (lid, fk, pos), n in forms.items()]
+        for sql, its in (("INSERT INTO passages (urn, seq, cite, kind, text, toks) VALUES (?, ?, ?, ?, ?, ?)", rows),
+                         ("INSERT INTO work_forms VALUES (?, ?, ?, ?, ?)", each)):
+            for k in range(0, len(its), ROWS):
+                db.executemany(sql, its[k:k + ROWS])
+                if in_parts:
+                    db.commit()
+                    yield
         db.execute("INSERT OR REPLACE INTO works (urn, author, title, edition, source, n_tokens, engine, "
                    "imported, author_grc, title_grc, grade_info, parser) "
                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",

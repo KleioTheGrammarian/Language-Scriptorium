@@ -6,23 +6,24 @@ from __future__ import annotations
 import contextlib
 import os
 import sqlite3
-from collections.abc import Generator
+from collections.abc import Generator, Iterator
 
 from scriptorium.importing import plain
-from scriptorium.importing.by_tables import Lookup, lemmatizing
+from scriptorium.importing.by_tables import Lookup, lemmatize_passages
 from scriptorium.importing.levels import grade_work
 from scriptorium.importing.repositories import SOURCES
-from scriptorium.importing.tei import parse_tei
+from scriptorium.importing.tei import parsing_tei
 from scriptorium.importing.writer import LibraryWriter
 from scriptorium.lang import grade
 from scriptorium.lang.languages import LANG_NAMES, lang_of_urn
 from scriptorium.lang.latin_morph import LatinLemmatizer
-from scriptorium.lang.lemmafix import Resolver
+from scriptorium.lang.lemmafix import Headwords, Resolver
 from scriptorium.lang.parts import opened, there
 from scriptorium.phone.catalogue import Catalogue, catalogue_file
 from scriptorium.texts import own
 from scriptorium.texts.passages import with_section
 
+LETTERS = 900                                           # of a text, whose words are found in one step
 SHOWN = 5                                               # passages of a text of your own that are shown before it's read
 
 
@@ -30,25 +31,33 @@ class GreekTables:
     """What a phone reads Greek with: how often each spelling is which word, in the list of its texts, and the forms and the
     dictionary beside it."""
 
-    def __init__(self, folder: str):
+    def __init__(self):
+        self.core: set[str] = set()                     # (the list that levels go by isn't on the phone)
+
+    def reading(self, folder: str) -> Generator[None, None, None]:
+        """Get them ready, in small steps."""
         path, rows = catalogue_file(folder, "grc"), []
         if os.path.exists(path):
             with contextlib.closing(sqlite3.connect(path)) as db:
                 rows = db.execute("SELECT form, lemma, pos, feats, times FROM spellings").fetchall()
+        yield
         self.engine = Lookup(rows)
+        yield
         by_key = {key: (lemma, pos, times) for key, (lemma, pos, _, times) in self.engine.keyed.items()}
-        self.resolver = Resolver(os.path.join(folder, "lexicon.db"), os.path.join(folder, "morph.db"), by_key)
-        self.core: set[str] = set()                     # (the list that levels go by isn't on the phone)
+        words, lexicon = Headwords(), os.path.join(folder, "lexicon.db")
+        yield from words.reading(lexicon)
+        self.resolver = Resolver(lexicon, os.path.join(folder, "morph.db"), by_key, words)
 
 
 class LatinTables:
     """What a phone reads Latin with: Whitaker's Words, with the dictionaries."""
     resolver = None
 
-    def __init__(self, folder: str):
+    def reading(self, folder: str) -> Generator[None, None, None]:
+        """Get them ready, in small steps."""
         path = os.path.join(folder, "latin.db")
-        self.engine = LatinLemmatizer(path)
-        self.core = set()
+        self.engine, self.core = LatinLemmatizer(path), set()
+        yield
         if there(path):
             with contextlib.closing(opened(path)) as db:
                 self.core = grade.core_keys(db)
@@ -77,26 +86,39 @@ class ByItself:
         lang = lang_of_urn(urn)
         if not passages:
             raise ValueError(f"There’s no {LANG_NAMES[lang]} in it.")
+        yield {"far": 0}
         if self._tables is None or self._tables[0] != lang:
-            yield {"far": 0}
-            self._tables = lang, TABLES[lang](self.folder)
+            its = TABLES[lang]()
+            yield from its.reading(self.folder)
+            self._tables = lang, its
         tables = self._tables[1]
-        steps, words = lemmatizing(tables.engine, passages, tables.resolver), []
-        while True:
-            try:
-                yield {"far": round(next(steps)[1], 3)}
-            except StopIteration as e:
-                words = e.value
-                break
-        if tables.core:
-            meta["grade_info"] = grade.dump(grade_work(passages, words, tables.core, lang))
+        words = self._words(tables, passages)
+        if tables.core and not meta.get("grade_info"):  # (one of your own: these are short enough to have all at once)
+            some, words = [], words
+            for its in words:
+                some.append(its)
+                yield
+            meta["grade_info"], words = grade.dump(grade_work(passages, some, tables.core, lang)), some
             yield
         library = self.reading.library
         library.begin()
         writer = LibraryWriter(library.path, library.db)
-        yield from writer.saving(urn, meta, edition, source, passages, words, tables.engine.name, marks)
+        for its in writer.saving(urn, meta, edition, source, passages, words, tables.engine.name, marks, in_parts=True):
+            yield its and {"far": round(its[1], 3)}
         self.reading.taken_in()
         return urn
+
+    @staticmethod
+    def _words(tables, passages: list) -> Iterator[list]:
+        """The words of each passage, found as they're asked for: all of Livy's at once would be too much for a phone."""
+        at = 0
+        while at < len(passages):
+            end, size = at, 0
+            while end < len(passages) and size < LETTERS:
+                size += len(passages[end][2])
+                end += 1
+            yield from lemmatize_passages(tables.engine, passages[at:end], tables.resolver)
+            at = end
 
     def where(self, urn: str) -> dict:
         """Where a text of the catalogue is, for the page to download it, and what to call the file."""
@@ -113,8 +135,7 @@ class ByItself:
         with open(os.path.join(self.folder, os.path.basename(file)), "rb") as f:
             xml = f.read()
         yield {"far": 0}
-        passages = parse_tei(xml, lang=lang_of_urn(urn), sections=marks)
-        yield
+        passages = yield from parsing_tei(xml, lang=lang_of_urn(urn), sections=marks)
         meta = {k: r[k] or "" for k in ("author", "title", "author_grc", "title_grc")} | {"grade_info": r["grade_info"]}
         return (yield from self._read(urn, meta, f"{urn}.{r['edition'].split('.')[-1]}", r["source"], passages, marks))
 

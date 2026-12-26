@@ -247,12 +247,15 @@ select { font: 1rem var(--sans); min-height: 2.6rem; background: var(--surface);
 
 /* the Library, and searching */
 .beneath { margin: .6rem 0 1.2rem; }
+.list .places .good, .list .places > .small { flex: none; }
+main ul + .actions { margin-top: 1rem; }
 .own { font-size: 1.3rem; margin: 0 0 .5rem; }
 .list .mine { display: flex; align-items: center; border-bottom: 1px solid var(--line); } .list .mine button { border: 0; } .mine .icon { width: 2.75rem; flex: none; display: grid; }
 .part { margin: 0 0 .4rem; } .part .row { flex-wrap: nowrap; }
 .part input[type=search] { flex: 1; }
 .asked { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 0 0 .6rem; } .asked select { width: 100%; }
-.near .tick { padding: 0; }
+.near { margin: 0 0 1rem; } .near .tick { padding: 0; }
+.part .tick input { flex: none; }
 form .choice { margin: 0 0 .9rem; }
 .begin { font: 1.1rem/1.6 var(--serif); margin: .4rem 0 1.2rem; padding-left: .8rem; border-left: 4px solid var(--line); } .begin p { margin: 0 0 .2rem; }
 .stuck { position: sticky; bottom: calc(var(--tabs) + .2rem); background: var(--bg); padding: .6rem 0; }

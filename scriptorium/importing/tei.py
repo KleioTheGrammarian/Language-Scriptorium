@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import re
 import xml.etree.ElementTree as ET
+from collections.abc import Generator
 from html.entities import html5
 
 from scriptorium.lang.greek import APOSTROPHES, ELISION, GREEK_LETTER, nfc
 from scriptorium.lang.languages import word_re
+from scriptorium.turns import finish
 
 TEI = "{http://www.tei-c.org/ns/1.0}"
 # what read a work (works.parser): 2 keeps the sections that start inside a paragraph
@@ -161,7 +163,13 @@ def parse_partial(xml: bytes):
 
 def parse_tei(xml: bytes, partial: bool = False, lang: str = "grc",
               sections: dict | None = None) -> list[tuple[str, str, str]]:
-    """Return [(cite, kind, text)]: kind is 'p' (prose), 'l' (verse line),
+    """parsing_tei(), at once."""
+    return finish(parsing_tei(xml, partial, lang, sections))
+
+
+def parsing_tei(xml: bytes, partial: bool = False, lang: str = "grc",
+                sections: dict | None = None) -> Generator[None, None, list[tuple[str, str, str]]]:
+    """In small steps (turns.py), return [(cite, kind, text)]: kind is 'p' (prose), 'l' (verse line),
     'sp' (speaker) or 'h' (heading). partial: xml is only the start of the file.
     lang: 'grc' or 'la', the language of the words that make a passage worth keeping.
     sections: if given, filled with {passage index: [(offset, section)]} for the
@@ -263,7 +271,11 @@ def parse_tei(xml: bytes, partial: bool = False, lang: str = "grc",
             if tag == "head":
                 name(ch, "h")
             elif tag == "div":
-                (walk if has_parts(ch) else leaf)(ch, inside(at, ch))
+                if has_parts(ch):
+                    yield from walk(ch, inside(at, ch))
+                else:
+                    leaf(ch, inside(at, ch))
+                    yield
             elif tag == "milestone":
                 milestone(ch, at)
             # what stands beside the divisions: the speeches of a scene that has a song in it, a book's prologue
@@ -325,5 +337,8 @@ def parse_tei(xml: bytes, partial: bool = False, lang: str = "grc",
         emit(whole, "p", text, marks)
 
     for edition in editions(root):
-        (walk if has_parts(edition) else leaf)(edition, [])     # (lines or paragraphs can stand straight in it)
+        if has_parts(edition):
+            yield from walk(edition, [])
+        else:
+            leaf(edition, [])                           # (lines or paragraphs can stand straight in it)
     return out

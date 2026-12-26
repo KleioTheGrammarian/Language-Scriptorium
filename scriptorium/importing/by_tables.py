@@ -4,13 +4,12 @@ what a computer falls back on without OdyCy or LatinCy, and what a phone reads w
 from __future__ import annotations
 
 import json
-from collections.abc import Generator, Iterable
+from collections.abc import Iterable
 
 from scriptorium.lang.greek import WORD_RE
 from scriptorium.lang.languages import match_key
 from scriptorium.lang.lemmafix import Resolver
 from scriptorium.lang.tis import settle
-from scriptorium.turns import finish
 
 
 class Lookup:
@@ -85,14 +84,9 @@ def chunk(passages, limit=900):
 
 
 def lemmatize_passages(engine, passages, resolver: Resolver | None = None):
-    """The words of each passage, as lemmatizing() finds them."""
-    return finish(lemmatizing(engine, passages, resolver))
-
-
-def lemmatizing(engine, passages, resolver: Resolver | None = None) -> Generator:
     """The words of each passage, with their places counted from its start. Passages are read in chunks, so a
     line of verse has its neighbours round it, and the words are then dealt back out. With a resolver,
-    headwords no dictionary has are repaired. In small steps, which say how much has been read."""
+    headwords no dictionary has are repaired."""
     chunks, spans = chunk(passages)
     per_passage = [[] for _ in passages]
     for n, (toks, starts) in enumerate(zip(engine.lemmatize(chunks), spans)):
@@ -106,5 +100,4 @@ def lemmatizing(engine, passages, resolver: Resolver | None = None) -> Generator
                 if lo <= start < hi:
                     per_passage[i].append((start - lo, min(end, hi) - lo, form, lemma, pos, feats))
                     break
-        yield "read", (n + 1) / len(chunks)
     return per_passage

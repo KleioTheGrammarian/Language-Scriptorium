@@ -16,13 +16,14 @@ export function search(state) {
 
   /** One of the words: what's typed, whether just so, and what form of it. */
   function word(p, i) {
-    const asked = p.asked ??= {}, few = Object.values(asked);
+    const asked = p.asked ??= {}, chosen = () => [p.exact && 'just as typed', ...Object.entries(asked).map(([k, v]) => choices[k].find(x => x[0] === v)?.[1])].filter(Boolean).join(', ') || 'Any form of it';
+    const said = el('summary', {}, chosen()), changed = () => { said.textContent = chosen(); };
     return el('div.part', {}, el('div.row', {}, el('input', { type: 'search', value: p.text, lang: state.lang, 'aria-label': i ? `Word ${i + 1}` : 'A word', placeholder: i ? 'Another word, or only its form' : state.lang === 'la' ? 'ut' : 'λόγος, or logos',
       autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'search', oninput: e => { p.text = e.target.value; } }),
     i > 0 && el('button.icon', { type: 'button', 'aria-label': `Without word ${i + 1}`, onclick: () => { state.parts.splice(i, 1); draw(); } }, '✕')),
-    el('details.more', { open: p.open || null, ontoggle: e => { p.open = e.target.open; } }, el('summary', {}, few.length || p.exact ? [p.exact && 'just as typed', ...Object.entries(asked).map(([k, v]) => choices[k].find(x => x[0] === v)?.[1])].filter(Boolean).join(', ') : 'Any form of it'),
-      el('label.tick', {}, el('input', { type: 'checkbox', checked: !!p.exact, onchange: e => { p.exact = e.target.checked; } }), 'Just as typed (* is any letters)'),
-      el('div.asked', {}, Object.entries(choices).map(([k, its]) => el('select', { 'aria-label': KINDS[k] ?? k, onchange: e => { if (e.target.value) asked[k] = e.target.value; else delete asked[k]; } },
+    el('details.more', { open: p.open || null, ontoggle: e => { p.open = e.target.open; } }, said,
+      el('label.tick', {}, el('input', { type: 'checkbox', checked: !!p.exact, onchange: e => { p.exact = e.target.checked; changed(); } }), 'Just as typed (* is any letters)'),
+      el('div.asked', {}, Object.entries(choices).map(([k, its]) => el('select', { 'aria-label': KINDS[k] ?? k, onchange: e => { if (e.target.value) asked[k] = e.target.value; else delete asked[k]; changed(); } },
         el('option', { value: '' }, `${KINDS[k] ?? k}: any`), its.map(([value, name]) => el('option', { value, selected: asked[k] === value }, name)))))));
   }
 

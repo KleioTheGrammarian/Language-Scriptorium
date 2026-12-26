@@ -176,7 +176,7 @@ class ByItselfTest(LibraryTest):
         self.assertRegex(where["get"], r"^https://raw\.githubusercontent\.com/PerseusDL/.+/tlg0006/tlg003/tlg0006\.tlg003\.per"
                                        r"seus-grc2\.xml$")
         told, urn = self.play()
-        self.assertEqual((urn, told[0], told[-1]), (MEDEA, {"far": 0}, {"far": 1.0}))
+        self.assertEqual((urn, told[0]), (MEDEA, {"far": 0}))
         page = self.ask("page", urn=MEDEA, page=0)
         self.assertEqual([(r["k"], r.get("n")) for r in page["rows"]],
                          [("sp", None), ("l", "1"), ("l", ""), ("sp", None), ("l", "")])
@@ -228,6 +228,14 @@ class ByItselfTest(LibraryTest):
         self.assertEqual((self.ask("shelf"), self.ask("unread")), ([], []))
         with self.assertRaises(LookupError):
             self.ask("own", urn=urn)
+
+    def test_how_far_it_is(self):
+        text = "\n\n".join(["λόγου ἀνδρῶν ἵππος " * 20] * 30)
+        urn = self.ask("keep_own", text=text, title="Long", author="", lang="grc", verse=False)
+        told, _ = self.told("read_own", urn=urn)
+        far = [x["far"] for x in told]
+        self.assertEqual((far, len(set(far)) > 5, far[0], 0.8 < far[-1] < 1), (sorted(far), True, 0, True))
+        self.assertEqual(self.ask("text", urn=urn)["words"], 1800)
 
     def test_nothing_of_the_language_in_it(self):
         with self.assertRaisesRegex(ValueError, "no Greek"):

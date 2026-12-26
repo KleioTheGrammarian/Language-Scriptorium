@@ -22,12 +22,14 @@ import time
 import unicodedata
 import zipfile
 from collections import Counter, defaultdict
+from collections.abc import Generator
 
 from scriptorium.lang.greek import ACCENTS, ACUTE, APOSTROPHES, ELISION, GREEK_LETTER, WORD_RE, nfc
 from scriptorium.lang.languages import bare, match_key
 from scriptorium.lang.parts import opened, there
 from scriptorium.lang.shared import Shared
 from scriptorium.lang.tis import settle
+from scriptorium.turns import finish
 from scriptorium.upstream import raw
 
 MORPHEUS_URL = raw("gcelano/LemmatizedAncientGreekXML", "Morpheus/MorpheusUnicode.xml.zip")
@@ -333,13 +335,18 @@ class Morph:
 class Headwords:
     """Which headwords the dictionaries have, and which of them are names."""
 
-    def __init__(self, lexicon_path: str):
+    def __init__(self, lexicon_path: str = ""):
+        """Without a path there are none, until reading() has read them."""
         self.heads: dict[str, str] = {}             # key -> headword with a short definition
         self.entry_keys: set[str] = set()           # keys of every Middle Liddell / LSJ entry
         self.bare_heads: dict[str, set[str]] = defaultdict(set)
         self.name_keys: dict[str, str] = {}         # key -> name (every entry with this key is capitalised)
         self.capital_heads: dict[str, set[str]] = defaultdict(set)   # bare -> capitalised headwords
         self._namesakes: dict[str, list[str]] = {}  # key -> its capitalised headwords, where there's a small one too
+        finish(self.reading(lexicon_path))
+
+    def reading(self, lexicon_path: str) -> Generator[None, None, None]:
+        """Read them, in small steps (turns.py)."""
         if not there(lexicon_path):
             return
         db = opened(lexicon_path)
@@ -351,11 +358,14 @@ class Headwords:
             spelled[key].append(head)
             caps[key][head[:1].isupper()] += 1
             caps[key][2] = caps[key][2] or head
-        for head, key in db.execute("SELECT head, key FROM entries"):
+        for n, (head, key) in enumerate(db.execute("SELECT head, key FROM entries")):
+            if n % 10_000 == 0:
+                yield
             self.entry_keys.add(key)
             spelled[key].append(head)
             caps[key][head[:1].isupper()] += 1
             caps[key][2] = caps[key][2] or head
+        yield
         self.name_keys = {k: h for k, (lower, upper, h) in caps.items() if upper and not lower}
         self._namesakes = {k: [h for h in heads if h[:1].istitle()] for k, heads in spelled.items()
                            if len({h[:1].istitle() for h in heads}) == 2}
@@ -392,8 +402,9 @@ class Resolver:
     """Repairs headwords that aren't in any dictionary. `lookup` is the
     treebank frequency table: form key -> (lemma, pos, frequency)."""
 
-    def __init__(self, lexicon_path: str, morph_path: str, lookup: dict | None = None):
-        self.words = Headwords(lexicon_path)
+    def __init__(self, lexicon_path: str, morph_path: str, lookup: dict | None = None, words: Headwords | None = None):
+        """words: the dictionaries' headwords, if they've been read already."""
+        self.words = words or Headwords(lexicon_path)
         self.morph = Morph(morph_path)
         self.lookup = lookup or {}
         self.lemma_freq: Counter = Counter()

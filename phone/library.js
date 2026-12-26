@@ -89,14 +89,14 @@ const marked = t => t.here ? el('span.good', { 'aria-label': 'On your phone' }, 
 const list = its => el('ul.list', {}, its.map(t => el('li', {}, el('button.places', { onclick: () => open(t) },
   el('span', {}, el('div.word', {}, t.title), el('div.small', {}, [t.author, t.words && words(t.words), t.level, !t.english && 'no translation'].filter(Boolean).join(' · '))), marked(t)))));
 
-/** A page that asks for something once Python is there. */
+/** A page that asks for something once Python is there. Its title can be told later. */
 function asked(title, draw) {
-  const body = el('div'), again = async () => {
+  const body = el('div'), top = app.top(title), again = async () => {
     if (!app.ready) { fill(body, el('p.small', {}, 'One moment…')); return; }
-    try { await draw(body); app.settled(); } catch (e) { fill(body, app.trouble(e)); }
+    try { await draw(body, top.querySelector('h1')); app.settled(); } catch (e) { fill(body, app.trouble(e)); }
   };
   again();
-  return { title, page: [app.top(title), body], again };
+  return { title: title || 'Library', page: [top, body], again };
 }
 
 export const authors = ({ lang }) => asked(`${LANGS[lang]} authors`, async body => {
@@ -110,11 +110,12 @@ export const works = ({ lang, author, band, name }) => asked(name, async body =>
 });
 
 // ---------------------------------------------------------------- a reading set
-export const set = ({ lang, set }) => asked('Reading set', async body => {
+export const set = ({ lang, set }) => asked('', async (body, title) => {
   const its = (await ask('sets', { lang })).find(x => x.id === set);
   if (!its) { fill(body, el('p.lead', {}, 'There’s no such set any more.')); return; }
   const missing = [...new Set(its.texts.filter(t => !t.here).map(t => t.urn))].map(packOf).filter(p => p && !p.coming), all = missing.reduce((n, p) => n + p.packed, 0);
-  fill(body, el('h2', {}, its.name), el('p.lead', {}, its.about), coming(), el('ul.list', {}, its.texts.map(t => el('li', {}, el('button.places', { onclick: () => open(t) },
+  title.textContent = its.name;
+  fill(body, el('p.lead', {}, its.about), coming(), el('ul.list', {}, its.texts.map(t => el('li', {}, el('button.places', { onclick: () => open(t) },
     el('span', {}, el('div.word', {}, name(t)), el('div.small', {}, t.why)), marked(t))))),
   missing.length > 0 && el('div.row.actions', {}, el('button.primary', { onclick: e => { e.target.disabled = true; for (const p of missing) get(p.name)(); } },
     missing.length === 1 ? `Download the other one, ${size(all)}` : `Download ${missing.length} texts, ${size(all)}`)));
