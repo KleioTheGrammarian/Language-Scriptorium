@@ -34,7 +34,7 @@ class TogetherTest(unittest.TestCase):
         os.makedirs(folder)
         its = Phone(folder)
         its.cards.store.set_setting("new_per_day", "500")
-        self.addCleanup(lambda: (its.cards.close(), its.reading.library.db and its.reading.library.db.close()))
+        self.addCleanup(lambda: (its.cards.close(), its.notes.close(), its.reading.library.db and its.reading.library.db.close()))
         its.cards.store.db.execute("PRAGMA journal_mode = TRUNCATE")    # (as in a browser: nobody reads there beside a writer)
         return its
 

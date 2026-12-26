@@ -10,12 +10,12 @@ import unittest
 import xml.dom.minidom
 
 from scriptorium.notebook import drawing, templates
-from scriptorium.notebook.drawing import Fonts, Shape, arrowhead, outline, svg
+from scriptorium.notebook.drawing import Fonts, Shape, arrowhead, svg
 from scriptorium.notebook.files import Notebook
 from scriptorium.notebook.graph import FRAME, TEXT, Edge, Graph, Node, read, same_graph
 from scriptorium.notebook.in_notes import forms_of, having, named
 from scriptorium.notebook.index import Found, Index
-from scriptorium.notebook.ink import BROAD
+from scriptorium.notebook.ink import BROAD, outline
 from scriptorium.notebook.link_map import APART, Dot, LinkMap
 from scriptorium.notebook.nodes import KINDS
 from scriptorium.notebook.present import box_of, stops

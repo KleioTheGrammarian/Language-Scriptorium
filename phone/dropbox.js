@@ -3,7 +3,7 @@
 import { FOLDER, Shared, wrong } from './shared.js';
 
 const WHERE = { www: 'https://www.dropbox.com', api: 'https://api.dropboxapi.com', content: 'https://content.dropboxapi.com' };
-const PART = /^([^/]+-[0-9a-f]{8})\/(index\.json|(?:pieces|pictures)\/[0-9a-f]{64})$/;
+const PART = /^([^/]+-[0-9a-f]{8})\/(index\.json|notes\.list|(?:pieces|pictures|notes)\/[0-9a-f]{64})$/;
 const AT_ONCE = 5, MANY = 3, BATCH = 400, TRIES = 5, BLOCK = 4 << 20;   // uploads at once; more files than MANY are sent together, at most BATCH of them
 const pause = ms => new Promise(done => setTimeout(done, ms));
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -94,10 +94,10 @@ export class Dropbox extends Shared {
   }
 
   // ---------------------------------------------------------------- what's there
-  /** Bring up to date what's known of the folder: { path: its checksum }, by paths in small letters, with their real names beside. */
+  /** Bring up to date what's known of the folder: { path: [its checksum, its real name, its size] }, by paths in small letters. */
   async look() {
     const had = this.kept.get(), known = new Map(Object.entries(had.known ?? {}));
-    let its, { cursor } = had;
+    let its, cursor = Object.values(had.known ?? {}).every(x => x.length > 2) && had.cursor;           // (an older version of the app kept no sizes)
     const whole = () => { known.clear(); return this.ask('files/list_folder', { path: '', recursive: true, limit: 2000 }); };
     if (cursor) {
       try { its = await this.ask('files/list_folder/continue', { cursor }); }
@@ -106,7 +106,7 @@ export class Dropbox extends Shared {
     its ??= await whole();
     for (;;) {
       for (const x of its.entries) {
-        if (x['.tag'] === 'file') known.set(x.path_lower, [x.content_hash, x.path_display]);
+        if (x['.tag'] === 'file') known.set(x.path_lower, [x.content_hash, x.path_display, x.size]);
         else if (x['.tag'] === 'deleted') for (const path of [...known.keys()]) if (path === x.path_lower || path.startsWith(`${x.path_lower}/`)) known.delete(path);
       }
       cursor = its.cursor;
@@ -121,12 +121,12 @@ export class Dropbox extends Shared {
     this.root = roots.sort((a, b) => a.length - b.length || (a < b ? -1 : 1))[0] ?? `/${FOLDER}`;
   }
 
-  /** Each file is [its checksum, its path]. */
+  /** Each file is [its checksum, its path, its size]. */
   parts() {
     const out = {}, start = `${this.root.toLowerCase()}/`;
-    for (const [path, [hash, shown]] of this.known) {
+    for (const [path, [hash, shown, bytes]] of this.known) {
       const m = path.startsWith(start) && PART.exec(shown.slice(start.length));
-      if (m) (out[m[1].toLowerCase()] ??= { whose: m[1], files: {} }).files[m[2]] = [hash, shown];
+      if (m) (out[m[1].toLowerCase()] ??= { whose: m[1], files: {} }).files[m[2]] = [hash, shown, bytes];
     }
     return out;
   }
@@ -137,6 +137,8 @@ export class Dropbox extends Shared {
     if (await hashOf(its) !== hash) throw wrong('Refused', 'It’s just being changed.');
     return its;
   }
+
+  size([, , bytes]) { return bytes; }
 
   async unchanged([hash], bytes) { return await hashOf(bytes) === hash; }
 

@@ -9,6 +9,8 @@ import sys
 import tempfile
 import unittest
 import zipfile
+import zlib
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -117,6 +119,61 @@ class ThereAndBackTest(Case):
         self.assertEqual(pieces, set(index["pieces"].values()))
 
 
+class NotesTest(Case):
+    """Your notes and graphs go along."""
+
+    def carry(self, one: Desk, other: Desk, **how) -> dict[str, str]:
+        """Take a file from one to the other, with its notes: what's there then."""
+        one.sync()
+        one.sync_notes()
+        sync_file.unpack(self.file(one, **how), other.step.folder, other.step.me[0])
+        other.sync()
+        other.sync_notes()
+        return other.notes_there()
+
+    def test_there_and_back(self):
+        self.a.write("Homer/Iliad.md", "from the phone")
+        self.b.write("Latin.md", "from the desk")
+        self.assertEqual(self.carry(self.a, self.b), {"Homer/Iliad.md": "from the phone", "Latin.md": "from the desk"})
+        self.assertEqual(self.carry(self.b, self.a), self.b.notes_there())
+        self.b.write("Homer/Iliad.md", "changed at the desk")
+        self.b.book.delete("Latin.md")
+        old = shutil.copy(self.file(self.a), os.path.join(self.dir, "old.zip"))
+        self.assertEqual(self.carry(self.b, self.a), {"Homer/Iliad.md": "changed at the desk"})
+        self.carry(self.a, self.b)
+        sync_file.unpack(old, self.b.step.folder, self.b.step.me[0])        # (an older file doesn't bring back what was there then)
+        self.b.sync_notes()
+        self.assertEqual(self.b.notes_there(), {"Homer/Iliad.md": "changed at the desk"})
+
+    def test_what_only_another_has_written_down_goes_along(self):
+        """A file that's in the folder already isn't put there again. A third device has only what's in the file."""
+        self.b.write("x.md", "from the desk")
+        self.carry(self.b, self.a)
+        self.a.sync_notes()
+        third = Desk(self.dir, "Tablet")
+        self.addCleanup(third.stop)
+        third.turn_on(os.path.join(third.dir, "step"))
+        self.assertEqual(self.carry(self.a, third, name="third.zip"), {"x.md": "from the desk"})
+
+    def test_large_ones_stay(self):
+        self.a.write("x.md", "small")
+        self.a.book.write("Pictures/large.png", os.urandom(5000))
+        with mock.patch.object(sync_file, "LARGE", 4000):
+            self.assertEqual(self.carry(self.a, self.b), {"x.md": "small"})
+        self.assertFalse(self.b.book.exists("Pictures/large.png"))
+        self.assertEqual(self.carry(self.a, self.b), {"x.md": "small"})
+        self.assertTrue(self.b.book.exists("Pictures/large.png"))
+
+    def test_something_else_than_it_says(self):
+        self.a.write("x.md", "one")
+        self.a.sync_notes()
+        its = self.file(self.a)
+        self.no(self.changed(its, lambda n, d: (n, zlib.compress(b"two") if "/notes/" in n else d)), "damaged")
+        self.no(self.changed(its, lambda n, d: (n, d[:-3] if "/notes/" in n else d)), "damaged")
+        self.no(self.changed(its, lambda n, d: (n, b"{}" if n.endswith("notes.list") else d)), "damaged")
+        self.assertEqual(self.b.notes_there(), {})
+
+
 class FromOutsideTest(Case):
     def setUp(self):
         super().setUp()
@@ -149,7 +206,7 @@ class FromOutsideTest(Case):
         whose = f"Phone-{self.a.step.me[0]}"
         with zipfile.ZipFile(path, "a") as z:
             for bad in ("../../up.txt", f"{sync.FOLDER}/../out.txt", f"{sync.FOLDER}/{whose}/pieces/../../../out.txt",
-                        f"{sync.FOLDER}/{whose}/pieces/readme.txt", f"{sync.FOLDER}/{whose}/notes.list", "/etc/out.txt",
+                        f"{sync.FOLDER}/{whose}/pieces/readme.txt", f"{sync.FOLDER}/{whose}/other.list", "/etc/out.txt",
                         f"{sync.FOLDER}/{whose}/run.exe", f"{sync.FOLDER}/..-0123abcd/index.json", "C:/out.txt"):
                 z.writestr(bad, b"{}")
         before = {os.path.join(d, f) for d, _, fs in os.walk(self.dir) for f in fs}

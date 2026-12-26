@@ -15,6 +15,8 @@ from scriptorium.core.reading import ReadingLog
 from scriptorium.core.store import STATE_FIELDS, Store
 from scriptorium.core.sync import InStep
 from scriptorium.importing.writer import LibraryWriter
+from scriptorium.notebook.files import Notebook
+from scriptorium.notebook.in_step import NotesInStep
 from scriptorium.texts.cutouts import Cutouts
 from scriptorium.texts.finished import Finished
 from scriptorium.texts.library import Library
@@ -114,6 +116,8 @@ class Desk:
                                                    PageReadings(self.store))
         self.editions, self.misses = PastedEditions(self.store), Misses(self.store)
         self.step = InStep(self.store, self.library, os.path.join(self.dir, "backups"), self.name)
+        self.book = Notebook(os.path.join(self.dir, "notes"))
+        self.papers = NotesInStep(self.book)
 
     def stop(self):
         """And close it."""
@@ -139,6 +143,18 @@ class Desk:
         self.quotes.read_again()
         self.cutouts.read_again()
         return done
+
+    def sync_notes(self):
+        """The notes' round, which comes after the cards'."""
+        return self.papers.round(self.step.folder, self.step.me)
+
+    def write(self, path: str, text: str):
+        """Write a note, or a graph's file."""
+        self.book.write(path, text.encode())
+
+    def notes_there(self) -> dict[str, str]:
+        """{every note and graph: what's in it}"""
+        return {e.path: self.book.read(e.path).text for e in self.book.walk() if not e.folder}
 
     def turn_on(self, folder: str, **how):
         """Turn it on, and the first round."""

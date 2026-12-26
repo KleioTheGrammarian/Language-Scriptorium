@@ -7,11 +7,11 @@ from typing import TYPE_CHECKING
 
 from scriptorium.core.keys import taken_apart
 from scriptorium.notebook.arrange import (OUT, Box, around, curve, fine, nearest_sides, on_side, resized, routed,
-                                          side_at, snapped, touches, within)
+                                          side_at, snapped, touches, within, word_side)
 from scriptorium.notebook.graph import APP, FRAME, HEADING, TEXT, Edge, new_id
 from scriptorium.ui import keys
 from scriptorium.ui.clicks import WITHIN, TwoClicks
-from scriptorium.ui.graph.board import DOT, DOT_OUT, word_side
+from scriptorium.ui.graph.board import DOT, DOT_OUT
 from scriptorium.ui.graph.colors import BOARD
 from scriptorium.ui.graph.pen import ERASER, PEN
 from scriptorium.ui.graph.writer import LARGE, NEAR

@@ -76,7 +76,7 @@ class LooseWords(ClickableQuote):
         return "", 0, 0
 
     def _headword(self, form: str) -> str:
-        return self.chosen.get(form) or headwords(self.app.lexicon, form, self.app.vocab.cards)[0]
+        return self.chosen.get(form) or headwords(self.app.lexicon, form, self.app.vocab.heads())[0]
 
     def add_word(self, m, text: str, at: int, path: str) -> bool:
         """Put what can be done with the word there in a menu, and open it. Whether there is one."""
@@ -84,7 +84,7 @@ class LooseWords(ClickableQuote):
             return False
         form = self._form(text, at)[0]
         self.word.word_menu(m, self.word.sel)
-        others = [h for h in headwords(self.app.lexicon, form, self.app.vocab.cards) if h != self._headword(form)]
+        others = [h for h in headwords(self.app.lexicon, form, self.app.vocab.heads()) if h != self._headword(form)]
         if others:
             sub = menu(self.area)
             for head in others[:MOST_OTHERS]:

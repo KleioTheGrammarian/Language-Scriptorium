@@ -14,8 +14,8 @@ import webbrowser
 from collections.abc import Callable
 from tkinter import filedialog, messagebox
 
-from scriptorium.notebook.files import Notebook, is_graph, parent, title
-from scriptorium.notebook.index import Index, plain
+from scriptorium.notebook.files import Notebook, parent, title
+from scriptorium.notebook.index import Index
 from scriptorium.notebook.markdown import Link
 from scriptorium.notebook.references import References
 from scriptorium.notebook.scripts import Shelf
@@ -169,13 +169,7 @@ class Desk:
 
     def notes_called(self, begun: str, most: int = 8, but: str = "", graphs: bool = False) -> list[str]:
         """The notes with this in their names, or the graphs, the likeliest first."""
-        wanted, its = plain(begun), []
-        for path in self.index.paths():
-            name = plain(title(path))
-            at = name.find(wanted)
-            if at >= 0 and path != but and is_graph(path) == graphs:
-                its.append(((at > 0 and not name[at - 1].isspace(), at > 0, len(name), name), path))
-        return [p for _, p in sorted(its)[:most]]
+        return self.index.named(begun, most, but, graphs)
 
     # ------------------------------------------------------------ words
     def is_latin(self, text: str, alone: bool) -> bool:

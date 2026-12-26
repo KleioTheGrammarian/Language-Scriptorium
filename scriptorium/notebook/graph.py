@@ -17,6 +17,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 
 from scriptorium.notebook import ink
+from scriptorium.notebook.arrange import free_place
 from scriptorium.notebook.ink import Stroke
 from scriptorium.notebook.markdown import escaped, mentions
 from scriptorium.place import loads
@@ -594,6 +595,17 @@ def relinked(text: str, new: Callable[[str, int], str | None]) -> str:
             if parts:
                 graph.nodes[n.id] = replace(n, text="".join(parts) + n.text[end:])
     return graph.dump(written_sides(text))
+
+
+def room_for(graph: Graph, w: float, h: float, near: tuple[float, float] | None = None) -> tuple[float, float]:
+    """The left and top for something new of this size: round this place, or else to the right of all there is; there, or as near
+    as there's room."""
+    others = [n.box for n in graph.nodes.values()]
+    if near is None and others:
+        near = max(b[2] for b in others) + 40 + w / 2, min(b[1] for b in others) + h / 2
+    x, y = near or (0.0, 0.0)
+    x, y = free_place((x - w / 2, y - h / 2, x + w / 2, y + h / 2), others, 24)
+    return float(round(x)), float(round(y))
 
 
 def added(text: str, node: Node) -> str:

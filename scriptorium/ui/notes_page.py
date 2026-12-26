@@ -13,7 +13,6 @@ import tkinter as tk
 from dataclasses import replace
 
 from scriptorium.notebook import graph, templates, tutorial
-from scriptorium.notebook.arrange import free_place
 from scriptorium.notebook.files import (GRAPH, NOTE, Entry, NameProblem, Page, Saved, clean_name, ending, inside,
                                         ink_of, is_graph, join, parent, title)
 from scriptorium.notebook.index import MOST_FOUND, Found, plain
@@ -390,10 +389,8 @@ class NotesPage:
             if not all([pane.save() for pane in self.panes.values()]):
                 return None
             self.desk.wait()
-            index = self.desk.index
-            led = index.leading_to(old, name)
             try:
-                new = do()
+                new, changed, failed = self.desk.index.move(old, name, do)
             except NameProblem as e:
                 self.say(str(e), wrong=True)
                 return None
@@ -403,16 +400,6 @@ class NotesPage:
                 return None
             if new == old:
                 return new
-            index.moved(old, new)
-            failed, changed = 0, {}
-            for path, text in index.relink(led, old, new).items():
-                try:
-                    saved = self.book.save(path, text, self.book.read(path))
-                except (OSError, NameProblem):
-                    failed += 1
-                    continue
-                index.put(path, saved.page)
-                changed[path] = saved.page
             opened = [new + p[len(old):] if inside(p, old) else p for p in self.tree.open_folders()]
             self.app.store.set_setting("notes_open", json.dumps(sorted(opened), ensure_ascii=False))
             self.tree.shown = []                        # (so that it takes the folders that are open from there)
@@ -509,12 +496,8 @@ class NotesPage:
             g = graph.read(page.text)
             n = self.graph.sources.made(of)
             view = self.graph.views().get(path)
-            others = [x.box for x in g.nodes.values()]
-            x, y = (view[0], view[1]) if view else ((max(b[2] for b in others) + 40 + n.w / 2,
-                                                     min(b[1] for b in others) + n.h / 2)
-                                                    if others else (0.0, 0.0))
-            x, y = free_place((x - n.w / 2, y - n.h / 2, x + n.w / 2, y + n.h / 2), others, 24)
-            text = graph.added(page.text, replace(n, x=float(round(x)), y=float(round(y))))
+            x, y = graph.room_for(g, n.w, n.h, (view[0], view[1]) if view else None)
+            text = graph.added(page.text, replace(n, x=x, y=y))
             saved, _ = self.book.save_graph(path, text, page, its.text if its is not None else "", its)
         except (OSError, NameProblem, graph.NotAGraph) as e:
             return f"It couldn't be put on “{title(path)}”: {getattr(e, 'strerror', None) or e}", ""

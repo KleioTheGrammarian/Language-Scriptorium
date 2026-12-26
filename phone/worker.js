@@ -304,8 +304,11 @@ async function bringStep(mine) {
   }
 }
 
-/** Cards, marks or texts of somebody's own have come from another device. */
-function stepCame(done) { if (done?.changed?.length) { postMessage({ cards: done.changed }); readUnread(); } }
+/** Cards, marks or texts of somebody's own have come from another device, or notes. twice: notes that were changed on both at once. */
+function stepCame(done) {
+  if (done?.changed?.length) { postMessage({ cards: done.changed }); readUnread(); }
+  if (done?.notes?.length) postMessage({ notes: done.notes, twice: done.twice });
+}
 
 /** Once round: bring what the others have written, put it together with what's here, and send what's new. Asked for again meanwhile,
  * it's the same round. always: also if nothing seems to have changed. back: what to do with older cards (Together.step_round). */

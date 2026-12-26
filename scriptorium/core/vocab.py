@@ -567,6 +567,10 @@ class Vocab:
                 return card
         return None
 
+    def heads(self) -> set[str]:
+        """The keys (match_key) of the headwords that there's a card for."""
+        return {parse_unit(unit)[0] for unit in self.cards}
+
     def sleeping(self, unit: str):
         """The card for a word that's turned off and was never studied, if that's all there is for it; or None."""
         its = self.asleep.get(unit)

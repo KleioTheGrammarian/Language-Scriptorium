@@ -70,8 +70,8 @@ export class Folder extends Shared {
         if (part.kind !== 'directory' || !WHOSE.test(whose)) continue;
         const files = {};
         for await (const [name, its] of part.entries()) {
-          if (its.kind === 'file' && name === 'index.json') files[name] = [name, its];
-          else if (its.kind === 'directory' && (name === 'pieces' || name === 'pictures')) for await (const [x, f] of its.entries()) if (f.kind === 'file' && NAME.test(x)) files[`${name}/${x}`] = [`${name}/${x}`, f];
+          if (its.kind === 'file' && ['index.json', 'notes.list'].includes(name)) files[name] = [name, its];
+          else if (its.kind === 'directory' && ['pieces', 'pictures', 'notes'].includes(name)) for await (const [x, f] of its.entries()) if (f.kind === 'file' && NAME.test(x)) files[`${name}/${x}`] = [`${name}/${x}`, f];
         }
         this.tree[whose.toLowerCase()] = { whose, files };
       }
@@ -87,12 +87,15 @@ export class Folder extends Shared {
     const its = await this.read(f);
     if (name === 'index.json') return its;
     let whole = its;
-    if (name.startsWith('pieces/')) {                  // (its name is of what's packed in it)
+    if (!name.startsWith('pictures/')) {               // (its name is of what's packed in it)
       try { whole = new Uint8Array(await new Response(new Blob([its]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); } catch { whole = new Uint8Array(); }
+      if (name === 'notes.list' && whole.length) return its;
     }
     if (hex(await crypto.subtle.digest('SHA-256', whole)) !== name.split('/')[1]) throw wrong('Refused', 'It’s still arriving.');
     return its;
   }
+
+  async size([, f]) { return (await f.getFile()).size; }
 
   async unchanged([, f], bytes) { return same(await this.read(f), bytes); }
 

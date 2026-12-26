@@ -12,7 +12,7 @@ from bisect import bisect_right
 from collections.abc import Callable, Iterable
 from dataclasses import replace
 
-from scriptorium.notebook.arrange import Box, around, curve, nearest_sides, on_side, routed, within
+from scriptorium.notebook.arrange import Box, around, between, within
 from scriptorium.notebook.graph import APP, FRAME, HEADING, Edge, Graph, Node
 from scriptorium.notebook.layout import Page
 from scriptorium.notebook.nodes import Shown
@@ -30,27 +30,6 @@ DOT, DOT_OUT = 5, 13                                    # pixels: the dots that 
 
 LETTER = r"(?:[^\W_]|[\u0300-\u036f])"
 WORD = re.compile(rf"{LETTER}+(?:[’'ʼ-]{LETTER}+)*[’ʼ]?")       # as a line can be from one
-
-
-def word_side(word: Box, its: Box, other: Box) -> str:
-    """Whether a line should leave a word from its top or its bottom: toward what it goes to, if that's over or under the
-    box the word is in, or else the shorter way out of that box."""
-    if other[1] >= its[3]:
-        return "bottom"
-    if other[3] <= its[1]:
-        return "top"
-    return "top" if word[1] - its[1] < its[3] - word[3] else "bottom"
-
-
-def words_sides(a: Box, its_a: Box, b: Box, its_b: Box) -> tuple[str, str]:
-    """The same of two words. If their boxes stand beside each other the line goes over both, or under both, whichever crosses
-    less of what's in them."""
-    if its_b[1] >= its_a[3]:
-        return "bottom", "top"
-    if its_a[1] >= its_b[3]:
-        return "top", "bottom"
-    over, under = a[1] - its_a[1] + b[1] - its_b[1], its_a[3] - a[3] + its_b[3] - b[3]
-    return ("top", "top") if over <= under else ("bottom", "bottom")
 
 
 class Board:
@@ -237,18 +216,7 @@ class Board:
                 any(p is not q for p, q in zip(pages, got[5])):
             words = [self.word_box(n, word) if p is not None else None for n, word, p in zip((a, b), (e.a_word, e.b_word),
                                                                                              pages)]
-            p, q = words[0] or a.box, words[1] or b.box
-            near = nearest_sides(p, q)
-            sides = e.a_side or near[0], e.b_side or near[1]
-            if words[0] is not None and words[1] is not None:
-                sides = words_sides(words[0], a.box, words[1], b.box)
-            elif words[0] is not None:                  # (a word is left over or under it: beside it are others)
-                sides = word_side(words[0], a.box, b.box), sides[1]
-            elif words[1] is not None:
-                sides = sides[0], word_side(words[1], b.box, a.box)
-            ends = on_side(p, sides[0]), sides[0], on_side(q, sides[1]), sides[1]
-            chosen = (e.a_side or e.b_side) and not any(words)
-            its = routed(*ends, a.box, b.box) if chosen else curve(*ends)
+            its, sides = between(a.box, b.box, (e.a_side, e.b_side), tuple(words))
             got = self._paths[e.id] = ((a, b), e, its, (min(its[0::2]), min(its[1::2]), max(its[0::2]), max(its[1::2])), sides,
                                        pages, [w for w in words if w is not None])
         return got

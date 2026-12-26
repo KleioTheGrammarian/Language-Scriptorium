@@ -11,6 +11,8 @@ from scriptorium.phone.by_itself import ByItself
 from scriptorium.phone.cards import Cards
 from scriptorium.phone.catalogue import Catalogue
 from scriptorium.phone.form_questions import FormQuestions
+from scriptorium.phone.graphs import Graphs
+from scriptorium.phone.notes import Notes
 from scriptorium.phone.practice import Letters, Weeks
 from scriptorium.phone.reading import Reading
 from scriptorium.phone.reading_sentences import ReadingSentences
@@ -67,6 +69,13 @@ BOTH = ("both", "begin_pairs", "match_pair", "cards_of_pairs", "a_verse", "compa
 # and in writing (of Writing)
 WRITING = ("writing_choices", "begin_writing", "next_writing", "say_writing")
 
+# your notes (of Notes), and the graphs of them (of Graphs)
+NOTES = ("notes_in", "find_notes", "note_tags", "note_folders", "note", "note_text", "note_save", "note_tick", "note_shown", "note_make",
+         "note_missing", "folder_make", "note_rename", "note_move", "note_delete", "note_trash", "note_restore", "empty_notes_trash",
+         "note_line", "note_links", "word_in_note")
+GRAPHS = ("graph", "graph_words", "graph_add", "graph_write", "graph_carried", "graph_follow", "graph_move", "graph_connect", "graph_delete",
+          "graph_undo", "note_on_graph")
+
 
 class Phone:
     """All that the pages can ask for, over the files in a folder."""
@@ -80,7 +89,9 @@ class Phone:
         self.reading = Reading(folder, library, self.cards, lex)
         self.catalogue = Catalogue(folder, self.reading)
         self.by_itself, self.searching = ByItself(folder, self.catalogue), Searching(self.reading, self.words)
-        self.uses, self.together = Uses(folder, self.reading), Together(folder, self.reading)
+        self.notes = Notes(folder, self.catalogue)
+        self.graphs = Graphs(self.notes)
+        self.uses, self.together = Uses(folder, self.reading), Together(folder, self.reading, self.notes)
         self.letters, self.forms = Letters(self.cards), FormQuestions(self.cards, self.sentences)
         self.reading_sentences = ReadingSentences(self.reading, self.sentences)
         self.weeks, self.writing = Weeks(self.reading), Writing(self.cards)
@@ -99,7 +110,7 @@ class Phone:
                 (self.together, TOGETHER), (self.letters, LETTERS),
                 (self.forms, FORMS), (self.reading_sentences, SENTENCES),
                 (self.scanning, SCANSION), (self.both, BOTH), (self.weeks, WEEKS),
-                (self.writing, WRITING))
+                (self.writing, WRITING), (self.notes, NOTES), (self.graphs, GRAPHS))
             for name in names}
 
     def start(self) -> dict:
@@ -114,12 +125,14 @@ class Phone:
         self.words.came(lang)
         self.cards.dictionaries_changed()
         self.by_itself.tables_changed()
+        self.notes.dictionaries_changed()
         return self.start()
 
     def catalogue_came(self, lang: str) -> None:
         """The list of a language's texts has come, or a newer one, or it's gone."""
         self.catalogue.catalogue_came(lang)
         self.by_itself.tables_changed()
+        self.notes.dictionaries_changed()
 
     def ask(self, what: str, its: str = "{}") -> str:
         """Answer a question, given its name and what it's about, by name: ask("entry", '{"word": "μῆνις"}'). One that's

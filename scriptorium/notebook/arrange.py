@@ -100,6 +100,44 @@ def routed(p: Point, p_side: str, q: Point, q_side: str, a: Box, b: Box) -> tupl
     return next((way for way in ways if not _crosses(way, a, b, gap)), ways[0] if ways else its)
 
 
+def word_side(word: Box, its: Box, other: Box) -> str:
+    """Whether a line should leave a word from its top or its bottom: toward what it goes to, if that's over or under the
+    box the word is in, or else the shorter way out of that box."""
+    if other[1] >= its[3]:
+        return "bottom"
+    if other[3] <= its[1]:
+        return "top"
+    return "top" if word[1] - its[1] < its[3] - word[3] else "bottom"
+
+
+def words_sides(a: Box, its_a: Box, b: Box, its_b: Box) -> tuple[str, str]:
+    """The same of two words. If their boxes stand beside each other the line goes over both, or under both, whichever crosses
+    less of what's in them."""
+    if its_b[1] >= its_a[3]:
+        return "bottom", "top"
+    if its_a[1] >= its_b[3]:
+        return "top", "bottom"
+    over, under = a[1] - its_a[1] + b[1] - its_b[1], its_a[3] - a[3] + its_b[3] - b[3]
+    return ("top", "top") if over <= under else ("bottom", "bottom")
+
+
+def between(a: Box, b: Box, sides: tuple[str, str] = ("", ""), words: tuple[Box | None, Box | None] = (None, None)
+            ) -> tuple[tuple[float, ...], tuple[str, str]]:
+    """(the curve of a line from box `a` to box `b`, the sides it goes from and to): those that were chosen, or the nearest.
+    `words` are the boxes of the words in them that it's from and to, where it isn't from all of what's there."""
+    p, q = words[0] or a, words[1] or b
+    near = nearest_sides(p, q)
+    its = sides[0] or near[0], sides[1] or near[1]
+    if words[0] is not None and words[1] is not None:
+        its = words_sides(words[0], a, words[1], b)
+    elif words[0] is not None:                          # (a word is left over or under it: beside it are others)
+        its = word_side(words[0], a, b), its[1]
+    elif words[1] is not None:
+        its = its[0], word_side(words[1], b, a)
+    ends = on_side(p, its[0]), its[0], on_side(q, its[1]), its[1]
+    return routed(*ends, a, b) if any(sides) and not any(words) else curve(*ends), its
+
+
 def _crosses(its: tuple[float, ...], a: Box, b: Box, gap: float = 0) -> bool:
     """Whether a curve goes over the inside of either box; or with a gap, whether it's nearer than that to one of them, except
     where it begins and ends, which is on their sides."""

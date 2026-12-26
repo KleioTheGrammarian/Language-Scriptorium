@@ -78,6 +78,14 @@ class Catalogue:
             self._rows[lang] = [r for r in rows if r["source"] in SOURCES]
         return self._rows[lang]
 
+    def listed(self, lang: str) -> list[dict]:
+        """Every text of a language's list, each a dict with its urn, author and title among the rest."""
+        return self._all(lang)
+
+    def has(self, urn: str) -> bool:
+        """Whether a text is in the lists: then the phone can get it."""
+        return self._row(urn) is not None
+
     def _row(self, urn: str) -> dict | None:
         return next((r for r in self._all(lang_of_urn(urn)) if r["urn"] == urn), None)
 

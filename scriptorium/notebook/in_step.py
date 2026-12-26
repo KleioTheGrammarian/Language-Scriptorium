@@ -8,10 +8,10 @@ knowing the other: then it takes its place. If it wasn't, both were changed at o
 other is put beside it, called after the computer it's from. Nothing written is ever lost to a rule: what's deleted elsewhere
 goes to the trash here, and a file that was changed on one computer and deleted on the other stays.
 
-A round() can run in a thread. It looks at each file again just before it touches it, so what's being written in the app
-meanwhile is safe: that file waits for the next round. What's known of the files here is in a file of its own beside the notes
-folder. If that's lost, everything is put together as if for the first time: files that are the same are the same, and of
-those that aren't both are kept."""
+A round() can run in a thread, and rounding() goes in small steps (turns.py). It looks at each file again just before it
+touches it, so what's being written in the app meanwhile is safe: that file waits for the next round. What's known of the
+files here is in a file of its own beside the notes folder. If that's lost, everything is put together as if for the first
+time: files that are the same are the same, and of those that aren't both are kept."""
 from __future__ import annotations
 
 import hashlib
@@ -19,17 +19,17 @@ import json
 import os
 import time
 import zlib
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Collection, Generator, Iterator
 from dataclasses import dataclass, field
 
-from scriptorium.core.sync import KEEP_OLD, NAME, put_whole, safe_name
+from scriptorium.core.sync import KEEP_OLD, NAME, NOTES as FILES, NOTES_LIST as LIST, put_whole, safe_name
 from scriptorium.lang.greek import nfc
 from scriptorium.notebook.files import GRAPH, INK, TRASH, NameProblem, Notebook, ending, ink_of, inside, is_graph, join
 from scriptorium.notebook.graph import same_graph
 from scriptorium.place import loads
+from scriptorium.turns import finish
 
 FORMAT = 1
-LIST, FILES = "notes.list", "notes"             # in a computer's own part of the folder
 KNOWN = "notes-in-step.json"                    # beside the notes folder: what was there after the last round
 LARGEST = 100 * 2 ** 20                         # bytes: a file larger than this stays where it is
 MOST_LIST = 200 * 2 ** 20                       # bytes of a list, unpacked
@@ -196,11 +196,24 @@ class NotesInStep:
                 its.update(data)
         return its.hexdigest()
 
-    def _scan(self, me: str, records: dict[str, dict], here: dict[str, list], now: float, out: Done) -> dict[str, _There]:
+    def changed_here(self, me: str) -> bool:
+        """Whether anything in the notes folder is different since the last round."""
+        _, here = self._load(me)
+        try:
+            there = {key: [its.path, list(its.stamp), list(its.ink)] for key, its in self._walk()
+                     if not its.stamp or its.stamp[1] <= LARGEST}
+        except OSError:
+            return False
+        return there != here
+
+    def _scan(self, me: str, records: dict[str, dict], here: dict[str, list], now: float, out: Done
+              ) -> Generator[None, None, dict[str, _There]]:
         """See what was done here since the last round, and put it in the records. What's there now; what can't be read, or is
         too large, is `kept`: nothing is done with it."""
         there: dict[str, _There] = {}
-        for key, its in self._walk():
+        for n, (key, its) in enumerate(self._walk()):
+            if not n % 50:
+                yield
             if key in there:                            # (two names that are one elsewhere: only the first is sent)
                 out.failed[its.path] = f"There's {there[key].path} beside it, which is the same name on some computers."
                 continue
@@ -220,6 +233,7 @@ class NotesInStep:
                     out.large.append(its.path)
                     its.kept = True
                     continue
+                yield
                 try:
                     ink = self._sum(ink_of(its.path)) if its.ink else ""
                     new = {"p": nfc(its.path), "s": self._sum(its.path), **({"i": ink} if ink else {})}
@@ -331,35 +345,43 @@ class NotesInStep:
     def round(self, folder: str, me: tuple[str, str], now: float | None = None) -> Done:
         """Once round: what was done here is noted, what the others have is taken in, and what's here is written in the folder.
         An OSError if the folder can't be written in, or the notes can't be looked through."""
+        return finish(self.rounding(folder, me, now))
+
+    def rounding(self, folder: str, me: tuple[str, str], now: float | None = None) -> Generator[None, None, Done]:
+        """round() in small steps."""
         now, out = time.time() if now is None else now, Done()
         records, here = self._load(me[0])
         before = json.dumps([records, here], sort_keys=True)
         looked = self.look(folder, me[0])
         lists = self._lists(folder, out)
-        there = self._scan(me[0], records, here, now, out)
+        there = yield from self._scan(me[0], records, here, now, out)
         names = {x.id: x.name for x in lists} | {me[0]: me[1]}
         mine = next((x for x in lists if x.id == me[0]), None)
         # (so whatever is here is in the folder before anything takes its place)
         if mine is None or mine.records != records:
-            self._send_files(folder, me, records, here)
+            yield from self._send_files(folder, me, records, here)
         wanted, twice = self._join(records, lists, names)
         steps = _Steps(self, folder, records, here, there, wanted, out)
-        steps.go({key: other for key, other, _ in twice})
+        yield from steps.go({key: other for key, other, _ in twice})
         out.twice = [(records[a]["p"], records[b]["p"], whose) for a, b, whose in twice
                      if a in steps.did and b in steps.did and alive(records.get(a)) and alive(records.get(b))]
         if json.dumps([records, here], sort_keys=True) != before:
             self._save(me[0], records, here)
         if mine is None or mine.records != records:
-            self._send(folder, me, records, here, now)
+            yield from self._send(folder, me, records, here, now)
             out.sent = True
         self._looked = looked
         return out
 
     def count(self, folder: str, me: tuple[str, str]) -> tuple[int, dict[str, int], int]:
         """How many notes and graphs there are, before anything is put together: (here, {on each other computer}, in all)."""
+        return finish(self.counting(folder, me))
+
+    def counting(self, folder: str, me: tuple[str, str]) -> Generator[None, None, tuple[int, dict[str, int], int]]:
+        """count() in small steps."""
         out = Done()
         records, here = self._load(me[0])
-        self._scan(me[0], records, here, time.time(), out)
+        yield from self._scan(me[0], records, here, time.time(), out)
         lists = self._lists(folder, out) if os.path.isdir(folder) else []
         whole, _ = self._join(records, lists, {x.id: x.name for x in lists} | {me[0]: me[1]})
 
@@ -375,7 +397,7 @@ class NotesInStep:
                     os.path.join(folder, f"{safe_name(me[1])}-{me[0]}"))
 
     def _send_files(self, folder: str, me: tuple[str, str], records: dict[str, dict], here: dict[str, list]
-                    ) -> tuple[set[str], set[str]]:
+                    ) -> Generator[None, None, tuple[set[str], set[str]]]:
         """Write the files that aren't in the folder yet: (the checksums of what's here, those of all that's in the folder)."""
         kept = os.path.join(self._mine(folder, me), FILES)
         os.makedirs(kept, exist_ok=True)
@@ -389,15 +411,17 @@ class NotesInStep:
                 needed.add(which)
                 if which in have:
                     continue
+                yield
                 data = self.read(path)
                 if hashlib.sha256(data).hexdigest() == which:       # (or it has just been changed: the next round sends it)
                     put_whole(os.path.join(kept, which), zlib.compress(data, 1 if path.lower().endswith(PACKED) else 6))
                     have.add(which)
         return needed, have
 
-    def _send(self, folder: str, me: tuple[str, str], records: dict[str, dict], here: dict[str, list], now: float):
+    def _send(self, folder: str, me: tuple[str, str], records: dict[str, dict], here: dict[str, list], now: float
+              ) -> Generator[None, None, None]:
         """Write down what's here, with the files that aren't in the folder yet."""
-        needed, have = self._send_files(folder, me, records, here)
+        needed, have = yield from self._send_files(folder, me, records, here)
         mine = self._mine(folder, me)
         kept = os.path.join(mine, FILES)
         whole = {k: r for k, r in records.items() if {r.get("s"), r.get("i")} - {None, ""} <= have}
@@ -428,7 +452,7 @@ class _Steps:
                 if which:
                     self._where[which] = at
 
-    def go(self, twice: dict[str, str]):
+    def go(self, twice: dict[str, str]) -> Generator[None, None, None]:
         """Take them all. twice: {what was changed on two computers: the other version of it}. The other version comes first:
         till that's safe, nothing takes its place, and it isn't noted either that the two have been put together."""
         for key, other in list(twice.items()):
@@ -437,11 +461,11 @@ class _Steps:
                     del self.wanted[other]
                 del twice[key]
         others = set(twice.values())
-        self._some([k for k in self.wanted if k in others], ())
+        yield from self._some([k for k in self.wanted if k in others], ())
         wait = {key for key, other in twice.items() if other not in self.did}
-        self._some([k for k in self.wanted if k not in others], wait)
+        yield from self._some([k for k in self.wanted if k not in others], wait)
 
-    def _some(self, keys: list[str], wait: Collection[str]):
+    def _some(self, keys: list[str], wait: Collection[str]) -> Generator[None, None, None]:
         todo = []
         for key in keys:
             rec, now, its = self.wanted[key], self.records.get(key), self.there.get(key)
@@ -462,6 +486,7 @@ class _Steps:
         for key in self._moved(files, gone):
             files.remove(key)
         for key in files:
+            yield
             self._try(self._write, key)
         self._delete([k for k in gone if k not in self.did])
 

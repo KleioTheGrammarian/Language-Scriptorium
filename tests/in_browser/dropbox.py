@@ -96,7 +96,7 @@ class Dropbox:
 
     def _entry(self, path: str, its_hash: str) -> dict:
         return {".tag": "file", "name": path.rpartition("/")[2], "path_lower": path.lower(), "path_display": path,
-                "content_hash": its_hash}
+                "content_hash": its_hash, "size": os.path.getsize(self._path(path))}
 
     def _listed(self, was: dict[str, str]) -> dict:
         now, cursor = self.files(), secrets.token_urlsafe(12)
@@ -232,7 +232,15 @@ class Beside:
 
     def _round(self):
         done = self._its.sync() if self._its.step.on else self._its.turn_on(self.dropbox.folder)
+        self._its.sync_notes()
         return {"changed": sorted(done.changed), "waiting": done.waiting, "others": [c.name for c in done.others]}
+
+    def _write(self, path: str, text: str):
+        """A note is written, or a graph's file."""
+        self._its.write(path, text)
+
+    def _notes(self) -> dict[str, str]:
+        return self._its.notes_there()
 
     def _cards(self):
         return [list(r) for r in self._its.store.q("SELECT front, back, deck, reps FROM cards ORDER BY front, back")]

@@ -33,6 +33,7 @@ from scriptorium.turns import finish
 
 FOLDER = "Scriptorium in step"          # made in the folder you choose
 INDEX, PIECES, PICTURES = "index.json", "pieces", "pictures"
+NOTES_LIST, NOTES = "notes.list", "notes"               # your notes and graphs, which notebook/in_step.py looks after
 NAME = re.compile(r"[0-9a-f]{64}")
 MANY = 25                               # cards deleted at once: the file is copied first
 KEEP_OLD = 2 * 86400                    # how long pieces that aren't used any more stay, for computers that read slowly

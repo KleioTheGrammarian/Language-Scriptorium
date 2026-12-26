@@ -165,6 +165,30 @@ def _heading(p: list[tuple[float, float, float]], far: list[float], n: int, x: f
     return before * (bx - ax) + after * (cx - bx), before * (by - ay) + after * (cy - by)
 
 
+# ---------------------------------------------------------------- what's drawn of it
+
+def outline(points: tuple[float, ...], nib: str) -> list[tuple[float, ...]]:
+    """What a stroke of the pen covers, as closed shapes that all go round the same way."""
+    pts = [points[n:n + 3] for n in range(0, len(points), 3)]
+    if nib == BROAD:
+        out = []
+        for (ax, ay, w), (bx, by, _) in zip(pts, pts[1:]):
+            dx, dy, _ = edge(w)
+            its = (ax - dx, ay - dy, ax + dx, ay + dy, bx + dx, by + dy, bx - dx, by - dy)
+            turned = sum(its[n] * its[(n + 3) % 8] - its[(n + 2) % 8] * its[n + 1] for n in range(0, 8, 2)) < 0
+            out.append(tuple(v for n in range(6, -1, -2) for v in its[n:n + 2]) if turned else its)
+        return out
+    left, right = [], []
+    for n, (x, y, w) in enumerate(pts):
+        a, b = pts[max(0, n - 1)], pts[min(len(pts) - 1, n + 1)]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        far = math.hypot(dx, dy) or 1.0
+        dx, dy = -dy / far * w / 2, dx / far * w / 2
+        left.append((x + dx, y + dy))
+        right.append((x - dx, y - dy))
+    return [tuple(v for p in [*left, *reversed(right)] for v in p)]
+
+
 # ---------------------------------------------------------------- touching and rubbing out
 
 def _near(x: float, y: float, ax: float, ay: float, bx: float, by: float) -> float:

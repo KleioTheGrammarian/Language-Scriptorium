@@ -39,6 +39,12 @@ async function part(who, n) {
   const picture = text.encode(`${who}, picture ${n >> 1}`);
   out[`pictures/${await sum(picture)}`] = picture;
   out['index.json'] = text.encode(JSON.stringify({ computer: who, time: n, pieces }));
+  const names = [];
+  for (const say of [`${who}, a note`, `${who}, another as it is since ${n}`]) {
+    names.push(await sum(text.encode(say)));
+    out[`notes/${names.at(-1)}`] = await packed(text.encode(say));
+  }
+  out['notes.list'] = await packed(text.encode(JSON.stringify({ time: n, names })));
   return out;
 }
 const under = async (path, create = true) => { let at = real; for (const n of path.split('/').filter(Boolean)) at = await at.getDirectoryHandle(n, { create }); return at; };
@@ -54,6 +60,8 @@ async function there(who) {
   try { await walk(await under(`${FOLDER}/${who}`, false), ''); } catch { /* (nothing yet) */ }
   return out.sort();
 }
+/** What a list of notes names. */
+const notesOf = async its => its ? JSON.parse(await new Response(new Blob([its]).stream().pipeThrough(new DecompressionStream('deflate'))).text()).names.map(x => `notes/${x}`) : [];
 const have = who => [...files.keys()].filter(p => p.startsWith(`${FOLDER}/${who}/`)).map(p => p.slice(FOLDER.length + who.length + 2)).sort();
 async function theyDid(n) {
   const its = await part(THEIRS, n);
@@ -68,7 +76,8 @@ async function weDid(n) {
   return Object.keys(its).sort();
 }
 async function round() { await folder.look(); await folder.bring(MINE); await folder.give(MINE); }
-const read = async (who, name) => new TextDecoder().decode(await (await (await (await under(`${FOLDER}/${who}`)).getFileHandle(name)).getFile()).arrayBuffer());
+const bytes = async (who, name) => new Uint8Array(await (await (await (await under(`${FOLDER}/${who}`)).getFileHandle(name)).getFile()).arrayBuffer());
+const read = async (who, name) => new TextDecoder().decode(await bytes(who, name));
 
 export const tests = {
   async 'one is chosen, and known again'() {
@@ -104,7 +113,9 @@ export const tests = {
       try { await round(); whole = left > 0; } catch (e) { same(['Refused', 'NotFoundError'].includes(e.name), true, e.stack); times++; }
       left = Infinity;
       if (files.has(`${FOLDER}/${THEIRS}/index.json`)) for (const x of Object.values(JSON.parse(new TextDecoder().decode(files.get(`${FOLDER}/${THEIRS}/index.json`))).pieces)) same(files.has(`${FOLDER}/${THEIRS}/pieces/${x}`), true, `after ${after}`);
+      for (const x of await notesOf(files.get(`${FOLDER}/${THEIRS}/notes.list`))) same(files.has(`${FOLDER}/${THEIRS}/${x}`), true, `after ${after}, a note`);
       const got = await there(MINE);
+      if (got.includes('notes.list')) for (const x of await notesOf(await bytes(MINE, 'notes.list'))) same(got.includes(x), true, `after ${after}, a note there`);
       for (const x of Object.values(JSON.parse(await read(MINE, 'index.json')).pieces)) same(got.includes(`pieces/${x}`), true, `after ${after}, there`);
       await round();
       same(have(THEIRS), theirs, `after ${after}`); same(await there(MINE), mine, `after ${after}, there`);
@@ -122,13 +133,26 @@ export const tests = {
     same([folder.missed, have(THEIRS)], [false, theirs]);
   },
 
+  async 'a list of notes that is only half there, and a file among them that is large'() {
+    const theirs = await theyDid(80), its = await part(THEIRS, 80), was = files.get(`${FOLDER}/${THEIRS}/notes.list`);
+    await put(`${FOLDER}/${THEIRS}/notes.list`, its['notes.list'].slice(0, 20));
+    await round();
+    same([folder.missed, files.get(`${FOLDER}/${THEIRS}/notes.list`)], [true, was]);
+    const large = 'f'.repeat(64);
+    await put(`${FOLDER}/${THEIRS}/notes.list`, its['notes.list']);
+    await put(`${FOLDER}/${THEIRS}/notes/${large}`, new Uint8Array((20 << 20) + 1));
+    await round();
+    same([folder.missed, have(THEIRS)], [false, theirs]);
+    await put(`${FOLDER}/${THEIRS}/notes/${large}`, null);
+  },
+
   async 'the folder may be the one in it, and other things are left alone'() {
-    await put(`${FOLDER}/${MINE}/notes.list`, text.encode('x'));
+    await put(`${FOLDER}/${MINE}/later.list`, text.encode('x'));
     await put(`${FOLDER}/holiday.txt`, text.encode('y'));
     await folder.use(await under(FOLDER));
     const theirs = await theyDid(81), mine = await weDid(81);
     await round();
-    same(have(THEIRS), theirs); same(await there(MINE), [...mine, 'notes.list'].sort());
+    same(have(THEIRS), theirs); same(await there(MINE), [...mine, 'later.list'].sort());
     await (await under(FOLDER)).removeEntry(THEIRS, { recursive: true });
     await round();
     same(have(THEIRS), []);

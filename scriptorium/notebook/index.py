@@ -292,6 +292,33 @@ class Index:
         """Every note's path."""
         return [p for p, in self._all("SELECT path FROM notes")]
 
+    def named(self, begun: str, most: int = 8, but: str = "", graphs: bool = False) -> list[str]:
+        """The notes with this in their names, or the graphs, the likeliest first."""
+        wanted, its = plain(begun), []
+        for path in self.paths():
+            name = plain(title(path))
+            at = name.find(wanted)
+            if at >= 0 and path != but and is_graph(path) == graphs:
+                its.append(((at > 0 and not name[at - 1].isspace(), at > 0, len(name), name), path))
+        return [p for _, p in sorted(its)[:most]]
+
+    def move(self, old: str, name: str, do: Callable[[], str]) -> tuple[str, dict[str, Page], int]:
+        """Do what renames or moves something, and have the links to it follow. `name` is what its file will be called, and do()
+        says where it is then: (that, the notes and graphs that were changed for it, how many of them couldn't be)."""
+        led, changed, failed = self.leading_to(old, name), {}, 0
+        new = do()
+        if new != old:
+            self.moved(old, new)
+            for path, text in self.relink(led, old, new).items():
+                try:
+                    page = self.book.save(path, text, self.book.read(path)).page
+                except (OSError, NameProblem):
+                    failed += 1
+                    continue
+                self.put(path, page)
+                changed[path] = page
+        return new, changed, failed
+
     # ------------------------------------------------------------ links
     def resolve(self, target: str, at: str = "") -> str | None:
         """The note that a link to `target` in the note `at` leads to, or None if there isn't one. (Or the graph, for one

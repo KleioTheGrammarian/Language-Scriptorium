@@ -29,9 +29,14 @@ async function part(who, n) {
   const picture = text.encode(`${who}, picture ${n >> 2}`);
   out[`pictures/${await sum(picture)}`] = picture;
   out['index.json'] = text.encode(JSON.stringify({ computer: who, time: n, pieces }));
+  const notes = [text.encode(`${who}, a note`), text.encode(`${who}, a note as it is since ${n >> 1}`), text.encode(`${who}, another as it is since ${n}`)], names = [];
+  for (const data of notes) { names.push(await sum(data)); out[`notes/${names.at(-1)}`] = data; }
+  out['notes.list'] = text.encode(JSON.stringify({ time: n, names }));
   return out;
 }
 const under = (start, its) => Object.fromEntries(Object.entries(its).map(([k, v]) => [`${start}/${k}`, v]));
+/** Whether all that a list of notes names is there. */
+const notesOf = its => its ? JSON.parse(new TextDecoder().decode(its)).names.map(x => `notes/${x}`) : [];
 const have = who => [...files.keys()].filter(p => p.startsWith(`${FOLDER}/${who}/`)).map(p => p.slice(FOLDER.length + who.length + 2)).sort();
 const there = async who => (await desk('files')).filter(p => p.includes(`/${who}/`)).map(p => p.split(`/${who}/`)[1]).sort();
 
@@ -75,7 +80,7 @@ export const tests = {
     const now = await theyDid(1);
     await round();
     same(have(THEIRS), now, 'what they no longer use is gone here');
-    same((await desk('asked')).filter(x => x === 'files/download').length, 1 + now.filter(x => !theirs.includes(x)).length);
+    same((await desk('asked')).filter(x => x === 'files/download').length, 2 + now.filter(x => !theirs.includes(x)).length);
   },
 
   async 'wherever it is broken off'() {
@@ -90,8 +95,11 @@ export const tests = {
         const index = JSON.parse(new TextDecoder().decode(files.get(`${FOLDER}/${THEIRS}/index.json`)));
         same([was, n].includes(index.time), true);
         if (index.time === n) for (const x of Object.values(index.pieces)) same(files.has(`${FOLDER}/${THEIRS}/pieces/${x}`), true, `after ${after}`);
+        for (const x of notesOf(files.get(`${FOLDER}/${THEIRS}/notes.list`))) same(files.has(`${FOLDER}/${THEIRS}/${x}`), true, `after ${after}, a note`);
         const got = await there(MINE), sent = await dropbox.ask('files/download', { path: `/${FOLDER}/${MINE}/index.json` }, undefined, true);
         for (const x of Object.values(JSON.parse(new TextDecoder().decode(sent)).pieces)) same(got.includes(`pieces/${x}`), true, `after ${after}, there`);
+        const list = got.includes('notes.list') && await dropbox.ask('files/download', { path: `/${FOLDER}/${MINE}/notes.list` }, undefined, true);
+        for (const x of notesOf(list)) same(got.includes(x), true, `after ${after}, a note there`);
         // and the next time it's all as it should be
         await round();
         same(have(THEIRS), theirs, `after ${after}`); same(await there(MINE), mine, `after ${after}, there`);
@@ -121,11 +129,29 @@ export const tests = {
   },
 
   async 'a device that is gone there goes here, and what is not ours is left alone'() {
-    await desk('put', { files: { '/Other/notes.txt': b64(text.encode('mine')), [`/${FOLDER}/${MINE}/notes.list`]: b64(text.encode('x')), [`/${FOLDER}/${THEIRS}/notes/${'0'.repeat(64)}`]: b64(text.encode('y')) } });
+    await desk('put', { files: { '/Other/notes.txt': b64(text.encode('mine')), [`/${FOLDER}/${MINE}/later.list`]: b64(text.encode('x')), [`/${FOLDER}/${THEIRS}/later/${'0'.repeat(64)}`]: b64(text.encode('y')) } });
     for (const x of await there(THEIRS)) await desk('put', { files: { [`/${FOLDER}/${THEIRS}/${x}`]: null } });
     await round();
     same(have(THEIRS), []);
-    same((await desk('files')).filter(p => /Other|notes/.test(p)), ['/Other/notes.txt', `/${FOLDER}/${MINE}/notes.list`]);
+    same((await desk('files')).filter(p => /Other|later/.test(p)), ['/Other/notes.txt', `/${FOLDER}/${MINE}/later.list`]);
+  },
+
+  async 'notes come although a piece of the cards has not arrived, and a phone without notes gives none'() {
+    const theirs = await theyDid(60), piece = theirs.find(x => x.startsWith('pieces/')), its = await part(THEIRS, 60);
+    await desk('put', { files: { [`/${FOLDER}/${THEIRS}/${piece}`]: null } });
+    await weDid(60);
+    for (const x of have(MINE).filter(x => x.startsWith('notes'))) local.remove(`${FOLDER}/${MINE}/${x}`);
+    await round();
+    same(have(THEIRS), theirs.filter(x => x !== piece));
+    same((await there(MINE)).filter(x => !/^(later|notes)/.test(x)), have(MINE));
+    await desk('put', { files: { [`/${FOLDER}/${THEIRS}/${piece}`]: b64(its[piece]) } });
+    // (an app from before notes were carried kept no sizes of the files: it lists them all once more)
+    kept = { ...kept, known: Object.fromEntries(Object.entries(kept.known).map(([k, v]) => [k, v.slice(0, 2)])) };
+    await desk('asked');
+    await round();
+    same((await desk('asked'))[0], 'files/list_folder');
+    same(have(THEIRS), theirs);
+    for (const x of await there(THEIRS)) await desk('put', { files: { [`/${FOLDER}/${THEIRS}/${x}`]: null } });
   },
 
   async 'the folder is where the computer made it'() {
