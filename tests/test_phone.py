@@ -358,7 +358,8 @@ class PagesTest(unittest.TestCase):
             if name.endswith((".js", ".html", ".css")):
                 for link in re.findall(r"https?://[\w./-]+", read(name)):
                     self.assertIn(link, ("https://github.com/KleioTheGrammarian/Language-Scriptorium", "http://www.w3.org/2000/svg",
-                                         "https://github.com/pyodide/pyodide", "https://docs.python.org/3/license.html"), name)
+                                         "https://github.com/pyodide/pyodide", "https://docs.python.org/3/license.html",
+                                         "https://creativecommons.org/licenses/by-sa/4.0/"), name)
 
     def test_the_page_is_strict(self):
         page = read("index.html")
