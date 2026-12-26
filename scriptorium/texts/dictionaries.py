@@ -294,6 +294,15 @@ class _Morphs:
         return self.lex.of(form).morph.headwords(form, loose)
 
 
+def short_gloss(gloss: str, most: int = 30) -> str:
+    """The first meaning or two of a dictionary's short definition, to go under a word."""
+    gloss = re.sub(r"\s*\([^)]*\)", "", gloss.split(";")[0]).strip(" ,.:")
+    if len(gloss) <= most:
+        return gloss
+    cut = gloss[:most + 1]
+    return (cut.rpartition(",")[0] or cut.rpartition(" ")[0] or gloss[:most]).strip(" ,") + "…"
+
+
 class Lexicon:
     """The dictionaries of every language. Each call goes to the language of the
     word it's given (Greek letters: Middle Liddell and LSJ; Latin letters: Lewis

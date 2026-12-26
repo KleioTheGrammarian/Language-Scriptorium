@@ -11,6 +11,7 @@ import { reader } from './reader.js';
 import { review } from './review.js';
 import { search, places } from './search.js';
 import { forming, forms } from './forms.js';
+import { sentence, sentences, translated } from './sentences.js';
 import { letters, quiz } from './letters.js';
 import { reminders, tellAhead } from './reminders.js';
 import { goOn, read, saved } from './texts.js';
@@ -20,7 +21,7 @@ import { entry, find, lately } from './words.js';
 
 const TABS = { today: 'Today', read: 'Read', train: 'Train', notes: 'Notes', more: 'More' };
 const PAGES = {
-  today, read, reader, saved, library, texts: library, authors, works, set, text, learn, search, places, uses, rare, own, together, twice, reminders, letters, quiz, forms, forming, train, notes: () => soon('notes'), more, find, entry, packs, looks, about, review, deck, card, stats, catchup, rules, copies,
+  today, read, reader, saved, library, texts: library, authors, works, set, text, learn, search, places, uses, rare, own, together, twice, reminders, letters, quiz, forms, forming, sentences, sentence, translated, train, notes: () => soon('notes'), more, find, entry, packs, looks, about, review, deck, card, stats, catchup, rules, copies,
 };
 const SOON = {
   notes: ['Notes', 'Your notes and graphs will be here.'],

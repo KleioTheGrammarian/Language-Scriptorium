@@ -8,20 +8,25 @@ import shutil
 import tempfile
 import time
 import unittest
+from types import SimpleNamespace as NS
+from unittest import mock
 
 from scriptorium.core.first_weeks import LETTERS, FirstWeeks
 from scriptorium.core.vocab import lemma_unit
 from scriptorium.forms.model import MOOD
 from scriptorium.lang.languages import match_key
+from scriptorium.importing import translation_tei
 from scriptorium.phone.asked import Phone
+from scriptorium.texts import sentences, translations
 from scriptorium.turns import TURNS
 from tests.tables import make_forms
 from tests.test_concordance import make_library
 from tests.test_form_drill import TEXTS, WORDS
+from tests.test_sentences import FIN, HOMER, PLATO
 
 
 class PracticeTest(unittest.TestCase):
-    texts, words = TEXTS, WORDS
+    texts, words, dictionaries = TEXTS, WORDS, True
 
     @classmethod
     def setUpClass(cls):
@@ -29,7 +34,8 @@ class PracticeTest(unittest.TestCase):
         cls.addClassCleanup(tmp.cleanup)
         cls.made = os.path.join(tmp.name, "made")
         os.makedirs(cls.made)
-        make_forms(cls.made)
+        if cls.dictionaries:
+            make_forms(cls.made)
         make_library(os.path.join(cls.made, "library.db"), cls.texts, [], cls.words)
 
     def setUp(self):
@@ -47,13 +53,25 @@ class PracticeTest(unittest.TestCase):
         answer = json.loads(self.phone.ask(what, json.dumps(its)))
         if not isinstance(answer, dict) or set(answer) != {"later"}:
             return answer
-        said = []
+        said, more = [], 0.0
         while not any(x["n"] == answer["later"] and "sofar" not in x for x in said):
-            self.assertIsNotNone(TURNS.go_on(0), "it never answers")
+            self.assertIsNotNone(more, "it never answers")
+            time.sleep(min(more, 0.05))
+            more = TURNS.go_on(0)
             said += json.loads(self.phone.said())
         its = next(x for x in said if x["n"] == answer["later"] and "sofar" not in x)
         self.assertNotIn("no", its, its)
         return its["ok"]
+
+    def gone_through(self):
+        """Wait till the sentences of the texts are known."""
+        its = self.phone.sentences
+        its.bring_up_to_date(self.phone.reading.library.stamp)
+        until = time.monotonic() + 20
+        while its.busy:
+            self.assertLess(time.monotonic(), until, "it never ends")
+            TURNS.go_on(0)
+            time.sleep(0.01)
 
     def know(self, *words):
         for word in words:
@@ -85,8 +103,7 @@ class LettersTest(PracticeTest):
 class FormsTest(PracticeTest):
     def setUp(self):
         super().setUp()
-        self.phone.sentences.bring_up_to_date()
-        self.phone.sentences._thread.join(20)
+        self.gone_through()
 
     def begin(self, drill: str, lang: str = "grc", topics=(), **its) -> dict:
         return self.ask("begin_forms", lang=lang, drill=drill, topics=list(topics), **its)
@@ -164,6 +181,128 @@ class FormsTest(PracticeTest):
         while TURNS.go_on(0) is not None:
             self.assertLess(time.monotonic(), until, "it goes on")
         self.assertIsNone(self.phone.forms.round)
+
+
+class GapsTest(PracticeTest):
+    """Cards asked for in a sentence, with their word missing."""
+    def setUp(self):
+        super().setUp()
+        self.gone_through()
+        self.know("λόγος", "ὁ", "λύω")
+        self.card = self.store.q("SELECT id FROM cards WHERE front = 'λόγος'").fetchone()[0]
+        self.store.q("UPDATE cards SET due = 1, back = 'word, speech' WHERE id = ?", (self.card,))
+        self.store.save()
+
+    def test_one_is_a_sentence_until_its_answered(self):
+        self.assertIsNone(self.ask("next")["card"]["sentence"])
+        its = self.ask("in_a_sentence", card=self.card, on=True)
+        self.assertEqual((its["gap"], its["can_gap"]), (True, True))
+        card = self.ask("next")["card"]
+        its = card["sentence"]
+        (a, b), *_ = its["spans"]
+        self.assertIn("_____", its["asked"])
+        self.assertEqual((its["whole"][a:b], its["means"]), (its["word"], "word, speech"))
+        self.assertEqual(self.ask("next", keep=self.card)["card"]["sentence"], its, "it's still the same when you come back to it")
+        self.assertGreaterEqual(self.ask("check", card=self.card, text=its["word"])["rating"], 7)
+        self.assertLess(self.ask("check", card=self.card, text="χώρα")["rating"], 4)
+
+    def test_a_pop_up_has_the_sentence_too(self):
+        self.ask("in_a_sentence", card=self.card, on=True)
+        front, back = self.ask("pop_ups").split("\x1e")[0].split("\x1f")[2:4]
+        self.assertIn("_____", front)
+        self.assertTrue(front.endswith("\n\nword, speech") and back.endswith("\nλόγος\nword, speech"), (front, back))
+
+    def test_without_a_sentence_it_s_as_its_written(self):
+        its = self.store.add("οὐδαμῶς", "in no way", "Default")
+        self.ask("in_a_sentence", card=its, on=True)
+        self.assertEqual((self.ask("card", card=its)["sentence"], self.ask("card", card=its)["looking"]), (None, False))
+
+
+class SentencesTest(PracticeTest):
+    dictionaries = False                                # (so that every headword is taken for one)
+    texts = {PLATO: ("Plato", "Republic", [("327a", "p", "ὁ λόγος λέγει καλός. καὶ λόγον ἔχει ὁ Σωκράτης. ὁ θεὸς λόγον"),
+                                           ("327b", "p", "ἔχει καλός. ὁ ἀνὴρ λόγον λέγει κακός.")]),
+             HOMER: ("Homer", "Iliad", [("1.1", "l", "ὁ θεὸς ἄειδε"), ("1.2", "l", "λόγον καλός.")])}
+    words = {"λόγον": ("λόγος", "NOUN"), "λέγει": ("λέγω", "VERB", FIN), "ἔχει": ("ἔχω", "VERB", FIN), "ὁ": ("ὁ", "DET"),
+             "καὶ": ("καί", "CCONJ"), "Σωκράτης": ("Σωκράτης", "PROPN"), "ἄειδε": ("ἀείδω", "VERB", FIN)}
+    english = translations.Translation(
+        [translations.Block("p", "The word speaks well. And Socrates has a word."), translations.Block("p", "The god has one.")],
+        [translations.Mark((("section", "327a"),), 0, 0), translations.Mark((("section", "327b"),), 1, 0)],
+        {"publisher": "A Press", "licence": ""})
+
+    def setUp(self):
+        super().setUp()
+        self.there = True
+        entry = translations.Listed(PLATO, "greekLit", "tlg0059.tlg030.eng", "A. Translator", "1900")
+        for p in (mock.patch.object(sentences.random, "shuffle", lambda its: its.sort(key=lambda f: (f.urn, -f.id))),
+                  mock.patch.object(translations, "shared", lambda: NS(of=lambda urn: [entry] if urn == PLATO else [])),
+                  mock.patch.object(translation_tei, "kept", lambda e, folder: self.there),
+                  mock.patch.object(translation_tei, "get", lambda e, folder: self.english)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.know("ὁ", "λόγος", "λέγω", "ἔχω", "καί")
+
+    def begin(self, **chosen) -> dict:
+        its = self.ask("sentences_choices", lang="grc")
+        self.ask("choose_sentences", **{"new": its["new"], "kind": its["kind"], "origin": its["from"], **chosen})
+        return self.ask("sentences_on", lang="grc", fresh=True)
+
+    def test_what_there_is_to_choose(self):
+        its = self.ask("sentences_choices")
+        self.assertEqual((its["lang"], its["counts"], its["new"], its["few"], its["mine"], its["trouble"]), ("grc", [1, 1, 2, 1], 1, True, 0, ""))
+        self.assertEqual([name for _, name in its["places"]], ["All your texts", "Homer, Iliad", "Plato, Republic"])
+        self.assertEqual(self.ask("choose_sentences", new=2, kind="verse", origin="")["counts"], [0, 0, 0, 1])
+        its = self.ask("sentences_choices")
+        self.assertEqual((its["new"], its["kind"], its["from"], its["counts"]), (2, "verse", "", [0, 0, 0, 1]))
+
+    def test_one_after_another_and_back(self):
+        first = self.begin(new=2)
+        self.assertEqual([w["new"] for w in first["words"]].count(True), 2)
+        self.assertEqual((first["lang"], first["verse"], first["past"], first["translated"]), ("grc", False, False, True))
+        second = self.ask("next_sentence", seconds=9)
+        self.assertNotEqual(second["text"], first["text"])
+        self.assertEqual(FirstWeeks(self.store).sentences_read("grc"), 1)
+        self.assertEqual(self.ask("next_sentence", seconds=1)["text"], first["text"], "it begins again")
+        self.assertEqual(FirstWeeks(self.store).sentences_read("grc"), 1, "one that's passed over isn't read")
+        self.assertEqual(self.ask("sentence_before")["text"], second["text"])
+
+    def test_a_word_is_where_the_reader_has_it(self):
+        its = self.begin(new=1)
+        for w in its["words"]:
+            self.assertEqual(self.ask("word", urn=its["urn"], p=w["p"], s=w["s"])["form"], its["text"][w["a"]:w["b"]])
+        new = next(w for w in its["words"] if w["new"])
+        self.ask("add_word", urn=its["urn"], p=new["p"], s=new["s"])
+        self.assertEqual([w["level"] for w in self.ask("sentence_now")["words"] if w["new"]], [1])
+        at = self.ask("sentence_place")
+        self.assertEqual((at["urn"], at["p"], at["s"]), (its["urn"], its["words"][0]["p"], its["words"][0]["s"]))
+
+    def test_a_translation_of_ones_own(self):
+        its = self.begin(new=0)
+        self.assertEqual((its["text"], its["mine"]), ("καὶ λόγον ἔχει ὁ Σωκράτης.", ""))
+        self.assertEqual(self.ask("keep_sentence", mine=" And Socrates has a word. "), 1)
+        self.assertTrue(self.ask("next_sentence")["none"], "what's been translated doesn't come again")
+        mine = self.ask("my_sentences")
+        self.assertEqual([(m["text"], m["mine"], m["source"]) for m in mine], [(its["text"], "And Socrates has a word.", "Plato, Republic 327a")])
+        self.assertEqual(self.ask("sentences_on", lang="grc", number=mine[0]["id"])["mine"], "And Socrates has a word.")
+        self.assertEqual(self.ask("sentences_on", lang="grc")["text"], its["text"], "and it's still there when you come back")
+        self.assertEqual(self.ask("forget_sentence", number=mine[0]["id"]), [])
+
+    def test_the_published_translation(self):
+        self.begin(new=0)
+        self.there = False
+        self.assertEqual(self.ask("compare_sentence")["to"], "translations/tlg0059.tlg030.eng.xml")
+        self.there = True
+        its = self.ask("compare_sentence")
+        self.assertEqual([[t for t, yours in block if yours] for block in its["blocks"]], [["And Socrates has a word."]])
+        self.assertTrue(its["said"].startswith("This translates all of 327a. The marked part is your sentence"))
+        self.assertEqual([(w["form"], w["lemma"]) for w in its["words"]], [("καὶ", "καί"), ("λόγον", "λόγος"), ("ἔχει", "ἔχω"), ("ὁ", ""), ("Σωκράτης", "")])
+
+    def test_without_texts(self):
+        for urn in (PLATO, HOMER):
+            self.ask("remove", urn=urn)
+        its = self.ask("sentences_choices")
+        self.assertEqual((its["counts"], len(its["places"])), ([0, 0, 0, 0], 1))
+        self.assertTrue(self.ask("sentences_on", lang="grc", fresh=True)["none"])
 
 
 if __name__ == "__main__":

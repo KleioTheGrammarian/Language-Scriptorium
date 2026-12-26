@@ -17,10 +17,9 @@ from tkinter import ttk
 from scriptorium.importing import translation_tei
 from scriptorium.lang.parses import describe_morph
 from scriptorium.texts import translations
+from scriptorium.texts.dictionaries import short_gloss
 from scriptorium.texts.in_translation import Finder
 from scriptorium.texts.numbering import Numbering
-from scriptorium.texts.passages import cite_range
-from scriptorium.ui.production_page import short_gloss
 from scriptorium.ui.quote_words import QuoteWords
 from scriptorium.ui.theme import (BG, F_SMALL, GOLD, MUTED, SELECT_BG, TEXT, TEXT_DIM, greek_family, ui_font,
                                   ui_semibold)
@@ -30,37 +29,17 @@ HEAD = ("The published translation\n", "head")
 NONE_THERE = "None of the translations the app can get is of this text."
 
 
-def where_in(about: float) -> str:
-    """About where in a passage a place is, from 0 to 1, in words."""
-    return ("near its start" if about < 0.2 else "in its first half" if about < 0.45 else "about halfway through it"
-            if about < 0.6 else "in its second half" if about < 0.85 else "near its end")
-
-
 def in_it(finder: Finder, entry: translations.Listed, part, cite: str, lemmas: dict,
           gloss: Callable[[str], str]) -> list[tuple[str, tuple[str, ...] | str]]:
     """What's shown of a translation for a sentence, as [(text, its tags)]: the passage that has it, with the sentence's
     own part marked. part: where the sentence is in the text, from (passage, letter) to (passage, letter)."""
-    lined, numbering, ((i, a), (j, b)) = finder.lined, finder.lined.numbering, part
-    passage = lined.passage(numbering.holding(i, a), numbering.holding(j, b - 1)) if numbering.places else None
-    if passage is None:
-        return [HEAD, (f"This translation doesn't have {cite or 'this place'}, or doesn't mark it.\n", "said")]
-    blocks, match = passage
-    found = finder.find(blocks, match, (i, a), lemmas, gloss)
-    where, said, marked = found.where, [], []
-    if where is not None:
-        for k, (_, text) in enumerate(blocks):
-            x = 0 if k > where.start[0] else where.start[1] if k == where.start[0] else len(text)
-            y = len(text) if k < where.end[0] else where.end[1] if k == where.end[0] else 0
-            marked += [(text[:x], ("p", "around")), (text[x:y], ("p", "yours")), (text[y:] + "\n", ("p", "around"))]
-    if where is not None and not any(text.strip() for text, tags in marked if "around" in tags) or found.alone:
-        marked = []                                     # all of it is yours
-    else:
-        whole = cite_range(numbering.cites[match.first], numbering.cites[match.last])
-        said = [(f"This translates all of {whole}. " + (
-            "The marked part is your sentence, as near as the app can tell." if marked else
-            f"The app can't tell which part is your sentence. It should be {where_in(found.about)}.") + "\n", "said")]
-    its = marked or [(block.text + "\n", "p") for block in blocks]
-    return [HEAD, *said, *its, (credit(entry, lined.translation.about) + "\n", "credit")]
+    its = finder.shown(part, cite, lemmas, gloss)
+    if not its.blocks:
+        return [HEAD, (its.said + "\n", "said")]
+    marked = [(text + "\n" * (k == len(block) - 1), ("p", "yours" if yours else "around")) if its.marked else (text + "\n", "p")
+              for block in its.blocks for k, (text, yours) in enumerate(block)]
+    return [HEAD, *([(its.said + "\n", "said")] if its.said else []), *marked,
+            (credit(entry, finder.lined.translation.about) + "\n", "credit")]
 
 
 class SentenceAnswers:

@@ -12,6 +12,7 @@ from scriptorium.phone.catalogue import Catalogue
 from scriptorium.phone.form_questions import FormQuestions
 from scriptorium.phone.practice import Letters
 from scriptorium.phone.reading import Reading
+from scriptorium.phone.reading_sentences import ReadingSentences
 from scriptorium.phone.searching import Searching
 from scriptorium.phone.together import Together
 from scriptorium.phone.uses import Uses
@@ -25,7 +26,7 @@ from scriptorium.version import VERSION
 # what can be asked about cards: each is a method of Cards
 CARDS = ("today", "next", "answer", "undo", "check", "decks", "starters", "begin", "due", "pause", "rename", "delete_deck",
          "find", "card", "save", "offer", "forget", "turn", "reset", "delete", "settings", "set", "ways", "catch_up", "statistics",
-         "copies", "copy", "look_into", "go_back", "daily_copy", "ahead", "pop_ups", "popped")
+         "copies", "copy", "look_into", "go_back", "daily_copy", "ahead", "pop_ups", "popped", "in_a_sentence")
 
 # and about texts, of Reading
 TEXTS = ("shelf", "take_in", "remove", "known", "page", "stay", "colors", "word", "add_word", "headwords", "choose", "forms",
@@ -47,6 +48,10 @@ LETTERS = ("letters", "quiz_letters", "say_letter", "next_letter")
 # and forms (of FormQuestions)
 FORMS = ("sentences_there", "forms_choices", "begin_forms", "say_form", "next_form", "card_of_form", "stop_forms")
 
+# and sentences to read (of ReadingSentences)
+SENTENCES = ("sentences_choices", "choose_sentences", "sentences_on", "next_sentence", "sentence_before", "sentence_now", "sentence_place",
+             "keep_sentence", "compare_sentence", "my_sentences", "forget_sentence")
+
 
 class Phone:
     """All that the pages can ask for, over the files in a folder."""
@@ -55,13 +60,14 @@ class Phone:
         self.folder = folder
         lex = Lexicon(os.path.join(folder, "lexicon.db"))
         library = Library(os.path.join(folder, "library.db"))
-        self.words, self.cards = Words(lex), Cards(folder, lex, library)
+        self.sentences = Sentences(folder, library.path)
+        self.words, self.cards = Words(lex), Cards(folder, lex, library, self.sentences)
         self.reading = Reading(folder, library, self.cards, lex)
         self.catalogue = Catalogue(folder, self.reading)
         self.by_itself, self.searching = ByItself(folder, self.catalogue), Searching(self.reading, self.words)
         self.uses, self.together = Uses(folder, self.reading), Together(folder, self.reading)
-        self.sentences = Sentences(folder, library.path)
         self.letters, self.forms = Letters(self.cards), FormQuestions(self.cards, self.sentences)
+        self.reading_sentences = ReadingSentences(self.reading, self.sentences)
         self._later, self._said = 0, []                 # answers that take a while: how many there were, and those that are ready
         self.questions: dict[str, Callable] = {
             "start": self.start,
@@ -74,7 +80,7 @@ class Phone:
             name: getattr(whose, name) for whose, names in (
                 (self.catalogue, LIBRARY), (self.by_itself, READING), (self.searching, SEARCH), (self.uses, USES),
                 (self.together, TOGETHER), (self.letters, LETTERS),
-                (self.forms, FORMS))
+                (self.forms, FORMS), (self.reading_sentences, SENTENCES))
             for name in names}
 
     def start(self) -> dict:

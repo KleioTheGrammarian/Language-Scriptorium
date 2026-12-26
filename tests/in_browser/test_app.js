@@ -50,7 +50,7 @@ let androids;                                          // the made-up Android ap
 /** Train shows as many cards in the two decks. */
 async function decks(greek, mine) {
   await click('Train', () => $('[data-tab=train]'));
-  await until(`${greek} and ${mine} cards`, () => new RegExp(`\\nGreek\\s[^\\n]*\\b${greek} cards?\\s+My words\\s[^\\n]*\\b${mine} cards?\\s`).test(said()));
+  await until(`${greek} and ${mine} cards`, () => new RegExp(`\\nGreek\\s[^\\n]*\\b${greek} cards?\\s+My words\\s[^\\n]*\\b${mine} cards?(\\s|$)`).test(said()));
 }
 
 export const tests = {
@@ -346,11 +346,12 @@ export const tests = {
     await click('zeta', () => all('.tiles button').find(b => b.innerText === 'Ζ ζ'));
     await until('how it was said', () => /The sd in wisdom\./.test(said()) && /In many classes: the dz in adze/.test(said()));
     await click('the quiz', () => button('Quiz me'));
+    const learnt = {}, plain = b => b.innerText.replace(/^[✓✗] /, '');
     for (let k = 0; !/You know them all|Done/.test($('h1')?.innerText ?? ''); k++) {
-      if (k > 40) throw new Error('it never ends');
+      if (k > 60) throw new Error('it never ends');
       const which = await until('a question', () => $('.r-front')?.innerText && all('.choices button').length > 1 && $('.r-front').innerText);
-      const wrong = k === 0 && all('.choices button').find(b => !b.disabled);
-      (wrong || all('.choices button')[0]).click();
+      (all('.choices button').find(b => plain(b) === learnt[which]) ?? $('.choices button')).click();
+      learnt[which] = plain(await until('what is right', () => $('.choices .right')));
       await click('the next', () => button('Next'));
       await until('it goes on', () => $('.r-over') || $('.r-front').innerText !== which || !$('.choices .right'));
     }
@@ -505,6 +506,64 @@ export const tests = {
     await until('it is gone', () => $('[aria-label="About Iliad"]') && !/Two lines/.test(said()));
     await click('the Iliad again', () => $('.mine .places'));
     await click('and out of it', () => $('.w') && $('[aria-label="Close the text"]'));
+    await until('the texts', () => $('.mine'));
+  },
+
+  async 'whole sentences are read, and a card asks with one'() {
+    await click('add a text', () => button('Add your own'));
+    (await until('the field', () => $('#o-text'))).value = 'ἵππος λόγου ἀνδρῶν μῆνιν. λόγου ἵππος ἀνδρῶν.';
+    $('#o-text').dispatchEvent(new Event('input'));
+    await until('what comes of it', () => /1 paragraph/.test(said()));
+    $('#o-title').value = 'Of a horse';
+    await click('read it in', () => button('Read it in'));
+    await until('it is there', () => $('h1')?.innerText === 'Of a horse' && $('.actions button.primary')?.innerText === 'Read');
+    await click('Train', () => $('[data-tab=train]'));
+    await click('Sentences', () => button('Sentences'));
+    await until('what there is', () => /Three · 1/.test(said()) && /Two · 1/.test(said()));
+    await click('three new words', () => button('Three · 1'));
+    await until('it is so', () => button('Three · 1').getAttribute('aria-pressed') === 'true');
+    await click('begin', () => button('Begin'));
+    await until('a sentence', () => $('.sentence')?.innerText === 'ἵππος λόγου ἀνδρῶν μῆνιν.');
+    await click('a word', () => all('.w')[2]);
+    await until('what it is', () => /from ἀνήρ/.test($('.sheet').innerText));
+    await click('close it', () => $('.sheet [aria-label=Close]'));
+    await pause(200);
+    const mine = $('.r-card textarea');
+    mine.value = 'A horse of speech';
+    mine.dispatchEvent(new Event('input'));
+    await click('in English', () => button('In English'));
+    await until('word by word', () => /None of the translations/.test(said()) && all('.each dt').length === 4 && /from λόγος · noun/.test(said()));
+    await click('the next', () => button('Next'));
+    await until('there is no other', () => /You’ve translated every one of these/.test(said()));
+    await click('choose', () => button('Choose others'));
+    await click('what I made of it', () => button('Your translations · 1'));
+    await until('it is kept', () => /A horse of speech/.test(said()) && $('.quote'));
+    $('[aria-label=Back]').click();
+    await click('Train', () => $('select') && $('[data-tab=train]'));
+    await click('all cards', () => button('All cards'));
+    await find('μῆνις');
+    await click('the card', () => all('.list .places').every(x => /μῆνις/.test(x.innerText)) && $('.list .places'));
+    await click('in a sentence', () => /with the word missing/.test(said()) && $('.tick input'));
+    await until('such as', () => /such as: ἵππος λόγου ἀνδρῶν μῆνιν\./.test(said()));
+    $('.tick input').click();
+    await until('as it was', () => !/such as/.test(said()) && !$('.tick input').checked);
+    await click('Read', () => $('[data-tab=read]'));
+    await click('about it', () => $('[aria-label="About Of a horse"]'));
+    await click('delete it', () => button('Delete it for good'));
+    await click('really', () => button('Really delete?'));
+    await until('it is gone', () => $('h1')?.innerText !== 'Of a horse');
+  },
+
+  async 'a form is named, and shown'() {
+    await click('Train', () => $('[data-tab=train]'));
+    await click('Forms', () => button('Forms'));
+    await click('Name the form', () => all('.picks button').find(b => b.innerText === 'Name the form'));
+    await click('begin', () => button('Begin'));
+    await until('a question, or that there is none', () => $('.r-front') || /There are none/.test(said()));
+    if ($('.r-front')) { await click('show me', () => button('Show me')); await until('what it is', () => $('.told h2')); }
+    await click('stop', () => $('[aria-label=Stop]'));
+    await until('the choice again', () => /Which forms/.test(said()));
+    await click('Read', () => $('[data-tab=read]'));
     await until('the texts', () => $('.mine'));
   },
 

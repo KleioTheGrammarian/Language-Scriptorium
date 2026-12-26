@@ -17,7 +17,9 @@ from scriptorium.core.vocab import Vocab, lemma_unit, parse_unit
 from scriptorium.lang.languages import LANG_NAMES, LANGUAGES, match_key
 from scriptorium.place import IN_BROWSER
 from scriptorium.texts.dictionaries import Lexicon
+from scriptorium.texts.gaps import Gap, clue, gap_for
 from scriptorium.texts.library import Library
+from scriptorium.texts.sentences import Sentences
 
 SECONDS = 10                                            # what a card takes, about
 PAGE = 60                                               # rows of a list at a time
@@ -59,9 +61,11 @@ def on_day(when: float) -> str:
 class Cards:
     """Everything the phone does with cards. The file is opened when it's first asked for."""
 
-    def __init__(self, folder: str, lex: Lexicon, library: Library | None = None):
+    def __init__(self, folder: str, lex: Lexicon, library: Library | None = None, its: Sentences | None = None):
         self.folder, self.path, self.lex = folder, os.path.join(folder, "cards.db"), lex
         self.library = library or Library(os.path.join(folder, "library.db"))
+        self.sentences = its or Sentences(folder, self.library.path)
+        self._gap: tuple = (None, None, "")             # the last card shown as a sentence, (its id, how often it had been answered)
         self.copies_folder = os.path.join(folder, "backups")
         self._store: Store | None = None
         self.answers = answers.new_answers()
@@ -90,6 +94,7 @@ class Cards:
             self._store = None
         self.answers.clear()
         self._found = (None, [])
+        self._gap = (None, None, "")
 
     # ------------------------------------------------------------ today
     def today(self) -> dict:
@@ -139,7 +144,10 @@ class Cards:
             if store.card_images(card.id) or store.card_pictures(card.id) or not (card.front.strip() and card.back.strip()):
                 continue
             when = store.previews(card, max(now, due))
-            front, back = (x if len(x) <= LONGEST else x[:LONGEST - 1].rstrip() + "…" for x in (card.front.strip(), card.back.strip()))
+            gap, means = self._sentence(card, keep=False)
+            sides = (f"{gap.text}\n\n{means}", f"{gap.word}\n{card.front.strip()}\n{card.back.strip()}") if gap else (
+                card.front.strip(), card.back.strip())
+            front, back = (x if len(x) <= LONGEST else x[:LONGEST - 1].rstrip() + "…" for x in sides)
             fields = [card.uid, str(int(due)), front, back, self._asks(card), *(when[n] for n in FOUR)]
             out.append(PART.join(f.replace(PART, " ").replace(CARD, " ") for f in fields))
         return CARD.join(out[:POPS])
@@ -173,11 +181,36 @@ class Cards:
         """What a card asks for, if it isn't just what's on the other side."""
         return ("What’s the form?" if "\n" in card.front.strip() else "What form is this?") if card.kind == "form" else ""
 
+    def _sentence(self, card: Card, keep: bool = True) -> tuple[Gap | None, str]:
+        """For a card that's asked for in a sentence: one with its word missing, and what the word means; or nothing while there's
+        none, and then it's shown as it's written. It's the same one for as long as the card is up. keep: this one is."""
+        if not card.gap or not self.library.available:
+            return None, ""
+        now = (card.id, card.sched.reps)
+        if self._gap[0] == now:
+            return self._gap[1:]
+        self.sentences.bring_up_to_date(self.library.stamp)
+        unit = self.vocab.unit_of(card.id)
+        try:
+            gap = gap_for(self.sentences.path, self.vocab, self.library, unit) if unit else None
+        except sqlite3.Error:                           # (a damaged list, which is made again)
+            gap = None
+        its = (gap, clue(card, unit, self.lex)) if gap else (None, "")
+        if keep and gap:
+            self._gap = (now, *its)
+        return its
+
+    def _in_sentence(self, card: Card) -> dict | None:
+        """The same, for the pages."""
+        gap, means = self._sentence(card)
+        return gap and {"asked": gap.text, "whole": gap.quote.text, "spans": gap.spans, "word": gap.word, "place": gap.place, "means": means}
+
     def _shown(self, card: Card, now: float, again: bool = False) -> dict:
         """A card as the review screen has it, with when it'd come back after each rating."""
         store = self.store
         images = {side: its for side, data in store.card_images(card.id).items() if (its := picture(data))}
         return {"id": card.id, "deck": pretty_deck(card.deck), "front": card.front, "back": card.back, "hint": card.hint,
+                "sentence": self._in_sentence(card),
                 "asks": self._asks(card), "images": images, "cutouts": sorted(store.card_pictures(card.id)), "practice": card.practice,
                 "again": again, "reps": card.sched.reps, "struggling": struggling(card),
                 "when": {} if card.practice else store.previews(card, now),
@@ -223,7 +256,8 @@ class Cards:
     def check(self, card: int, text: str) -> dict:
         """What's been typed for a card, against what it says."""
         self.vocab.refresh()
-        its = typed.check(self.store.get(card), text, self.vocab, self.store.setting("type_accents") == "1")
+        its = self.store.get(card)
+        its = typed.check(its, text, self.vocab, self.store.setting("type_accents") == "1", self._sentence(its)[0])
         return {"rating": its.rating, "said": its.said}
 
     # ------------------------------------------------------------ decks
@@ -298,7 +332,8 @@ class Cards:
             return None
         chance = store.recall_chance(its, now) if its.sched.state == "review" else None
         return {**self._shown(its, now), "deck": its.deck, "off": its.off, "when": self._when(its, now, store.paused()),
-                "state": its.sched.state, "gap": its.gap, "chance": None if chance is None else round(100 * chance),
+                "state": its.sched.state, "gap": its.gap, "can_gap": its.gap or self.library.available and bool(self.vocab.unit_of(card)),
+                "looking": self.sentences.busy, "chance": None if chance is None else round(100 * chance),
                 "lapses": its.sched.lapses, "history": [
                     {"when": on_day(r["ts"]), "rating": r["rating"], "band": scheduler.band_name(r["rating"]),
                      "marked": bool(r["marked"]), "gap": format_gap(r["interval"] * DAY) if r["interval"] else ""}
@@ -335,6 +370,12 @@ class Cards:
         pos = next((pos for lemma, pos, _ in self.lex.candidates(word) if match_key(lemma) == parse_unit(unit)[0]), "")
         front, back = vocab.offer_text(unit, word, pos or "NOUN")
         return {"front": front, "back": back, "unit": unit, "deck": store.setting("reading_deck") or "My words"}
+
+    def in_a_sentence(self, card: int, on: bool) -> dict | None:
+        """Ask for a card in a sentence with its word missing, or as it's written again."""
+        self.store.set_gap([card], on)
+        self._gap = (None, None, "")
+        return self.card(card)
 
     def forget(self, card: int) -> dict | None:
         """Mark a card as forgotten: it comes back soon, to be learned again."""

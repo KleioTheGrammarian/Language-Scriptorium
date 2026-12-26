@@ -61,7 +61,7 @@ class SentencesTest(WindowTest):
         apply_ttk_style(self.root, 1.0)
         for p in (mock.patch.object(quote_words, "menu", self.menu),
                   mock.patch.object(sentences_page, "messagebox", NS(askyesno=lambda *a, **k: self.yes)),
-                  mock.patch.object(sentences_page.random, "shuffle", lambda its: its.sort(key=lambda f: (f.urn, -f.id))),
+                  mock.patch.object(sentences_page.sentences.random, "shuffle", lambda its: its.sort(key=lambda f: (f.urn, -f.id))),
                   mock.patch.object(translations, "shared", lambda: NS(of=self.published)),
                   mock.patch.object(translation_tei, "get", self.download)):
             p.start()
@@ -131,11 +131,11 @@ class SentencesTest(WindowTest):
                 go.set()
                 self.app.sentences._thread.join()
         with (mock.patch.object(texts_sentences, "update", slow), mock.patch.object(sentences_page.SentencesPage, "_say", said)):
-            self.assertEqual(self.make().counts, [1, 1, 2, 1])
+            self.assertEqual(self.make().line.counts, [1, 1, 2, 1])
 
     def test_sentences_by_how_many_words_are_new(self):
         page = self.make()
-        self.assertEqual(page.counts, [1, 1, 2, 1])
+        self.assertEqual(page.line.counts, [1, 1, 2, 1])
         self.assertEqual([c.cget("text") for c in page.new_chips], ["None · 1", "One · 1", "Two · 2", "Three · 1"])
         self.assertEqual((self.shown(page), page.sentence.place.cget("text")),
                          ("ὁ λόγος λέγει καλός.", "Plato, Republic 327a"))
@@ -159,7 +159,7 @@ class SentencesTest(WindowTest):
     def test_choosing_what_they_come_from(self):
         page = self.make()
         page.choose_kind(list(sentences_page.KINDS.values()).index("verse"))
-        self.assertEqual((page.counts, self.shown(page)), ([0, 0, 0, 1], ""))
+        self.assertEqual((page.line.counts, self.shown(page)), ([0, 0, 0, 1], ""))
         self.assertIn("There are no sentences here", page.note.cget("text"))
         page.choose_kind(0)
         cid = self.app.library.add_category("Verse")
@@ -168,9 +168,9 @@ class SentencesTest(WindowTest):
         names = [n for n, _ in page.places]
         self.assertEqual(names, ["All your texts", "In Verse", "Homer, Iliad", "Plato, Republic"])
         page.choose_from(1)
-        self.assertEqual(page.counts, [0, 0, 0, 1])
+        self.assertEqual(page.line.counts, [0, 0, 0, 1])
         page.choose_from(3)
-        self.assertEqual(page.counts, [1, 1, 2, 0])
+        self.assertEqual(page.line.counts, [1, 1, 2, 0])
 
     def test_going_on_and_back(self):
         page = self.make()
@@ -209,7 +209,7 @@ class SentencesTest(WindowTest):
         page.refresh()
         self.settled(page)
         self.assertEqual((self.shown(page), self.underlined(page)), (here, []))         # what you're reading stays
-        self.assertEqual(page.counts, [2, 1, 2, 0])
+        self.assertEqual(page.line.counts, [2, 1, 2, 0])
 
     def test_comparing_yours_with_the_published_one(self):
         page = self.make()
@@ -240,7 +240,7 @@ class SentencesTest(WindowTest):
         self.app.store.version += 1
         page.refresh()
         self.settled(page)
-        self.assertEqual((self.shown(page), len(page.queue)), (here, 1))
+        self.assertEqual((self.shown(page), len(page.line.queue)), (here, 1))
         page.next()
         self.assertEqual(self.shown(page), here, "it's still to be translated")
         page.box.insert("1.0", "The word is good at speaking.")

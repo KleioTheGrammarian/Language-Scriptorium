@@ -9,7 +9,6 @@ Nothing here changes when your cards are due."""
 from __future__ import annotations
 
 import queue
-import random
 import threading
 import time
 import tkinter as tk
@@ -240,21 +239,19 @@ class YourTranslations:
 
 
 class SentencesPage:
-    """The tab. `found` has every sentence there is with three new words or fewer, as your cards were when they were
-    last looked at, and `queue` those still to come that have what you've chosen; `past` those you've been shown."""
+    """The tab. `line` has every sentence there is with three new words or fewer, as your cards were when they were
+    last looked at, and lines up those that have what you've chosen; `past` has those you've been shown."""
 
     def __init__(self, mgr, parent):
         self.mgr, self.app = mgr, mgr.app
         s = self.s = mgr.s
         store = self.app.store
         self.lang = ""
-        self.found: list[sentences.Found] = []
-        self.queue: list[sentences.Found] = []
+        self.line = sentences.LinedUp(
+            self.app.library, self.app.my_translations.places, max(0, min(sentences.MOST_NEW, store.setting_int("sentences_new"))),
+            store.setting("sentences_kind") if store.setting("sentences_kind") in KINDS.values() else "",
+            store.setting("sentences_from") or "")
         self.past: list[Quote] = []
-        self.seen: set[int] = set()
-        self.new = max(0, min(sentences.MOST_NEW, store.setting_int("sentences_new")))
-        self.kind = store.setting("sentences_kind") if store.setting("sentences_kind") in KINDS.values() else ""
-        self.origin = store.setting("sentences_from") or ""
         self.places: list[tuple[str, str]] = []             # what can be chosen from, [(its name, the setting)]
         self.listing = False                                # your translations are being shown
         self._looked: tuple = ()                            # what `found` was worked out from
@@ -392,12 +389,12 @@ class SentencesPage:
         lang = lang if lang in langs else langs[0]
         shown = [self.lang_chips[l] for l in langs] if len(langs) > 1 else []
         self.bar.show(*shown, self.new_lbl, *self.new_chips, self.kind_box, self.from_box, self.mine_btn)
-        self.kind_box.current(list(KINDS.values()).index(self.kind))
+        self.kind_box.current(list(KINDS.values()).index(self.line.kind))
         if lang != self.lang:
             self._set_lang(lang)
 
     def _set_lang(self, lang: str):
-        self.lang, self.found, self.queue, self.past = lang, [], [], []
+        self.lang, self.line.found, self.line.queue, self.past = lang, [], [], []
         for code, chip in self.lang_chips.items():
             chip.set(code == lang)
         self._looked = ()
@@ -415,10 +412,10 @@ class SentencesPage:
                 self.places.append(("   " * depth + f"In {cat['name']}", f"cat:{cat['id']}"))
         self.places += [(", ".join(filter(None, work_names(w))), w["urn"]) for w in works]
         settings = [setting for _, setting in self.places]
-        if self.origin not in settings:
-            self.origin = ""
+        if self.line.origin not in settings:
+            self.line.origin = ""
         self.from_box.config(values=[name for name, _ in self.places])
-        self.from_box.current(settings.index(self.origin))
+        self.from_box.current(settings.index(self.line.origin))
 
     def choose_lang(self, lang: str):
         """Show sentences in this language."""
@@ -431,18 +428,18 @@ class SentencesPage:
 
     def choose_new(self, n: int):
         """Show sentences with this many words that are new to you."""
-        self.new = n
+        self.line.new = n
         self._chosen("sentences_new", n)
 
     def choose_kind(self, i: int):
         """Show prose, verse, or both."""
-        self.kind = list(KINDS.values())[i]
-        self._chosen("sentences_kind", self.kind)
+        self.line.kind = list(KINDS.values())[i]
+        self._chosen("sentences_kind", self.line.kind)
 
     def choose_from(self, i: int):
         """Show sentences from all your texts, a category of them, or one."""
-        self.origin = self.places[i][1]
-        self._chosen("sentences_from", self.origin)
+        self.line.origin = self.places[i][1]
+        self._chosen("sentences_from", self.line.origin)
 
     def _chosen(self, setting: str, value):
         self.app.store.set_setting(setting, str(value))
@@ -463,7 +460,7 @@ class SentencesPage:
         while not self._results.empty():
             asked, looked, found = self._results.get()
             if asked == self._looking:
-                self._looking, self._looked, self.found = 0, looked, found
+                self._looking, self._looked, self.line.found = 0, looked, found
                 self._line_up()
                 if self.sentence.quote is None and not self.listing:
                     self._show_next()
@@ -486,40 +483,15 @@ class SentencesPage:
             self.app.sentences.error, found = str(e), []
         self._results.put((asked, looked, found))
 
-    def _fits(self, f: sentences.Found, urns: set[str] | None) -> bool:
-        return (not self.kind or f.verse == (self.kind == "verse")) and (urns is None or f.urn in urns)
-
     def _line_up(self):
-        """Put those that have what you've chosen in the queue, in no order, and count what there is."""
-        urns = None
-        if self.origin.startswith("cat:"):
-            cid = int(self.origin[4:])
-            ids = {cid, *self.app.library.inside(cid)}
-            urns = {urn for urn, its in self.app.library.category_of().items() if its in ids}
-        elif self.origin:
-            urns = {self.origin}
-        fit = [f for f in self.found if self._fits(f, urns)]
-        self.counts = [sum(len(f.new) == n for f in fit) for n in range(len(HOW_MANY))]
+        """Put those that have what you've chosen in the queue, and say how many there are."""
+        quote = self.sentence.quote
+        self.line.line_up(-quote.id if quote else None)
         for n, chip in enumerate(self.new_chips):
-            chip.config(text=f"{HOW_MANY[n]} · {self.counts[n]:,}")
-            chip.set(n == self.new and not self.listing)
+            chip.config(text=f"{HOW_MANY[n]} · {self.line.counts[n]:,}")
+            chip.set(n == self.line.new and not self.listing)
         self.bar.show(*self.bar.shown)
-        its = self._to_do([f for f in fit if len(f.new) == self.new])
-        fresh = [f for f in its if f.id not in self.seen]
-        if not fresh:                                   # you've seen them all: again from the start
-            self.seen -= {f.id for f in its}
-            here = self.sentence.quote.id if self.sentence.quote else None
-            fresh = [f for f in its if -f.id != here] or its
-        random.shuffle(fresh)
-        self.queue = fresh
         self._say()
-
-    def _to_do(self, its: list[sentences.Found]) -> list[sentences.Found]:
-        """Those you haven't translated."""
-        done = self.app.my_translations.places()
-        return [f for f in its if (f.urn, *f.start) not in done]
-
-    counts = [0] * len(HOW_MANY)
 
     def _say(self):
         """The line over the sentence: what's going on, or that there aren't many."""
@@ -531,14 +503,15 @@ class SentencesPage:
         elif its.busy and its.total:
             text = (f"Going through your texts for sentences: {its.done + 1} of {its.total}. This is only done once for "
                     "each.")
-        elif self._looking and not self.found:
+        elif self._looking and not self.line.found:
             text = "Looking for sentences…"
         elif its.error:
             text = f"The list of sentences couldn't be made: {its.error}"
-        elif not self._looking and self.counts[self.new] < sentences.FEW:
-            n = self.counts[self.new]
-            has = ("no words that are new to you" if self.new == 0 else "just one word that's new to you"
-                   if self.new == 1 else f"{HOW_MANY[self.new].lower()} words that are new to you")
+        elif not self._looking and self.line.counts[self.line.new] < sentences.FEW:
+            new = self.line.new
+            n = self.line.counts[new]
+            has = ("no words that are new to you" if new == 0 else "just one word that's new to you"
+                   if new == 1 else f"{HOW_MANY[new].lower()} words that are new to you")
             text = (f"{'There are only ' + str(n) if n > 1 else 'There is only one' if n else 'There are no'} "
                     f"sentence{'s' * (n != 1)} here with {has}. You'll get more by allowing more new words, by adding easy "
                     f"prose on the Library page, and as you learn the commonest words of your texts (its Pre-read).")
@@ -572,12 +545,7 @@ class SentencesPage:
 
     def _show_next(self):
         """Show the next in the queue that's still in its text, and still has no more new words than it says."""
-        while self.queue:
-            f = self.queue.pop()
-            self.seen.add(f.id)
-            quote = sentences.as_quote(f, self.app.library)
-            if quote is None:
-                continue
+        for f, quote in self.line.quotes():
             self._show(quote)
             if len({info["unit"] for _, _, info in self.sentence.new_words()}) <= len(f.new):
                 return
@@ -590,8 +558,8 @@ class SentencesPage:
             self.past.append(self.sentence.quote)
             if time.monotonic() - self._since >= A_LOOK:
                 FirstWeeks(self.app.store).count_sentence(self.lang)
-        self.queue = self._to_do(self.queue)            # (they may have been lined up before you translated this one)
-        if not self.queue:
+        self.line.queue = self.line.to_do(self.line.queue)      # (they may have been lined up before you translated this one)
+        if not self.line.queue:
             self._line_up()
         self._show_next()
 
@@ -654,7 +622,7 @@ class SentencesPage:
         """Show the list of your translations in place of the sentence, or the sentence."""
         self.mine_btn.set(self.listing)
         for n, chip in enumerate(self.new_chips):
-            chip.set(n == self.new and not self.listing)
+            chip.set(n == self.line.new and not self.listing)
         if self.listing:
             self.body.grid_remove()
             self.mine.frame.grid(row=2, column=0, sticky="nsew")

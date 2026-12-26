@@ -13,12 +13,14 @@ import functools
 import math
 import re
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Generator, Iterable
 from typing import NamedTuple
 
 from scriptorium.lang.languages import bare
+from scriptorium.texts.passages import cite_range
 from scriptorium.texts.sentences import cut
 from scriptorium.texts.translations import Block, Lined, Match
+from scriptorium.turns import finish
 
 LIKELY = 0.6                    # an answer less likely than this isn't given
 ALIKE = 0.5                     # two stretches with this much of both in both are nearly the same answer
@@ -290,15 +292,68 @@ class Found(NamedTuple):
     alone: bool
 
 
+class Shown(NamedTuple):
+    """What's shown of a translation for a sentence. blocks: its paragraphs, each [(some text, whether it's the sentence's own)],
+    if `marked`, or [(all of it, False)]. said: what there is to say of that, or why there's nothing."""
+    blocks: list[list[tuple[str, bool]]]
+    marked: bool
+    said: str
+
+
+def where_in(about: float) -> str:
+    """About where in a passage a place is, from 0 to 1, in words."""
+    return ("near its start" if about < 0.2 else "in its first half" if about < 0.45 else "about halfway through it"
+            if about < 0.6 else "in its second half" if about < 0.85 else "near its end")
+
+
 class Finder:
     """Finds a text's sentences in a translation that's lined up with it."""
 
     def __init__(self, lined: Lined, lang: str):
+        finish(self._begin(lined, lang))
+
+    @classmethod
+    def making(cls, lined: Lined, lang: str) -> Generator[None, None, Finder]:
+        """One, made in small steps (turns.py): a long text has many sentences."""
+        its = cls.__new__(cls)
+        yield from its._begin(lined, lang)
+        return its
+
+    def _begin(self, lined: Lined, lang: str) -> Generator[None, None, None]:
         self.lined = lined
         passages = lined.numbering.passages
         at = {p[0]: k for k, p in enumerate(passages)}
-        self.starts = [(at[seq], letter) for seq, letter in (c.start for c in cut(passages, lang))]
-        self.common = words_of(b.text for b in lined.translation.blocks)
+        self.starts: list[tuple[int, int]] = []
+        for n, c in enumerate(cut(passages, lang)):
+            if n % 100 == 0:
+                yield
+            self.starts.append((at[c.start[0]], c.start[1]))
+        self.common: Counter = Counter()
+        for n in range(0, len(blocks := lined.translation.blocks), 50):
+            yield
+            self.common += words_of(b.text for b in blocks[n:n + 50])
+
+    def shown(self, part: tuple[tuple[int, int], tuple[int, int]], cite: str, lemmas: dict, gloss: Callable[[str], str]) -> Shown:
+        """What there is of a sentence. part: where it is in the text, from (passage, letter) to (passage, letter)."""
+        numbering, ((i, a), (j, b)) = self.lined.numbering, part
+        passage = self.lined.passage(numbering.holding(i, a), numbering.holding(j, b - 1)) if numbering.places else None
+        if passage is None:
+            return Shown([], False, f"This translation doesn't have {cite or 'this place'}, or doesn't mark it.")
+        blocks, match = passage
+        found = self.find(blocks, match, (i, a), lemmas, gloss)
+        where, marked = found.where, []
+        if where is not None:
+            for k, (_, text) in enumerate(blocks):
+                x = 0 if k > where.start[0] else where.start[1] if k == where.start[0] else len(text)
+                y = len(text) if k < where.end[0] else where.end[1] if k == where.end[0] else 0
+                marked.append([(text[:x], False), (text[x:y], True), (text[y:], False)])
+        whole = [[(block.text, False)] for block in blocks]
+        if where is not None and not any(text.strip() for block in marked for text, yours in block if not yours) or found.alone:
+            return Shown(whole, False, "")              # all of it is yours
+        said = (f"This translates all of {cite_range(numbering.cites[match.first], numbering.cites[match.last])}. " + (
+            "The marked part is your sentence, as near as the app can tell." if marked else
+            f"The app can't tell which part is your sentence. It should be {where_in(found.about)}."))
+        return Shown(marked or whole, bool(marked), said)
 
     def find(self, blocks: list[Block], match: Match, at: tuple[int, int], lemmas: dict,
              gloss: Callable[[str], str]) -> Found:

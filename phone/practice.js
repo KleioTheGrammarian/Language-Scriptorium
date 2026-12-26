@@ -6,6 +6,7 @@ import { ask, asking } from './python.js';
 
 // { its page: [its picture, its name, what it's about] }
 const ALL = {
+  sentences: ['read', 'Sentences', 'Whole ones from your texts, with words you know'],
   forms: ['forms', 'Forms', 'Name them, give them, or fill in a table'],
   letters: ['letters', 'Letters', 'How each is said, and a quiz'],
 };

@@ -512,6 +512,52 @@ def with_word(path: str, vocab: Vocab, unit: str, limit: int = 40, rng=random) -
         db.close()
 
 
+class LinedUp:
+    """The sentences there are to read that have what somebody has chosen, one after another in no order. `found` is all there
+    are (readable()), `queue` those still to come, the next one last, and `counts` how many there are with no new words, one,
+    two and three. new: how many are to have; kind: "prose", "verse" or ""; origin: "", a text's urn, or "cat:" with the
+    number of one of the Library's categories. done(): where those are that needn't come (MyTranslations.places)."""
+
+    def __init__(self, library, done: Callable[[], set], new: int = 0, kind: str = "", origin: str = ""):
+        self.library, self.done, self.new, self.kind, self.origin = library, done, new, kind, origin
+        self.found: list[Found] = []
+        self.queue: list[Found] = []
+        self.seen: set[int] = set()
+        self.counts = [0] * (MOST_NEW + 1)
+
+    def line_up(self, here: int | None = None) -> None:
+        """Go by what's chosen now. here: the one that's showing, by its number, which isn't to come next."""
+        urns = None
+        if self.origin.startswith("cat:"):
+            cid = int(self.origin[4:])
+            ids = {cid, *self.library.inside(cid)}
+            urns = {urn for urn, its in self.library.category_of().items() if its in ids}
+        elif self.origin:
+            urns = {self.origin}
+        fit = [f for f in self.found if (not self.kind or f.verse == (self.kind == "verse")) and (urns is None or f.urn in urns)]
+        self.counts = [sum(len(f.new) == n for f in fit) for n in range(MOST_NEW + 1)]
+        its = self.to_do([f for f in fit if len(f.new) == self.new])
+        fresh = [f for f in its if f.id not in self.seen]
+        if not fresh:                                   # you've seen them all: again from the start
+            self.seen -= {f.id for f in its}
+            fresh = [f for f in its if f.id != here] or its
+        random.shuffle(fresh)
+        self.queue = fresh
+
+    def to_do(self, its: list[Found]) -> list[Found]:
+        """Those you haven't translated."""
+        done = self.done()
+        return [f for f in its if (f.urn, *f.start) not in done]
+
+    def quotes(self) -> Iterator[tuple[Found, Quote]]:
+        """The next ones, each as long as it's still in its text."""
+        while self.queue:
+            f = self.queue.pop()
+            self.seen.add(f.id)
+            if (quote := as_quote(f, self.library)) is not None:
+                yield f, quote
+
+
 class Form(NamedTuple):
     """A form your texts have: its number on the list, the headword the text gives it, that headword with your fixes, its
     part of speech, its key, and the word it counts as."""

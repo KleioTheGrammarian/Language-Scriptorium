@@ -30,7 +30,7 @@ from scriptorium.production import (accents as production_accents, gloss as prod
                                     words as production_words)
 from scriptorium.production.sentence_reader import SentenceReader
 from scriptorium.texts import names
-from scriptorium.texts.dictionaries import KINDS
+from scriptorium.texts.dictionaries import KINDS, short_gloss
 from scriptorium.texts.looking_up import GREEK_WORD
 from scriptorium.ui import keys
 from scriptorium.ui.bookview import LinkText, WordPopup, book_styles, chip, grammar_styles, set_chip
@@ -92,15 +92,6 @@ def sentence_runs(text: str, lang: str) -> list[list[str]]:
             pos = m.end()
         out.append([part[pos:], ""])
     return [r for r in out if r[0]]
-
-
-def short_gloss(gloss: str, most: int = 30) -> str:
-    """The first meaning or two of a dictionary's short definition, to go under a word."""
-    gloss = re.sub(r"\s*\([^)]*\)", "", gloss.split(";")[0]).strip(" ,.:")
-    if len(gloss) <= most:
-        return gloss
-    cut = gloss[:most + 1]
-    return (cut.rpartition(",")[0] or cut.rpartition(" ")[0] or gloss[:most]).strip(" ,") + "…"
 
 
 def without_gender(form: str) -> str:

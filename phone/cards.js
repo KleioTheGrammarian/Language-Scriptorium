@@ -207,7 +207,9 @@ export function card(state) {
     return [
       el('section', {}, el('h2', {}, when), studied && el('p.small', {}, its.chance !== null && `You’d remember it now with a chance of ${its.chance} %. `,
         its.lapses > 0 && `Forgotten ${times}.`),
-      its.gap && el('p.small', {}, 'On your computer it’s shown as a sentence with its word missing. Here it’s as it’s written, until the texts are here too.')),
+      its.can_gap && [el('label.tick', {}, el('input', { type: 'checkbox', checked: its.gap, onchange: e => act('in_a_sentence', { on: e.target.checked })(e) }), 'Ask for it in a sentence, with the word missing'),
+        its.gap && el('p.small', {}, its.sentence ? ['Another sentence each time, such as: ', el('span.word', {}, its.sentence.whole)] : its.looking
+          ? 'Your texts are being gone through for sentences. Until that’s done, the card shows as it’s written.' : 'None of your texts has a whole sentence with this word, so the card shows as it’s written.')]),
       el('div.row.actions', {}, el('button', { onclick: act('turn', { off: !its.off }) }, its.off ? 'Turn it on' : 'Turn it off'),
         studied && el('button', { onclick: act('forget') }, 'I’ve forgotten it'),
         studied && el('button', { onclick: e => sure(e.target, () => act('reset')(e), 'Make it new?') }, 'Start it again'),
