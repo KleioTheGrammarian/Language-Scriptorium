@@ -48,7 +48,8 @@ export const app = {
 // ---------------------------------------------------------------- from page to page
 function keepPlace() { if (now) { now.y = scrollY; history.replaceState(now, ''); } }
 
-function show(state) {
+/** Draw a page. `back`: somebody has come back to it, and wants to see it rather than type in it. */
+function show(state, back = false) {
   now = state;
   watching = [];
   document.body.classList.remove('typing');
@@ -58,7 +59,7 @@ function show(state) {
   document.title = its.title === 'Scriptorium' ? its.title : `${its.title} · Scriptorium`;
   for (const b of tabs.children) if (b.dataset.tab === (state.tab ?? state.at)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   scrollTo({ top: state.y ?? 0, behavior: 'instant' });
-  if (touched) (its.focus ?? page.querySelector('h1'))?.focus({ preventScroll: true });
+  if (touched && !(back && again)) (its.focus ?? page.querySelector('h1'))?.focus({ preventScroll: true });
 }
 
 function tab(name) {
@@ -73,7 +74,7 @@ function redraw() { if (again) again(); else show(now); }
 
 // ---------------------------------------------------------------- the first page
 function today() {
-  const none = !app.here.grc.length && !app.here.la.length, out = [app.top('Scriptorium', false)];
+  const here = app.ready ? app.here : kept.get('here', app.here), none = !here.grc.length && !here.la.length, out = [app.top('Scriptorium', false)];
   if (iPhone && !ownWindow && !kept.get('stay', false)) {
     out.push(el('div.card', {}, el('h2', {}, 'First put it on your Home Screen'),
       el('p', {}, 'Tap Share at the bottom of Safari, then “Add to Home Screen”, and open Scriptorium from there. Otherwise the iPhone deletes your '
@@ -86,11 +87,12 @@ function today() {
       together('Greek', 'LSJ, the great Greek–English dictionary, and the forms of the words.', ['lsj', 'greek-forms']),
       together('Latin', 'Lewis’s Elementary Latin Dictionary, and the forms of the words. Lewis & Short is among all the dictionaries.', ['lewis', 'latin-forms']),
       el('button.plain', { onclick: () => app.go({ at: 'packs' }) }, 'All dictionaries'));
-  } else if (app.ready) out.push(el('button.opens', { onclick: () => app.go({ at: 'find' }) }, icon('find'), 'Look up a word'), coming());
+  } else if (!none) out.push(el('button.opens', { onclick: () => app.go({ at: 'find' }) }, icon('find'), 'Look up a word'), coming());
   else out.push(el('p.lead', {}, 'One moment…'));
-  if (install && !none) {
+  if (install && !none && !kept.get('stay', false)) {
     out.push(el('div.card', {}, el('h2', {}, 'Put it on your home screen'), el('p', {}, 'It opens there like any other app.'),
-      el('button', { onclick: async () => { await app.home.ask(); show(now); } }, 'Add it')));
+      el('div.row', {}, el('button', { onclick: async () => { await app.home.ask(); show(now); } }, 'Add it'),
+        el('button.plain', { onclick: () => { kept.set('stay', true); show(now); } }, 'Not now'))));
   }
   out.push(el('section', {}, lately()));
   if (app.ready && !none) out.push(el('p.small', {}, 'This is the beginning of the phone app. Texts, cards and notes come next, one after another.'));
@@ -138,6 +140,7 @@ async function start(take = false) {
   try {
     const its = await (app.begun = begin(take));
     Object.assign(app, { here: its.here, packs: its.packs, version: its.version, ready: true, took: its.took });
+    kept.set('here', app.here);
     app.say('');
     redraw();
     for (const p of its.packs) if (p.came && !p.coming) send('get', { name: p.name }).catch(() => {});      // (it was broken off: go on with it)
@@ -152,7 +155,7 @@ async function start(take = false) {
 
 listen(({ pack: its, here, elsewhere }) => {
   if (its) app.packs = app.packs.map(p => p.name === its.name ? its : p);
-  if (here) { app.here = here; forget(); if (now.at !== 'packs') redraw(); }                 // (that one changes by itself)
+  if (here) { app.here = here; kept.set('here', here); forget(); if (now.at !== 'packs') redraw(); }                 // (that one changes by itself)
   if (elsewhere) { app.ready = false; app.say('Scriptorium is open in another window now.', el('button', { onclick: () => start(true) }, 'Use it here')); }
   watching = watching.filter(([node]) => node.isConnected);
   for (const [, fn] of watching) fn();
@@ -160,7 +163,7 @@ listen(({ pack: its, here, elsewhere }) => {
 
 for (const what of ['pointerdown', 'keydown']) addEventListener(what, () => { touched = true; }, { once: true, capture: true });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); install = e; if (now.at === 'today' && !touched) show(now); });
-addEventListener('popstate', () => show(history.state ?? { at: 'today', tab: 'today', deep: 0 }));
+addEventListener('popstate', () => show(history.state ?? { at: 'today', tab: 'today', deep: 0 }, true));
 addEventListener('pagehide', keepPlace);
 history.scrollRestoration = 'manual';
 tabs.append(...Object.entries(TABS).map(([name, title]) => el('button', { 'data-tab': name, onclick: () => tab(name) }, icon(name), title)));

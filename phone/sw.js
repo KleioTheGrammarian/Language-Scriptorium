@@ -39,7 +39,7 @@ async function fetched(url, sum, came) {
   for (let tries = 0; ; tries++) {
     let n = 0;
     try {
-      const r = await fetch(url, { cache: tries ? 'reload' : 'no-cache' }), its = [];
+      const r = await fetch(url, { cache: tries ? 'reload' : 'no-cache' }), its = [], same = r.clone();
       if (!r.ok) throw new Error(`${url}: ${r.status}`);
       for (const from = r.body.getReader(); ;) {
         const { done, value } = await from.read();
@@ -50,7 +50,7 @@ async function fetched(url, sum, came) {
       }
       const body = await new Blob(its).arrayBuffer(), is = new Uint8Array(await crypto.subtle.digest('SHA-256', body));
       if (`sha256-${btoa(String.fromCharCode(...is))}` !== sum) throw new Error(`${url} isn't what it should be`);
-      return new Response(body, { headers: { 'Content-Type': r.headers.get('Content-Type') ?? 'application/octet-stream' } });
+      return same;
     } catch (e) {
       came(-n);
       if (tries >= 4) throw e;

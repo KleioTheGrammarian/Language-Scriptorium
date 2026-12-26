@@ -111,6 +111,7 @@ class AskedTest(Folder):
         phone = self.phone(self.packs)
         its = self.ask(phone, "entry", word="μῆνιν")
         self.assertEqual((its["dict"], [e["head"] for e in its["entries"]], its["forms"]), ("lsj", ["μῆνις"], ["μῆνις"]))
+        self.assertEqual(its["gloss"], "wrath, revengeful temper")
         self.assertEqual([e["head"] for e in self.ask(phone, "entry", word="ἀνδρῶν")["entries"]], ["ἀνήρ"])
         self.assertEqual([e["head"] for e in self.ask(phone, "entry", word="ἀνδρών")["entries"]], ["ἀνδρών"])
         self.assertEqual(self.ask(phone, "entry", word="rex", d="ls")["also"], [{"dict": "lewis", "name": "Lewis"}])

@@ -16,8 +16,10 @@ from scriptorium.lang.languages import bare, lang_of, match_key
 from scriptorium.lang.latin import tidy_card
 from scriptorium.lang.lemmafix import Morph
 from scriptorium.lang.parts import opened, parts, there
+from scriptorium.place import IN_BROWSER
 
-FEW = 200                       # words that are looked for one by one, before all the headwords are read
+FEW = 200                       # words that a phone looks for one by one, before it reads all the headwords. (A computer reads them at
+                                # once: it's asked from other threads too, which can't use this database.)
 LATIN_ID_BASE = 10_000_000      # Latin dictionary entries are numbered from here (latin.db)
 
 # Lewis's Greek is in Beta Code, but with th for θ, and so for τη too: tha/lamos, but krath/r. It's θ before another vowel
@@ -128,7 +130,7 @@ class Dictionaries:
         if self.db is None:
             return True
         hit = self._known.get(lemma)
-        if hit is None and self._keys is None and len(self._known) < FEW:
+        if hit is None and IN_BROWSER and self._keys is None and len(self._known) < FEW:
             hit = self._known[lemma] = any(
                 self.db.execute(f"SELECT 1 FROM {table} WHERE key=? LIMIT 1", (match_key(lemma),)).fetchone()
                 for table in ("shortdefs", "entries"))

@@ -7,14 +7,14 @@ const HINTS = {
   grc: 'λόγος, or logos, or a form: legousi', la: 'rex, or a form: regem', en: 'An English meaning: anger',
 };
 const LANGS = { grc: 'Greek', la: 'Latin', en: 'English' };
-const BESIDE = 120;                                    // milliseconds without a letter typed before it's looked for
+const PAUSE = { grc: 120, la: 120, en: 350 };          // milliseconds without a letter typed before it's looked for
 
 // ---------------------------------------------------------------- the search
 export function find(state) {
   let turn = 0, late = 0;
   const list = el('div', { 'aria-live': 'polite' }), field = el('input', {
     type: 'search', 'aria-label': 'Look up a word', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false',
-    enterkeyhint: 'search', maxlength: 60, oninput: () => { clearTimeout(late); late = setTimeout(look, BESIDE); },
+    enterkeyhint: 'search', maxlength: 60, oninput: () => { clearTimeout(late); late = setTimeout(look, PAUSE[state.lang]); },
     onkeydown: e => { if (e.key === 'Enter') { look(); field.blur(); } },
     onfocus: () => document.body.classList.add('typing'), onblur: () => document.body.classList.remove('typing'),
   });
@@ -36,10 +36,8 @@ export function find(state) {
     clearTimeout(late);
     app.remember({ text: field.value, lang: state.lang });
     if (!text) { fill(list, lately()); return; }
-    if (!app.ready) fill(list, el('p.small', {}, 'One moment: the dictionaries are being opened.'));
+    if (!app.ready) { fill(list, el('p.small', {}, 'One moment: the dictionaries are being opened.')); return; }       // (again() comes then)
     try {
-      await app.begun;
-      if (mine !== turn) return;
       const its = state.lang === 'en' ? await ask('english', { text }, true) : await ask('typed', { text, lang: state.lang }, true);
       if (mine === turn) fill(list, state.lang === 'en' ? meanings(its, text) : headwords(its, text, state.lang));
     } catch (e) { if (mine === turn) fill(list, app.trouble(e)); }
@@ -90,8 +88,7 @@ export function lately() {
 const means = (runs, most) => [...new Set(runs.filter(r => r[1] === 'tr').map(r => r[0].trim().replace(/[,.:;]+$/, '')))].slice(0, most).join(', ');
 
 function remember(its) {
-  const first = its.entries[0], about = first && means(first.senses.flatMap(s => s.runs), 3);
-  if (first) kept.set('lately', [{ word: its.word, about }, ...kept.get('lately', []).filter(w => w.word !== its.word)].slice(0, 12));
+  if (its.entries.length) kept.set('lately', [{ word: its.word, about: its.gloss }, ...kept.get('lately', []).filter(w => w.word !== its.word)].slice(0, 12));
 }
 
 // ---------------------------------------------------------------- an entry

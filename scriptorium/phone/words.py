@@ -58,7 +58,7 @@ class Words:
             its["gloss"] = its["gloss"] or self.lex.short(head) or gloss
         forms: dict[str, dict] = {}
         for form, head in looking_up.forms_typed(self.lex, d, text):
-            if head not in heads and (head in forms or self.lex.known(head)):
+            if head not in heads and (head in forms or self.lex.entries(head)):
                 its = forms.setdefault(head, {"form": form, "head": head, "gloss": self.lex.gloss(head)})
                 if its["form"] in heads:                # (ἀνδρῶν is ἀνήρ's, and not ἀνδρών, which the table has too)
                     its["form"] = form
@@ -88,7 +88,8 @@ class Words:
         lang = DICT_INFO[d]["lang"] if d else lang_of(word)
         part = self.lex.part(lang)
         names = part.here()
-        out = {"word": word, "lang": lang, "dict": d, "name": "", "entries": [], "forms": [], "of": [], "near": [], "also": []}
+        out = {"word": word, "lang": lang, "dict": d, "name": "", "entries": [], "gloss": "", "forms": [], "of": [], "near": [],
+               "also": []}
         if not names:
             return out
         if d not in names:
@@ -98,7 +99,7 @@ class Words:
         marks = ",".join("?" * len(found.ids))
         heads = dict(part.db.execute(f"SELECT id, head FROM entries WHERE id IN ({marks})", found.ids).fetchall())
         shown = next((heads[i] for i in found.ids if i in heads), word)
-        out.update(dict=d, name=short_title(d), near=found.near,
+        out.update(dict=d, name=short_title(d), near=found.near, gloss=self.lex.gloss(shown) if found.ids else "",
                    entries=[{"id": i, "head": heads[i], "senses": senses(d, self.lex.runs(i))} for i in found.ids if i in heads],
                    forms=[head for head, _ in found.forms_of],
                    of=[] if found.ids else list(dict.fromkeys(lemma for lemma, _, _ in self.lex.candidates(word)))[:3],
