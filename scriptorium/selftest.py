@@ -173,7 +173,7 @@ def _run(out, report, check):
     try:                                 # Practice → Sentences: with no texts it says where to get some
         page = m.open_practice("sentences")
         pump(0.5)
-        check(page.found or page.note.cget("text"), f"the Sentences tab says how it stands ({page.note.cget('text')})")
+        check(page.line.found or page.note.cget("text"), f"the Sentences tab says how it stands ({page.note.cget('text')})")
         from scriptorium.ui.stuck_card import StuckCard
         card = a.store.q("SELECT id FROM cards WHERE word IS NOT NULL AND word != '' LIMIT 1").fetchone()
         card = card or a.store.q("SELECT id FROM cards LIMIT 1").fetchone()
