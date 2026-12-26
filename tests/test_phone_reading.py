@@ -3,6 +3,7 @@ highlights and quotes, getting about, what's been finished, and translations."""
 import os
 import re
 import shutil
+import sqlite3
 import tempfile
 import unittest
 from contextlib import closing
@@ -92,6 +93,8 @@ class ShelfTest(ReadingTest):
             files = []
             for n, folder in enumerate((self.data, tmp)):
                 set_apart(os.path.join(folder, "library.db"), ILIAD, path := os.path.join(tmp, f"{n}.db"))
+                with closing(sqlite3.connect(path)) as db:
+                    self.assertEqual(db.execute("PRAGMA freelist_count").fetchone()[0], 0, "there's room in it that's empty")
                 with open(path, "rb") as f:
                     files.append(f.read())
         self.assertEqual(files[0], files[1])

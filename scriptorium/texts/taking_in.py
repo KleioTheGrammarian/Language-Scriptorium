@@ -109,3 +109,5 @@ def set_apart(library: str, urn: str, to: str) -> None:
             db.execute(f"DROP INDEX {name}")
         db.execute(f"PRAGMA user_version = {VERSION}")
         db.commit()
+        db.execute("DETACH its")
+        db.execute("VACUUM")                            # (the indexes leave a fourth of it empty)
