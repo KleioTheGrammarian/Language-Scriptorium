@@ -35,6 +35,7 @@ MAY_IMPORT = {
     "importing": {"lang", "texts", "production", "toolrun"},
     "tools": {"lang", "core", "texts", "grammar", "importing", "scripting"},     # (core: for fit_schedule, which reads your cards)
     "jobs": {"lang", "toolrun"},
+    "phone": {"lang", "texts", "version"},
     "ui": {"lang", "forms", "core", "texts", "grammar", "speech", "manuscripts", "notebook", "production", "importing", "jobs",
            "scripting", "toolrun", "credits", "startup", "version"},
 }

@@ -17,10 +17,11 @@ from scriptorium.notebook.nodes import KINDS as NODES
 from scriptorium.texts import greek_and_latin
 from scriptorium.texts.across import SIDES, Across
 from scriptorium.texts.greek_and_latin import HalfKnown, Model
+from scriptorium.texts.looking_up import to_greek
 from scriptorium.texts.pair_drill import Pair, Round, compare, pick_verse, usual_pairs
 from scriptorium.ui import keys
 from scriptorium.ui.across_line import to_other
-from scriptorium.ui.bookview import LinkText, to_greek
+from scriptorium.ui.bookview import LinkText
 from scriptorium.ui.both_bibles import BothBibles
 from scriptorium.ui.form_questions import FormTable
 from scriptorium.ui.graph.send import send_button

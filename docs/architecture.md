@@ -12,6 +12,7 @@ importing texts, runs in a separate process, so the windows never wait for it.
     resources/             what ships with it: the decks, the lists of manuscripts and of translations
     tests/                 the tests; they need nothing installed
     maintenance/           what makes resources/, the code reference and a voice; the app never runs it
+    phone/                 the phone app's own pages (docs/phone.md)
     packaging/             the Windows installer, the Mac app (docs/mac.md) and the Linux one (docs/linux.md)
     docs/                  these pages
     data/                  your own cards and texts, made on the first start; never in git
@@ -34,6 +35,7 @@ Inside `scriptorium/`:
 | `tools/` | The programs run in the background: each has a `main()` | `lang`, `core`, `texts`, `grammar`, `importing`, `scripting` |
 | `jobs/` | Starting those programs from the app, setting a language up, and asking GitHub for a newer version | `lang` |
 | `ui/` | Every window and page | all of the above but `tools` |
+| `phone/` | What the phone app's screens ask of the rest ([phone.md](phone.md)) | `lang`, `texts` |
 
 At the top are `start.py` (chooses the theme, then starts the app), `app.py` (puts it all together),
 `paths.py` (where files go), `upstream.py` (which version of the dictionaries is downloaded), `place.py` (what the place it

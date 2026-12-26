@@ -15,7 +15,8 @@ from scriptorium.notebook.index import Found
 from scriptorium.notebook.layout import LIST_IN, QUOTE_IN, SMALL, lines_of
 from scriptorium.notebook.markdown import BOLD, CODE, DONE, ITALIC, MARKED, STRUCK, TODO, Block, Link, Run, parse
 from scriptorium.notebook.words import by_script
-from scriptorium.ui.bookview import GREEK_WORD, HIT_BG, LinkText
+from scriptorium.texts.looking_up import GREEK_WORD
+from scriptorium.ui.bookview import HIT_BG, LinkText
 from scriptorium.ui.clicks import TwoClicks
 from scriptorium.ui.note_fonts import NoteFonts
 from scriptorium.ui.pictures import photo

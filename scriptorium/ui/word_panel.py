@@ -11,10 +11,11 @@ from scriptorium.core.vocab import LEVEL_NAMES, norm_form, parse_unit, should_sp
 from scriptorium.lang.greek import nfc
 from scriptorium.lang.languages import LANG_NAMES, bare, lang_of, match_key
 from scriptorium.lang.parses import UNCASED, describe_morph
+from scriptorium.texts.looking_up import LATIN_STYLES, clean_word, word_links
 from scriptorium.texts.names import who
 from scriptorium.ui.across_line import AcrossLine, to_other
 from scriptorium.ui.in_notes_line import InNotesLine
-from scriptorium.ui.bookview import LATIN_STYLES, clean_word, word_choices, word_links
+from scriptorium.ui.bookview import word_choices
 from scriptorium.ui.dialect_line import DialectLine
 from scriptorium.ui.family_tab import FamilyTab
 from scriptorium.ui.forget_button import ForgetButton

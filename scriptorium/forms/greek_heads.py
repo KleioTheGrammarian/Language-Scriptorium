@@ -3,12 +3,11 @@ of the ways a word could be declined is its own, where Morpheus's forms are of s
 from __future__ import annotations
 
 import json
-import os
 import re
-import sqlite3
 import zlib
 
 from scriptorium.lang.greek import bare, match_key, nfc
+from scriptorium.lang.parts import opened, there
 from scriptorium.lang.shared import Shared
 
 _BRACKETS = re.compile(r"\[[^\]]*\]?|^[^\[]*\]")             # [ᾰ], how long a vowel is
@@ -23,8 +22,7 @@ class Heads:
     """LSJ's headwords with what follows them. It has nothing to say of any word if the dictionary isn't there."""
 
     def __init__(self, db_path: str):
-        self.db = Shared(sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, check_same_thread=False)) \
-            if db_path and os.path.exists(db_path) else None
+        self.db = Shared(opened(db_path, check_same_thread=False)) if db_path and there(db_path) else None
 
     def after(self, lemma: str) -> list[list[str]]:
         """The Greek words between a headword and its first meaning, for each of its entries."""

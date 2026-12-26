@@ -1,0 +1,57 @@
+# The phone app
+
+One app for iPhones and Android: a website of plain files, which the phone keeps and then needs no internet for. Its pages are new
+(`phone/`). What they show comes from the same core as on the computer, which runs in the phone's browser, in
+[Pyodide](https://pyodide.org). It's being built in stages. So far it has the dictionaries.
+
+## Build it and try it
+
+    python -m maintenance.build_phone --data <folder>     into phone/_app, which git leaves out
+    python -m http.server -d phone/_app 8000              then open http://localhost:8000
+
+The folder is one of Scriptorium's own data folders, with `lexicon.db`, `latin.db` and `morph.db` in it. It's only read. Without
+`--data` the dictionaries of the last time are used again. It takes Python 3.14, because the core goes in compiled.
+
+To publish it, put what's in `phone/_app` on any web server with an https address. A phone keeps an app's files by its address, so
+the address has to stay the same: at a new one everybody would begin anew.
+
+## What's where
+
+| File | What it does |
+|---|---|
+| `index.html`, `style.css`, `theme.js` | The page, in the program's colours |
+| `app.js` | The five parts, going from page to page and back, new versions |
+| `words.js`, `packs.js`, `more.js` | The pages: looking up, the dictionaries, appearance and credits |
+| `parts.js`, `python.js` | Small pieces, and the way to the worker |
+| `worker.js` | Runs Python, downloads dictionaries, has the files |
+| `files.js`, `mount.js` | The phone's storage, and how Python sees it as a folder |
+| `sw.js` | Keeps the app on the phone |
+| `python.json` | Which files of Pyodide it needs, and what they must add up to |
+
+On Python's side, `scriptorium/phone/` answers what the pages ask, by name, in JSON (`asked.py`).
+
+## Three things to know before changing something
+
+1. **Files are safe at any moment.** `files.js` only ever adds to its index, so that a phone that goes off finds everything as it was
+   after one of the last changes. Its tests cut the power hundreds of times.
+2. **A new version is taken whole.** `sw.js` fetches it beside the old one, checks every file, and changes over when the app starts.
+3. **Nothing in the core may take long.** While Python works, nothing else does. Long work is written in steps (`turns.py`).
+
+## Dictionaries
+
+A computer builds each language's dictionaries into one file. A phone gets them one by one, and `scriptorium/lang/parts.py` opens
+them together as if they were one. They come in parts of 4 MB, so a download that was broken off goes on where it stopped.
+
+Middle Liddell and the short Greek meanings aren't among them, as whoever made those files hasn't said that they may be passed on.
+The commonest thousand words have the short meanings of Scriptorium's own deck.
+
+## Fonts
+
+Phones show polytonic Greek in a font of their own. To have one come with the app, put it into `phone/fonts` as `.woff2`, named like
+`GentiumPlus-Regular.woff2`, and build again.
+
+## Tests
+
+    python -m unittest tests.test_phone           what the pages ask, and what's built
+    python -m tests.in_browser files app          the storage, and the whole app used in a browser
+    python -m tests.in_browser --stored           the core's tests, with their files in the phone's storage

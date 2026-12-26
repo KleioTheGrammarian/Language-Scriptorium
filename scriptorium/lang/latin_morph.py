@@ -26,6 +26,7 @@ import sqlite3
 from collections import defaultdict
 
 from scriptorium.lang.latin import WORD_RE, bare, match_key, split_enclitic, strip_marks
+from scriptorium.lang.parts import opened, there
 from scriptorium.lang.shared import Shared
 
 FREQ_LETTERS = "ABCDEF"          # A: very common … F: very rare; anything else (I, M, N…) rarer still
@@ -377,10 +378,10 @@ class LatinMorph:
         self.entries: dict[int, Entry] = {}
         self._stems: dict[str, list[tuple[int, int]]] | None = None
         self._cache: dict[str, list] = {}
-        if not os.path.exists(db_path):
+        if not there(db_path):
             return
         try:
-            db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, check_same_thread=False)
+            db = opened(db_path, check_same_thread=False)
             rows = db.execute("SELECT pos, which, var, feats, stem, ending, freq FROM wh_infl").fetchall()
         except sqlite3.Error:
             return
@@ -570,7 +571,7 @@ class LatinLemmatizer:
 
     def __init__(self, db_path: str):
         self.morph = LatinMorph(db_path, preload=True)
-        self.db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True) if os.path.exists(db_path) else None
+        self.db = opened(db_path) if there(db_path) else None
         self.heads: dict[str, str] = {}          # key -> headword as a dictionary spells it (amō)
         self.names: dict[str, str] = {}          # key -> name (Aenēās)
         self.all_names: dict[str, str] = {}      # the same, with names that are also words (Lūcius)

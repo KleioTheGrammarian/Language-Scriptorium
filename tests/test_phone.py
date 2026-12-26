@@ -1,0 +1,330 @@
+"""The phone app: what its screens ask of the core (scriptorium/phone), dictionaries in parts, Greek typed with Latin letters, and
+what's built for the phone (maintenance/build_phone.py). The app itself is tried in a browser: tests/in_browser/test_app.js."""
+import contextlib
+import gzip
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import sqlite3
+import sys
+import tempfile
+import unittest
+
+from maintenance import build_phone
+from scriptorium.lang import parts, typed
+from scriptorium.lang.latin_morph import LatinMorph
+from scriptorium.phone.asked import Phone
+from scriptorium.phone.senses import senses
+from scriptorium.texts import looking_up
+from tests import phone_data
+from tests.here import IN_BROWSER
+
+PAGES = build_phone.PHONE
+
+
+def read(*names: str) -> str:
+    with open(os.path.join(PAGES, *names), encoding="utf-8") as f:
+        return f.read()
+
+
+def closed(phone: Phone):
+    """Close every file that a Phone has open, so that Windows lets go of them."""
+    for part in phone.words.lex.parts.values():
+        for db in (part.db, part._morph.db if part._morph else None):
+            if db is not None:
+                db.close()
+
+
+class Folder(unittest.TestCase):
+    """A folder with small dictionaries in it, and the same as a phone has them."""
+
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        cls.addClassCleanup(tmp.cleanup)
+        cls.data, cls.packs = os.path.join(tmp.name, "computer"), os.path.join(tmp.name, "phone")
+        os.makedirs(cls.data)
+        os.makedirs(cls.packs)
+        phone_data.make(cls.data)
+        for pack in build_phone.PACKS:
+            build_phone.make(pack, cls.data, os.path.join(cls.packs, pack.file))
+
+    def phone(self, folder: str, *only: str) -> Phone:
+        """The core over a folder, or over a copy with only some of its packs."""
+        if only:
+            to = tempfile.mkdtemp(dir=self.packs)
+            self.addCleanup(shutil.rmtree, to, True)
+            for pack in build_phone.PACKS:
+                if pack.name in only:
+                    shutil.copy(os.path.join(folder, pack.file), to)
+            folder = to
+        phone = Phone(folder)
+        self.addCleanup(closed, phone)
+        return phone
+
+    @staticmethod
+    def ask(phone: Phone, what: str, **its):
+        return json.loads(phone.ask(what, json.dumps(its)))
+
+
+class AskedTest(Folder):
+    def test_what_is_here(self):
+        here = self.ask(self.phone(self.packs), "start")["here"]
+        self.assertEqual({lang: [d["dict"] for d in its] for lang, its in here.items()}, {"grc": ["lsj"], "la": ["lewis", "ls"]})
+        self.assertEqual(self.ask(self.phone(self.packs, "greek-forms"), "start")["here"], {"grc": [], "la": []})
+
+    def test_a_form_is_found_however_it_is_typed(self):
+        phone = self.phone(self.packs)
+        for text in ("μῆνιν", "μηνιν", "menin", "mhnin", "mh=nin", " Menin "):
+            its = self.ask(phone, "typed", text=text, lang="grc")
+            self.assertEqual([(f["head"], f["form"]) for f in its["forms"]], [("μῆνις", "μῆνιν")], text)
+        self.assertEqual([f["head"] for f in self.ask(phone, "typed", text="regem", lang="la")["forms"]], ["rex"])
+
+    def test_headwords_that_begin_so(self):
+        phone = self.phone(self.packs)
+        heads = [h["head"] for h in self.ask(phone, "typed", text="log", lang="grc")["heads"]]
+        self.assertEqual(sorted(heads), ["λογοθέτης", "λόγος"])
+        self.assertEqual([h["head"] for h in self.ask(phone, "typed", text="hodos", lang="grc")["heads"]], ["ὁδός", "ὀδός"])
+        its = self.ask(phone, "typed", text="andron", lang="grc")           # (it's a headword, and a form of a commoner one)
+        self.assertEqual(([h["head"] for h in its["heads"]], [(f["head"], f["form"]) for f in its["forms"]]),
+                         (["ἀνδρών"], [("ἀνήρ", "ἀνδρῶν")]))
+        self.assertEqual(self.ask(phone, "typed", text="  ", lang="grc"), {"heads": [], "forms": []})
+
+    def test_the_meaning_that_may_be_passed_on(self):
+        its = self.ask(self.phone(self.packs), "typed", text="logos", lang="grc")["heads"][0]
+        words = dict(build_phone.common_words())
+        self.assertEqual(its["gloss"], words["λόγος"])
+        self.assertIn("ποτε", words)                    # ("ποτε (enclitic)" in the deck)
+        self.assertEqual([w for w in words if not w.isalpha()], [])
+
+    def test_common_words_come_first_in_english(self):
+        phone = self.phone(self.packs)
+        greek, latin = (self.ask(phone, "english", text=text) for text in ("a horse", "king"))
+        self.assertEqual([h["head"] for h in greek[0]["heads"]][:2], ["ἵππος", "κόττος"])
+        self.assertEqual([h["head"] for h in latin[1]["heads"]][:1], ["rēx"])
+        self.assertEqual(self.ask(phone, "english", text=" "), [])
+
+    def test_an_entry(self):
+        phone = self.phone(self.packs)
+        its = self.ask(phone, "entry", word="μῆνιν")
+        self.assertEqual((its["dict"], [e["head"] for e in its["entries"]], its["forms"]), ("lsj", ["μῆνις"], ["μῆνις"]))
+        self.assertEqual([e["head"] for e in self.ask(phone, "entry", word="ἀνδρῶν")["entries"]], ["ἀνήρ"])
+        self.assertEqual([e["head"] for e in self.ask(phone, "entry", word="ἀνδρών")["entries"]], ["ἀνδρών"])
+        self.assertEqual(self.ask(phone, "entry", word="rex", d="ls")["also"], [{"dict": "lewis", "name": "Lewis"}])
+        name = self.ask(phone, "entry", word="Ταλθυβίου")
+        self.assertEqual((name["entries"], name["of"]), ([], ["Ταλθύβιος"]))
+
+    def test_each_dictionary_works_by_itself(self):
+        for pack, lang, word, dictionary in (("lsj", "grc", "μῆνις", "lsj"), ("lewis", "la", "rēx", "lewis"),
+                                             ("ls", "la", "rex", "ls")):
+            with self.subTest(pack):
+                phone = self.phone(self.packs, pack)
+                self.assertEqual(self.ask(phone, "typed", text=word, lang=lang)["heads"][0]["head"], word)
+                self.assertEqual(self.ask(phone, "entry", word=word)["dict"], dictionary)
+                self.ask(phone, "english", text="king")
+        nothing = self.phone(self.packs, "latin-forms")
+        self.assertEqual(self.ask(nothing, "typed", text="rex", lang="la"), {"heads": [], "forms": []})
+        self.assertEqual(self.ask(nothing, "entry", word="rex")["entries"], [])
+
+    def test_a_dictionary_that_comes_later(self):
+        phone = self.phone(self.packs, "lewis")
+        self.assertEqual(self.ask(phone, "start")["here"]["grc"], [])
+        shutil.copy(os.path.join(self.packs, "lexicon-lsj.db"), phone.folder)
+        self.assertEqual([d["dict"] for d in self.ask(phone, "came", lang="grc")["here"]["grc"]], ["lsj"])
+        self.assertEqual(self.ask(phone, "entry", word="λόγος")["entries"][0]["head"], "λόγος")
+
+    def test_a_computer_has_them_whole(self):
+        phone = self.phone(self.data)
+        self.assertEqual([d["dict"] for d in self.ask(phone, "start")["here"]["grc"]], ["ml", "lsj"])
+
+
+class PartsTest(Folder):
+    def test_together_they_are_like_the_one_file(self):
+        with contextlib.closing(parts.opened(os.path.join(self.packs, "latin.db"))) as its, \
+                contextlib.closing(sqlite3.connect(os.path.join(self.data, "latin.db"))) as whole:
+            for table in ("entries", "shortdefs", "core", "wh_entries", "wh_stems", "wh_infl"):
+                self.assertEqual(*(sorted(db.execute(f"SELECT * FROM {table}")) for db in (its, whole)), table)
+        self.assertEqual(sorted(parts.parts(os.path.join(self.packs, "latin.db"))), ["lewis", "ls", "words"])
+        self.assertEqual(parts.parts(os.path.join(self.data, "latin.db")), {})
+        self.assertFalse(parts.there(os.path.join(self.data, "greek.db")))
+        self.assertFalse(parts.there(os.path.join(self.data, "nowhere", "latin.db")))
+
+    def test_the_forms_are_the_same_in_less_room(self):
+        with contextlib.closing(sqlite3.connect(os.path.join(self.packs, "morph.db"))) as its, \
+                contextlib.closing(sqlite3.connect(os.path.join(self.data, "morph.db"))) as whole:
+            for ask in ("SELECT key, bare, lemma, tag FROM forms", "SELECT lemma, tag FROM forms WHERE key='μῆνιν'",
+                        "SELECT lemma, tag FROM forms WHERE bare='μηνιν'", "SELECT value FROM meta WHERE key='version'"):
+                self.assertEqual(its.execute(ask).fetchall(), whole.execute(ask).fetchall(), ask)
+            plan = " ".join(r[3] for r in its.execute("EXPLAIN QUERY PLAN SELECT lemma, tag FROM forms WHERE bare='μηνιν'"))
+            self.assertIn("each_bare", plan)
+
+    def test_latin_forms_in_parts(self):
+        morph = LatinMorph(os.path.join(self.packs, "latin.db"))
+        self.addCleanup(morph.db.close)
+        self.assertEqual([lemma for lemma, _ in morph.headwords("regem")], ["rex"])
+
+
+class TypedTest(unittest.TestCase):
+    def test_letters_by_their_sound(self):
+        for text, glob in (("menis", "μ[εη]νισ"), ("logos", "λ[οω]γ[οω]σ"), ("psyche", "ψυχ[εη]"), ("Achilleus", "αχιλλ[εη]υσ"),
+                           ("angelos", "αγγ[εη]λ[οω]σ"), ("hodos", "[οω]δ[οω]σ"), ("rhētōr", "ρητωρ"), ("Pyrrhos", "πυρρ[οω]σ"),
+                           ("enkephalos", "[εη]γκ[εη]φαλ[οω]σ"), ("synchronos", "συγχρ[οω]ν[οω]σ"), ("xenos", "ξ[εη]ν[οω]σ")):
+            self.assertEqual(typed.glob(typed.pattern(text)), glob, text)
+
+    def test_what_is_not_a_word(self):
+        for text in ("mh=nis", "a b", "1", "", "h"):
+            self.assertEqual(typed.pattern(text), [], text)
+
+    def test_ways(self):
+        self.assertEqual([typed.glob(w) for w in typed.ways("mhnis")], ["μνισ", "μηνισ"])
+        self.assertEqual([typed.glob(w) for w in typed.ways("μῆνις")], ["μηνισ"])
+        self.assertEqual([typed.glob(w, "*") for w in typed.ways("mh=")], ["μη*"])
+        self.assertEqual(typed.ways(" "), [])
+
+
+class SensesTest(unittest.TestCase):
+    @staticmethod
+    def of(d: str, *runs) -> list[tuple]:
+        return [(s["label"], s["level"], "".join(t for t, _ in s["runs"])) for s in senses(d, [list(r) for r in runs])]
+
+    def test_each_meaning_by_itself(self):
+        its = self.of("lsj", ("λόγος", "h"), (", ", ""), (" I. ", "n"), ("computation", "tr"), (" 1. ", "n"), ("account", "tr"),
+                      (" II. ", "n"), ("relation", "tr"))
+        self.assertEqual(its, [("", 0, "λόγος, "), ("I.", 1, "computation"), ("1.", 2, "account"), ("II.", 1, "relation")])
+
+    def test_numbers_that_belong_together(self):
+        its = self.of("lsj", ("α", "h"), (" A. ", "n"), (" ", ""), (" I. ", "n"), ("one", "tr"), (" II. ", "n"), ("two", "tr"))
+        self.assertEqual(its[1:], [("A. I.", 0, "one"), ("II.", 1, "two")])
+
+    def test_lewis_and_short_have_another_order(self):
+        its = self.of("ls", ("rex", "h"), (" I. ", "n"), ("a", ""), (" A. ", "n"), ("b", ""), (" (b). ", "n"), ("c", ""))
+        self.assertEqual([(label, level) for label, level, _ in its], [("", 0), ("I.", 0), ("A.", 1), ("(β)", 4)])
+
+    def test_one_meaning_needs_no_number(self):
+        self.assertEqual(self.of("lsj", ("μῆνις", "h"), (" A. ", "n"), ("wrath", "tr")), [("", 0, "μῆνις wrath")])
+
+    def test_a_number_in_brackets_is_text(self):
+        self.assertEqual(self.of("lsj", ("a (", ""), (" 5. ", "n"), ("talents)", "")), [("", 0, "a (5. talents)")])
+
+    def test_spaces(self):
+        its = self.of("lsj", ("μῆνις", "h"), (",  Dor.  ", ""), (" Pl. R. 390e ", "b"), (" , later ( ", ""),
+                      (" Pall. ", "b"), ("):—", ""))
+        self.assertEqual(its, [("", 0, "μῆνις, Dor. Pl. R. 390e, later (Pall.):—")])
+
+
+class LookUpTest(Folder):
+    def test_what_there_is(self):
+        lex = self.phone(self.data).words.lex
+        self.assertEqual(looking_up.look_up(lex, "lsj", "μῆνιν").forms_of[0][0], "μῆνις")
+        self.assertEqual(looking_up.look_up(lex, "lsj", "Ταλθύβιος").other, "ml")
+        self.assertEqual(looking_up.look_up(lex, "lsj", "λογ").near[:2], ["λογοθέτης", "λόγος"])
+        self.assertEqual([r[1] for r in looking_up.in_english(lex, "lsj", "horse")], ["κόττος", "ἵππος"])
+
+
+@unittest.skipIf(sys.version_info[:2] != (3, 14), "the phone app is built with Python 3.14")
+@unittest.skipIf(IN_BROWSER, "it's built on a computer")
+class BuildTest(Folder):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.out = os.path.join(os.path.dirname(cls.data), "app")
+        with contextlib.redirect_stdout(io.StringIO()):
+            cls.build = build_phone.build(cls.out, cls.data)
+
+    def listed(self) -> list[dict]:
+        with open(os.path.join(self.out, "dictionaries", "all.json"), encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_the_parts_make_the_whole(self):
+        for pack in self.listed():
+            its = b""
+            for part in pack["parts"]:
+                with open(os.path.join(self.out, "dictionaries", part["name"]), "rb") as f:
+                    data = f.read()
+                self.assertEqual((len(data), hashlib.sha256(data).hexdigest()), (part["packed"], part["sum"]))
+                its += gzip.decompress(data)
+            with open(os.path.join(self.packs, pack["file"]), "rb") as f:
+                self.assertEqual(its, f.read(), pack["name"])
+            self.assertEqual((len(its), its[:15]), (pack["size"], b"SQLite format 3"))
+            self.assertNotEqual(its[18:20], b"\2\2", "a phone can't open a database with a write-ahead log")
+
+    def test_only_what_may_be_passed_on(self):
+        every = b""
+        for pack in build_phone.PACKS:
+            with open(os.path.join(self.packs, pack.file), "rb") as f:
+                every += f.read()
+        self.assertNotIn(b"nobody may pass on", every)
+        with contextlib.closing(sqlite3.connect(os.path.join(self.packs, "lexicon-lsj.db"))) as db:
+            self.assertEqual(db.execute("SELECT DISTINCT dict FROM entries").fetchall(), [("lsj",)])
+            self.assertEqual(db.execute("SELECT DISTINCT src FROM shortdefs").fetchall(), [("Scriptorium",)])
+        self.assertTrue(all(p["credit"] and p["license"] and p["link"].startswith("https://") for p in self.listed()))
+
+    def test_the_same_twice(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(build_phone.build(self.out, self.data), self.build)
+
+    def test_what_the_phone_keeps(self):
+        with open(os.path.join(self.out, "sw.js"), encoding="utf-8") as f:
+            text = f.read()
+        keep = json.loads(re.search(r"^const KEEP = (\{.+?^\});", text, re.M | re.S)[1])
+        ours = {k: v for k, v in keep.items() if not k.startswith("https://")}
+        for name, its in ours.items():
+            self.assertEqual(build_phone._sum(os.path.join(self.out, name)), its, name)
+        there = {os.path.relpath(os.path.join(d, f), self.out).replace(os.sep, "/") for d, _, fs in os.walk(self.out) for f in fs}
+        self.assertEqual({n for n in there - set(ours) if not n.endswith(".bin")}, {"sw.js", ".gitattributes", build_phone.MADE})
+        self.assertEqual(len(keep) - len(ours), len(json.loads(read("python.json"))))
+        with open(os.path.join(self.out, "app.js"), "rb") as f:
+            self.assertNotIn(b"\r", f.read(), "GitHub would change the line ends, and then it doesn't add up")
+
+    def test_a_folder_with_something_else_is_left_alone(self):
+        with self.assertRaises(SystemExit):
+            build_phone.build(self.data, self.data)
+        self.assertTrue(os.path.exists(os.path.join(self.data, "lexicon.db")))
+
+    def test_the_core_has_no_windows(self):
+        mods = build_phone.core_modules()
+        self.assertIn("scriptorium.phone.asked", mods)
+        self.assertEqual([m for m in mods if m.startswith(("scriptorium.ui", "scriptorium.tools"))], [])
+
+
+@unittest.skipIf(IN_BROWSER, "the pages are read where they're written")
+class PagesTest(unittest.TestCase):
+    def test_the_colours_are_the_programs(self):
+        with open(os.path.join(build_phone.ROOT, "scriptorium", "ui", "theme.py"), encoding="utf-8") as f:
+            theme = {n: (d, l) for n, d, l in re.findall(r'^(\w+) = pick\("(#\w+)", "(#\w+)"\)', f.read(), re.M)}
+        dark, light = (dict(re.findall(r"--([\w-]+): (#\w{6});", block))
+                       for block in read("style.css").split(":root[data-theme=light]"))
+        for name in ("bg", "sidebar", "surface", "surface-hi", "hover", "line", "text", "text-dim", "muted", "warn", "good", "gold",
+                     "accent", "accent-hi"):
+            self.assertEqual((dark[name], light[name]), theme[name.replace("-", "_").upper()], name)
+        self.assertEqual((dark["select"], light["select"]), theme["SELECT_BG"])
+
+    def test_nothing_from_elsewhere_but_python(self):
+        for name in os.listdir(PAGES):
+            if name.endswith((".js", ".html", ".css")):
+                for link in re.findall(r"https?://[\w./-]+", read(name)):
+                    self.assertTrue(link.startswith(("https://cdn.jsdelivr.net/pyodide/", "https://github.com/KleioTheGrammarian/",
+                                                     "https://pyodide.org", "http://www.w3.org/2000/svg")), f"{name}: {link}")
+        self.assertIn(f"'{build_phone.PYODIDE}'", read("worker.js"))
+
+    def test_the_page_is_strict(self):
+        page = read("index.html")
+        self.assertIn("default-src 'none'; script-src 'self';", page)
+        self.assertNotRegex(page, r"<script>|<style|\son\w+=|style=")
+        for name in re.findall(r'(?:href|src)="([\w.-]+)"', page):
+            self.assertTrue(name == "fonts.css" or os.path.exists(os.path.join(PAGES, name)), name)
+        for icon in json.loads(read("manifest.webmanifest"))["icons"]:
+            self.assertTrue(os.path.exists(os.path.join(PAGES, icon["src"])))
+
+    def test_every_script_that_is_asked_for_is_there(self):
+        for name in os.listdir(PAGES):
+            if name.endswith(".js"):
+                for other in re.findall(r"from '\./([\w.]+)'", read(name)):
+                    self.assertTrue(os.path.exists(os.path.join(PAGES, other)), f"{name}: {other}")
+
+
+if __name__ == "__main__":
+    unittest.main()

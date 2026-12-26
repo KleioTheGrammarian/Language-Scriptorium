@@ -31,8 +31,9 @@ from scriptorium.production import (accents as production_accents, gloss as prod
 from scriptorium.production.sentence_reader import SentenceReader
 from scriptorium.texts import names
 from scriptorium.texts.dictionaries import KINDS
+from scriptorium.texts.looking_up import GREEK_WORD
 from scriptorium.ui import keys
-from scriptorium.ui.bookview import GREEK_WORD, LinkText, WordPopup, book_styles, chip, grammar_styles, set_chip
+from scriptorium.ui.bookview import LinkText, WordPopup, book_styles, chip, grammar_styles, set_chip
 from scriptorium.ui.exercise_card import ExerciseCard, answer_tags
 from scriptorium.ui.graph.send import add_send, send_button
 from scriptorium.ui.language_ui import UI

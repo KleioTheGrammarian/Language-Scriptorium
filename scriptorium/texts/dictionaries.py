@@ -15,7 +15,9 @@ from scriptorium.lang.greek import LETTER, beta_to_unicode, nfc
 from scriptorium.lang.languages import bare, lang_of, match_key
 from scriptorium.lang.latin import tidy_card
 from scriptorium.lang.lemmafix import Morph
+from scriptorium.lang.parts import opened, parts, there
 
+FEW = 200                       # words that are looked for one by one, before all the headwords are read
 LATIN_ID_BASE = 10_000_000      # Latin dictionary entries are numbered from here (latin.db)
 
 # Lewis's Greek is in Beta Code, but with th for θ, and so for τη too: tha/lamos, but krath/r. It's θ before another vowel
@@ -56,7 +58,7 @@ class Dictionaries:
 
     def __init__(self, path: str, morph_path: str | None = None):
         self.path = path
-        self.db = sqlite3.connect(path, timeout=15) if os.path.exists(path) else None
+        self.db = sqlite3.connect(path, timeout=15) if os.path.exists(path) else opened(path, timeout=15) if there(path) else None
         self._short: dict[str, str | None] = {}
         self._names: dict[str, str] = {}
         self._known: dict[str, bool] = {}          # headword as written -> in a dictionary?
@@ -73,6 +75,11 @@ class Dictionaries:
     def available(self) -> bool:
         """Whether the dictionaries have been built."""
         return self.db is not None
+
+    def here(self) -> list[str]:
+        """Which of them are here, by their short names: all, unless it's a phone, which has only some."""
+        its = parts(self.path)
+        return [d for d in self.DICTS if d in its or not its] if self.available else []
 
     def core(self) -> set[str]:
         """Keys of the core vocabulary (Wilfred Major's list), which grades are measured against."""
@@ -121,6 +128,10 @@ class Dictionaries:
         if self.db is None:
             return True
         hit = self._known.get(lemma)
+        if hit is None and self._keys is None and len(self._known) < FEW:
+            hit = self._known[lemma] = any(
+                self.db.execute(f"SELECT 1 FROM {table} WHERE key=? LIMIT 1", (match_key(lemma),)).fetchone()
+                for table in ("shortdefs", "entries"))
         if hit is None:
             if self._keys is None:      # one pass over the key indexes beats a query per word
                 keys = {r[0] for r in self.db.execute("SELECT key FROM shortdefs")}
@@ -256,7 +267,7 @@ class LatinDictionaries(Dictionaries):
     def morph(self):
         """Whitaker's word forms, which are in latin.db with the dictionaries. Opened when they're first
         needed."""
-        if self._morph is None or (not self._morph.available and os.path.exists(self.path)):
+        if self._morph is None or (not self._morph.available and there(self.path)):
             self._morph = self._new_morph()
         return self._morph
 

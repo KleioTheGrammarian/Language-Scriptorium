@@ -9,9 +9,8 @@ import tkinter.font as tkfont
 from tkinter import ttk
 
 from scriptorium.core.look import pick
-from scriptorium.lang.greek import beta_to_unicode, nfc
 from scriptorium.lang.languages import bare, lang_of, match_key
-from scriptorium.lang.latin import LATIN_WORD
+from scriptorium.texts.looking_up import clean_word, word_links
 from scriptorium.ui.platform import notches, shortcut_held
 from scriptorium.ui.theme import (ACCENT, ACCENT_HI, BG, F_SMALL, GOLD, LINE, MUTED, ON_ACCENT, SELECT_BG, SURFACE,
                                   SURFACE_HI, TEXT, TEXT_DIM, Clickable, FlatButton, ui_font, ui_semibold)
@@ -19,34 +18,7 @@ from scriptorium.ui.theme import (ACCENT, ACCENT_HI, BG, F_SMALL, GOLD, LINE, MU
 HIT_BG = pick("#5A4A1C", "#FFE39A")         # search hits
 FLASH_BG = SELECT_BG                        # the section a link jumped to
 
-_L = "ΆΈ-ϻἀ-ῼ"
-GREEK_WORD = re.compile(rf"[{_L}][{_L}̀-ͯ᾽-῾’'ʼ]*")
 SUPERSCRIPT = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
-# runs of Latin text (quotations in Lewis & Short, Latin in Allen & Greenough): their
-# words are links too; elsewhere only Greek words are (English is in Latin letters)
-LATIN_STYLES = {"la", "lab", "lh"}
-
-
-def word_links(text: str, style: str):
-    """The words of a run that are links: Greek words anywhere, Latin words in Latin runs."""
-    if style in LATIN_STYLES:
-        return list(LATIN_WORD.finditer(text))
-    return list(GREEK_WORD.finditer(text))
-
-
-def to_greek(text: str) -> str:
-    """What someone typed into a Greek search box: Greek as it is, Beta Code
-    (lu/w, qeo/s, *a)xilleu/s) converted."""
-    text = nfc(text.strip())
-    if re.search(r"[A-Za-z]", text) and not re.search(rf"[{_L}]", text):
-        return beta_to_unicode(text)
-    return text
-
-
-def clean_word(word: str) -> str:
-    """A Greek word as clicked, ready to look up."""
-    return nfc(word.strip("’'ʼ-—.,;:·()[]"))
-
 
 _BARE_CHAR: dict[str, str] = {}
 

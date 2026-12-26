@@ -25,6 +25,7 @@ from collections import Counter, defaultdict
 
 from scriptorium.lang.greek import ACCENTS, ACUTE, APOSTROPHES, ELISION, GREEK_LETTER, WORD_RE, nfc
 from scriptorium.lang.languages import bare, match_key
+from scriptorium.lang.parts import opened, there
 from scriptorium.lang.shared import Shared
 from scriptorium.lang.tis import settle
 from scriptorium.upstream import raw
@@ -339,9 +340,9 @@ class Headwords:
         self.name_keys: dict[str, str] = {}         # key -> name (every entry with this key is capitalised)
         self.capital_heads: dict[str, set[str]] = defaultdict(set)   # bare -> capitalised headwords
         self._namesakes: dict[str, list[str]] = {}  # key -> its capitalised headwords, where there's a small one too
-        if not os.path.exists(lexicon_path):
+        if not there(lexicon_path):
             return
-        db = sqlite3.connect(f"file:{lexicon_path}?mode=ro", uri=True)
+        db = opened(lexicon_path)
         caps: dict[str, list] = defaultdict(lambda: [0, 0, ""])
         spelled: dict[str, list[str]] = defaultdict(list)
         for head, key, b in db.execute("SELECT head, key, bare FROM shortdefs ORDER BY rank DESC"):

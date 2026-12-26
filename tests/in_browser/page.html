@@ -1,15 +1,21 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Tests</title>
 <script type="module">
 // Gives each file of tests a worker of its own (worker.js), a few at a time, and tells the program that opened this page what came of it.
-const { names, atOnce, pyodide, longest } = await (await fetch('what.json')).json(), code = await (await fetch('program.zip')).arrayBuffer();
-const tell = its => fetch('came', { method: 'POST', body: JSON.stringify(its) });
-const run = name => new Promise(done => {
+const { names, atOnce, pyodide, longest, stored } = await (await fetch('/what.json')).json(), code = await (await fetch('/program.zip')).arrayBuffer();
+const tell = its => fetch('/came', { method: 'POST', body: JSON.stringify(its) });
+/** The phone app needs a page to be in. */
+async function app() {
+  const began = performance.now(), { tests } = await import('./test_app.js'), bad = [];
+  for (const [about, test] of Object.entries(tests)) { try { await test(); } catch (e) { bad.push([about, String(e?.stack || e)]); break; } }
+  return tell({ name: 'test_app', ran: Object.keys(tests).length, skipped: [], bad, took: (performance.now() - began) / 1000 });
+}
+const run = name => name === 'test_app' ? app() : new Promise(done => {
   const began = performance.now(), worker = new Worker('worker.js', { type: 'module' });
   const end = its => { clearTimeout(late); worker.terminate(); done(tell({ name, ran: 0, skipped: [], bad: [], took: (performance.now() - began) / 1000, ...its })); };
   const late = setTimeout(() => end({ bad: [['all of it', `not finished after ${longest} seconds`]] }), longest * 1000);
   worker.onmessage = ({ data }) => end(data);
   worker.onerror = e => end({ bad: [['all of it', `the worker stopped: ${e.message}`]] });
-  worker.postMessage({ name, pyodide, code });
+  worker.postMessage({ name, pyodide, code, stored });
 });
 await Promise.all(Array.from({ length: atOnce }, async () => { while (names.length) await run(names.shift()); }));
 </script>

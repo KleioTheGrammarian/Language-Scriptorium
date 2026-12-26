@@ -6,16 +6,17 @@ link to its own entry."""
 from __future__ import annotations
 
 import bisect
-import re
 import tkinter as tk
 
 from scriptorium.lang.languages import LANGUAGES, LANG_NAMES, bare, lang_of, match_key
 from scriptorium.notebook.nodes import KINDS as NODES
+from scriptorium.texts import looking_up
 from scriptorium.texts.across import SIDES, Word
+from scriptorium.texts.looking_up import ACROSS, DICT_INFO, clean_word, short_title, to_greek
 from scriptorium.ui import keys
 from scriptorium.ui.across_line import to_other
-from scriptorium.ui.bookview import (SUPERSCRIPT, History, LinkText, VirtualList, book_styles, chip, clean_word,
-                                     set_chip, shelf_card, to_greek)
+from scriptorium.ui.bookview import (SUPERSCRIPT, History, LinkText, VirtualList, book_styles, chip,
+                                     set_chip, shelf_card)
 from scriptorium.ui.both_page import BothPage
 from scriptorium.ui.graph.send import of_headword, send_button
 from scriptorium.ui.language_ui import UI
@@ -25,58 +26,6 @@ from scriptorium.ui.theme import (ACCENT_HI, BG, F_SMALL, F_TITLE, GOLD, MUTED, 
 from scriptorium.ui.translators_window import TranslatorsWindow
 from scriptorium.ui.word_profile import WordProfile
 
-DICT_INFO = {
-    "ml": {
-        "lang": "grc",
-        "title": "Middle Liddell · An Intermediate Greek–English Lexicon",
-        "by": "Liddell and Scott (1889)",
-        "about": "The shorter Liddell and Scott made for students: clearer than LSJ, covering the authors "
-                 "usually read.",
-        "credit": "Perseus Digital Library, CC BY-SA 4.0; Unicode edition by Helma Dik (Logeion)",
-    },
-    "lsj": {
-        "lang": "grc",
-        "title": "LSJ · A Greek–English Lexicon",
-        "by": "Liddell, Scott and Jones, 9th edition (1940)",
-        "about": "The great unabridged dictionary of Ancient Greek, from Homer to the early Byzantine "
-                 "period, with the passages each meaning is found in.",
-        "credit": "Perseus Digital Library, Tufts University, CC BY-SA 4.0",
-    },
-    "lewis": {
-        "lang": "la",
-        "title": "Lewis · An Elementary Latin Dictionary",
-        "by": "Charlton T. Lewis (1890)",
-        "about": "The shorter Lewis and Short, made for students: the words of the authors usually read "
-                 "in school and college, with every long vowel marked.",
-        "credit": "Perseus Digital Library, Tufts University, CC BY-SA 4.0",
-    },
-    "ls": {
-        "lang": "la",
-        "title": "Lewis & Short · A Latin Dictionary",
-        "by": "Charlton T. Lewis and Charles Short (1879)",
-        "about": "The great Latin–English dictionary, from the earliest Latin to the Church Fathers, "
-                 "with the passages each meaning is found in.",
-        "credit": "Perseus Digital Library, Tufts University, CC BY-SA 4.0",
-    },
-}
-ACROSS = {
-    "gl": {
-        "lang": "grc",
-        "title": "Greek → Latin",
-        "by": "Made for Scriptorium",
-        "about": "The Latin for a Greek word, and how each pair is known: the usual word, one a dictionary gives, a word Latin took "
-                 "from Greek, or the one translators used in the Bible. Guesses are marked as guesses.",
-        "credit": "From Middle Liddell, LSJ, Lewis, Lewis & Short, the Greek Bible and the Vulgate; CC BY-SA 4.0",
-    },
-    "lg": {
-        "lang": "la",
-        "title": "Latin → Greek",
-        "by": "Made for Scriptorium",
-        "about": "The same the other way round: the Greek for a Latin word.",
-        "credit": "From Middle Liddell, LSJ, Lewis, Lewis & Short, the Greek Bible and the Vulgate; CC BY-SA 4.0",
-    },
-}
-DICT_INFO |= ACROSS                 # (after the others, on the shelf as in the bar)
 ACROSS_INTRO = ("Pick a headword on the left, or type a word above it, in either language: a word of the other one opens the other "
                 "dictionary. Click any word to go across to it, and use ← and → to go back and forward.\n\n"
                 "Under each word is how it’s known. “The usual word” is chosen by hand, for the commonest words of both languages. "
@@ -492,20 +441,7 @@ class DictionaryPage:
         if not q or not self.dict:
             self.count_lbl.config(text="")
             return
-        rows = self.lex.for_dict(self.dict).db.execute(
-            "SELECT id, head, hom, gloss FROM entries WHERE dict=? AND gloss != '' "
-            "AND instr(lower(gloss), ?) > 0 LIMIT 5000", (self.dict, q)).fetchall()
-        word = re.compile(rf"(?<![a-z]){re.escape(q)}(?![a-z])")
-
-        def rank(r):
-            g = r[3].lower()
-            m = word.search(g)
-            first = re.split(r"[,;:(]", g, 1)[0].strip()
-            return (m is None, first not in (q, "to " + q, "a " + q, "the " + q),
-                    (m.start() if m else g.find(q)) > 0, len(g))
-
-        rows.sort(key=rank)
-        rows = rows[:400]
+        rows = looking_up.in_english(self.lex, self.dict, q)
         labels = []
         for r in rows:
             gloss = r[3] if len(r[3]) <= 70 else r[3][:69] + "…"
@@ -557,46 +493,30 @@ class DictionaryPage:
         """What to show for a word in a dictionary, as (entry ids, a note for the top). If it has no entry of
         its own, then the entry of the word it's a form of; failing that, only a note with headwords close
         to it."""
-        lex = self.lex
-        ents = lex.entries(word, d)
-        exact = [e for e in ents if match_key(e["head"]) == match_key(word)] or ents
-        if exact:
-            return [e["id"] for e in exact[:8]], []
-        name = DICT_INFO[d]["title"].split(" · ")[0]
-        found: list[tuple[str, list[int]]] = []
-        seen = set()
-        for lemma, _pos, _gloss in lex.candidates(word):
-            k = match_key(lemma)
-            if k in seen:
-                continue
-            seen.add(k)
-            es = lex.entries(lemma, d)
-            if es:
-                found.append((es[0]["head"], [e["id"] for e in es[:8]]))
-        if found:
-            note = [[word, "noteg"], [" is a form of ", "note"], [found[0][0], "noteg"]]
-            if len(found) > 1:
+        its = looking_up.look_up(self.lex, d, word)
+        if its.ids and not its.forms_of:
+            return its.ids, []
+        if its.forms_of:
+            heads = [head for head, _ in its.forms_of]
+            note = [[word, "noteg"], [" is a form of ", "note"], [heads[0], "noteg"]]
+            if len(heads) > 1:
                 note.append(["; it could also come from ", "note"])
-                for n, (head, _) in enumerate(found[1:5]):
+                for n, head in enumerate(heads[1:5]):
                     if n:
                         note.append([", ", "note"])
                     note.append([head, "noteg"])
             note.append([".\n", "note"])
-            return found[0][1], note
+            return its.ids, note
         if d in ACROSS:
-            its = lang_of(word)
-            return [], [[f"There’s no {SIDES[its].name} here yet for the {LANG_NAMES[its]} word ", "note"],
+            lang = lang_of(word)
+            return [], [[f"There’s no {SIDES[lang].name} here yet for the {LANG_NAMES[lang]} word ", "note"],
                         [word, "noteg"], [".\n", "note"]]
-        note = [[f"{name} has no entry for ", "note"], [word, "noteg"], [".", "note"]]
-        part = self.lex.for_dict(d)
-        other = part.SMALL if d == part.BIG else part.BIG
-        if lex.entries(word, other):
-            note.append([f" {DICT_INFO[other]['title'].split(' · ')[0]} has one: use the button at the top right.",
-                         "note"])
-        near = lex.search(word[:max(2, len(word) - 2)], 16, DICT_INFO[d]["lang"])
-        if near:
+        note = [[f"{short_title(d)} has no entry for ", "note"], [word, "noteg"], [".", "note"]]
+        if its.other:
+            note.append([f" {short_title(its.other)} has one: use the button at the top right.", "note"])
+        if its.near:
             note.append(["\n\nHeadwords close to it:\n", "note"])
-            for n, h in enumerate(near):
+            for n, h in enumerate(its.near):
                 note.append([("   " if n else "") + h, "noteg"])
         note.append(["\n", "note"])
         return [], note

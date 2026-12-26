@@ -1,0 +1,7 @@
+{
+ "pyodide-lock.json": ["sha256-XcL8EZEIvBSMdFfchudnW1yH4cr9QgucNMHq73s2wBA=", 119077],
+ "pyodide.asm.mjs": ["sha256-IlFLi+aYDiigLIsdY4fOjf5mb8Tt+NVHz/Xc4p/02XI=", 1250259],
+ "pyodide.asm.wasm": ["sha256-4U1JzsqbSg4nTqkY86iY3i04gLblVzps/hoiZ+zHAyk=", 9597892],
+ "pyodide.mjs": ["sha256-G7jMFPlAWqp81OAMEu3QqFOd6cwCZhjW7lqWY/Nn3HA=", 17758],
+ "python_stdlib.zip": ["sha256-K9M5ShRb+75bvJ2darkTaru5hsb+9sFCs6KWIieqXCg=", 2545550]
+}

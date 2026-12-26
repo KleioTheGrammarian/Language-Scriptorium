@@ -6,7 +6,7 @@ import tkinter as tk
 from scriptorium.lang.latin import LATIN_WORD
 from scriptorium.notebook.graph import APP
 from scriptorium.notebook.layout import Piece
-from scriptorium.ui.bookview import GREEK_WORD
+from scriptorium.texts.looking_up import GREEK_WORD
 from scriptorium.ui.graph.board import Board
 from scriptorium.ui.note_words import LooseWords
 
