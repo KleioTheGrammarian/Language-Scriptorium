@@ -12,13 +12,14 @@ import queue
 import threading
 import tkinter as tk
 
-from scriptorium.core.form_drill import (DRILLS, GIVE, NAME, TABLE, TOPICS, Maker, Misses, Question, Round, words_known)
+from scriptorium.core.form_drill import (DRILLS, GIVE, NAME, TABLE, TOPICS, Maker, Marked, Misses, Question, Round, kind_of,
+                                         words_known)
 from scriptorium.grammar.links import BOOK_SHORT
 from scriptorium.lang.first_forms import GRAMMAR
 from scriptorium.lang.languages import LANG_NAMES, LANGUAGES
 from scriptorium.texts import sentences
 from scriptorium.ui.form_card import FormCardDialog
-from scriptorium.ui.form_questions import VIEWS, FormTable, Marked
+from scriptorium.ui.form_questions import VIEWS, FormTable
 from scriptorium.ui.language_ui import UI
 from scriptorium.ui.library_shelf import panel_width
 from scriptorium.ui.scroller import Scroller, wrapped
@@ -280,9 +281,7 @@ class FormsPage:
             self.line(body, table.title, F_SMALL_BOLD, MUTED, gap=14)
             FormTable(body, q.paradigm, table, self.family, lit).pack(fill="x", pady=(int(4 * self.s), 0))
         p = q.paradigm
-        kind = {"n": "noun", "a": "adjective"}.get(p.pos, "")
-        what = f"{kind}, {p.kind}" if kind and p.kind and kind not in p.kind else p.kind or kind
-        self.line(body, f"{p.lemma}: {what}", F_SMALL, TEXT_DIM, gap=14)
+        self.line(body, kind_of(p), F_SMALL, TEXT_DIM, gap=14)
         if p.section:
             link = self.line(body, f"A word like it: {BOOK_SHORT[GRAMMAR[self.lang]]} {p.section}",
                              (*F_SMALL[:2], "underline"), TEXT_DIM, gap=2)

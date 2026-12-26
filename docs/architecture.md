@@ -36,7 +36,7 @@ Inside `scriptorium/`:
 | `tools/` | The programs run in the background: each has a `main()` | `lang`, `core`, `texts`, `grammar`, `importing`, `scripting` |
 | `jobs/` | Starting those programs from the app, setting a language up, and asking GitHub for a newer version | `lang` |
 | `ui/` | Every window and page | all of the above but `tools` |
-| `phone/` | What the phone app's screens ask of the rest ([phone.md](phone.md)) | `lang`, `texts`, `core`, `importing` |
+| `phone/` | What the phone app's screens ask of the rest ([phone.md](phone.md)) | `lang`, `texts`, `core`, `forms`, `grammar`, `speech`, `importing` |
 
 At the top are `start.py` (chooses the theme, then starts the app), `app.py` (puts it all together),
 `paths.py` (where files go), `upstream.py` (which version of the dictionaries is downloaded), `place.py` (what the place it

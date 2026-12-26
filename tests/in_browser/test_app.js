@@ -340,6 +340,25 @@ export const tests = {
     await until('a text of somebody’s own', () => $('#o-text')?.value.startsWith('μῆνιν ἄειδε') && /2 lines|paragraph/.test(said()));
   },
 
+  async 'the letters, and a quiz on them'() {
+    await click('Train', () => $('[data-tab=train]'));
+    await click('Letters', () => button('Letters'));
+    await click('zeta', () => all('.tiles button').find(b => b.innerText === 'Ζ ζ'));
+    await until('how it was said', () => /The sd in wisdom\./.test(said()) && /In many classes: the dz in adze/.test(said()));
+    await click('the quiz', () => button('Quiz me'));
+    for (let k = 0; !/You know them all|Done/.test($('h1')?.innerText ?? ''); k++) {
+      if (k > 40) throw new Error('it never ends');
+      const which = await until('a question', () => $('.r-front')?.innerText && all('.choices button').length > 1 && $('.r-front').innerText);
+      const wrong = k === 0 && all('.choices button').find(b => !b.disabled);
+      (wrong || all('.choices button')[0]).click();
+      await click('the next', () => button('Next'));
+      await until('it goes on', () => $('.r-over') || $('.r-front').innerText !== which || !$('.choices .right'));
+    }
+    await until('how it went', () => /Done|You know them all/.test(said()));
+    await click('close', () => button('Close'));
+    await until('the letters again', () => $('.tiles'));
+  },
+
   async 'a text is downloaded, and read'() {
     await click('Read', () => $('[data-tab=read]'));
     await click('the Library', () => button('Choose a text'));

@@ -3,6 +3,7 @@ import { app } from './app.js';
 import { greekRow } from './greek.js';
 import { el, fill, icon, kept, langOf } from './parts.js';
 import { sure } from './packs.js';
+import { exercises } from './practice.js';
 import { ask } from './python.js';
 import { cards, side } from './review.js';
 
@@ -72,8 +73,7 @@ export function train() {
   const draw = decks => fill(body, duty(app.day), app.day?.total ? [
     el('div.row.actions', {}, el('button', { onclick: () => app.go({ at: 'card' }) }, 'Add a card'),
       el('button', { onclick: () => app.go({ at: 'deck', deck: '' }) }, 'All cards'), el('button', { onclick: () => app.go({ at: 'stats' }) }, 'Statistics')),
-    el('section', {}, el('h2', {}, 'Decks'), el('ul.list', {}, decks.map(deckRow))),
-    el('p.small', {}, 'The exercises come later: sentences, forms, scansion, letters.')] : beginning());
+    exercises(), el('section', {}, el('h2', {}, 'Decks'), el('ul.list', {}, decks.map(deckRow)))] : [beginning(), exercises()]);
   const again = async () => {
     if (!app.ready) { fill(body, el('p.small', {}, 'One moment…')); return; }
     try { await app.dayNow(); draw(await ask('decks')); app.settled(); } catch (e) { fill(body, app.trouble(e)); }

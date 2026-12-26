@@ -11,12 +11,10 @@ Nothing here changes when a card is due."""
 from __future__ import annotations
 
 import functools
-import os
 import random
 import time
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Generator, Iterable, Iterator
 from dataclasses import dataclass, field
-from itertools import islice
 from typing import NamedTuple
 
 from scriptorium.core import shipped_decks
@@ -25,7 +23,8 @@ from scriptorium.core.vocab import KNOWN_FROM, Vocab, parse_unit
 from scriptorium.forms.model import (CASE, GENDER, LETTERS, MOOD, NAMES, NUMBER, PERSON, TENSE, VOICE, Paradigm, Table, asked,
                                      plain, say, say_all)
 from scriptorium.forms.words import LETTERS as TAG_LETTERS
-from scriptorium.forms.words import Forms
+from scriptorium.forms.words import Forms, here_only
+from scriptorium.lang.dialect import Dialect
 from scriptorium.lang.greek import beta_to_unicode, nfc
 from scriptorium.lang.languages import LANGUAGES, bare, lang_of, match_key
 from scriptorium.lang.lemmafix import has_accent
@@ -367,27 +366,36 @@ class Maker:
 
     def questions(self, drill: str) -> Iterator[Question]:
         """Questions for a round: first some of those you didn't know before, then new ones."""
+        return (q for q in self.thinking(drill) if q is not None)
+
+    def thinking(self, drill: str) -> Iterator[Question | None]:
+        """questions(), with None now and then between them, where something else can have its turn (turns.py)."""
         size, made, used = SIZE[drill], 0, set()
-        make = {NAME: self._names, GIVE: self._gives, TABLE: self._tables}[drill]
-        for q in islice(self._before(drill), max(1, int(size * FROM_BEFORE))):
-            used.add(q.paradigm.lemma)
-            made += 1
+        before = max(1, int(size * FROM_BEFORE))
+        for q in self._before(drill):
+            if q is not None:
+                used.add(q.paradigm.lemma)
+                made += 1
             yield q
-        for q in make(used):
+            if made == before:
+                break
+        for q in {NAME: self._names, GIVE: self._gives, TABLE: self._tables}[drill](used):
+            if q is not None:
+                used.add(q.paradigm.lemma)
+                made += 1
+            yield q
             if made == size or self.stopped():
                 return
-            used.add(q.paradigm.lemma)
-            made += 1
-            yield q
 
     def wanted(self, p: Paradigm, tag: str) -> bool:
         """Whether a form is one of what's been chosen to practise."""
         return not self.topics or topic(p, tag) in self.topics
 
-    def _before(self, drill: str) -> Iterator[Question]:
+    def _before(self, drill: str) -> Iterator[Question | None]:
         for m in self.misses:
             if self.stopped():
                 return
+            yield None
             pos = m.pos if len(m.pos) > 1 else ""
             p = self._paradigm(m.lemma, pos or m.pos)
             if p is None:
@@ -411,6 +419,11 @@ class Maker:
         return self.forms.paradigm(self.lang, lemma, pos)
 
     # -------------------------------------------------------- forms to name
+    def looking_through(self) -> Generator[None, None, None]:
+        """Look through your texts for their forms, in small steps, so that it needn't be done at once later."""
+        if self.sentences_path:
+            self.__dict__["_in_texts"] = yield from sentences.all_forms(self.sentences_path, self.vocab, self.lang)
+
     @functools.cached_property
     def _in_texts(self) -> list[sentences.Form]:
         """The forms in your texts."""
@@ -431,7 +444,7 @@ class Maker:
         found = sentences.with_form(self.sentences_path, self.vocab, listed, self.rng) if listed else None
         return Question(NAME, p, shown, can_be, also, pos=pos, listed=listed, found=found)
 
-    def _names(self, used: set[str]) -> Iterator[Question]:
+    def _names(self, used: set[str]) -> Iterator[Question | None]:
         """Forms from the texts, of words you know, or of the commonest if you don't know many; then any forms."""
         its = [f for f in self._in_texts if f.pos in TAG_LETTERS and f.pos != "PROPN"]
         yours = [f for f in its if self.vocab.level(f.unit) >= KNOWN_FROM]
@@ -446,14 +459,14 @@ class Maker:
                     return
                 if f.lemma in used or not self._may_be(f):
                     continue
+                yield None
                 p = self.forms.paradigm(self.lang, f.lemma, f.pos)
                 q = self._named(p, f.form, f.pos, f) if p and p.lemma not in used else None
                 if q and any(self.wanted(p, t) for t in q.can_be) and q.found:
                     used.add(f.lemma)
                     yield q
         for q in self._gives(used):                     # there are no texts, or not enough
-            if named := self._named(q.paradigm, q.paradigm.form(q.tag)):
-                yield named
+            yield q and self._named(q.paradigm, q.paradigm.form(q.tag))
 
     def _may_be(self, f: sentences.Form) -> bool:
         """Whether a form in a text could be one to ask about. (Not a headword itself, for the most part: that's easy. And
@@ -480,23 +493,24 @@ class Maker:
             yield from some
             some, rest = rest[:COMMON], rest[COMMON:]
 
-    def _paradigms(self, used: set[str]) -> Iterator[tuple[str, Paradigm]]:
-        """(a topic, a word with forms of it), again and again, each topic as often as the others."""
+    def _paradigms(self, used: set[str]) -> Iterator[tuple[str, Paradigm] | None]:
+        """(a topic, a word with forms of it), again and again, each topic as often as the others. None is a pause."""
         topics = [t for t in TOPICS if not self.topics or t in self.topics]
         words = {t: self.words() for t in topics}
         while topics and not self.stopped():
             t = self.rng.choice(topics)
-            if p := self._next(t, words[t], used):
+            if p := (yield from self._next(t, words[t], used)):
                 yield t, p
             else:
                 topics.remove(t)
 
-    def _next(self, wanted: str, words: Iterable[str], used: set[str]) -> Paradigm | None:
-        """The next of these words with forms of a topic, or None if there's none left."""
+    def _next(self, wanted: str, words: Iterable[str], used: set[str]) -> Generator[None, None, Paradigm | None]:
+        """The next of these words with forms of a topic, or None if there's none left. With pauses."""
         letter = next(x for x, topics in TOPICS_OF.items() if wanted in topics)
         for w in words:
             if self.stopped():
                 return None
+            yield None
             if w in used or not self.forms.usual(self.lang, w, letter):
                 continue
             p = self._paradigm(w, letter)
@@ -505,8 +519,12 @@ class Maker:
                 return p
         return None
 
-    def _gives(self, used: set[str]) -> Iterator[Question]:
-        for wanted, p in self._paradigms(used):
+    def _gives(self, used: set[str]) -> Iterator[Question | None]:
+        for its in self._paradigms(used):
+            if its is None:
+                yield None
+                continue
+            wanted, p = its
             tables = [(t, its) for t in p.tables() if (its := [x for x in t.tags() if x in p.sure and topic(p, x) == wanted and
                                                                x != self._headword(p)])]
             if tables:
@@ -528,8 +546,12 @@ class Maker:
         return often * (0.15 if tag[0] == "t" else 1.0)
 
     # -------------------------------------------------------- tables to fill in
-    def _tables(self, used: set[str]) -> Iterator[Question]:
-        for wanted, p in self._paradigms(used):
+    def _tables(self, used: set[str]) -> Iterator[Question | None]:
+        for its in self._paradigms(used):
+            if its is None:
+                yield None
+                continue
+            wanted, p = its
             tables = [t for t in p.tables() if topic(p, t.tags()[0]) == wanted and to_fill_in(p, t)]
             if tables:
                 yield Question(TABLE, p, table=self.rng.choices(tables, [self._weight(t) for t in tables])[0])
@@ -549,6 +571,109 @@ def to_fill_in(p: Paradigm, table: Table) -> bool:
 def names_of(row: Row) -> list[tuple[str, str]]:
     """(its letter, its name) for each thing there is to choose in a row."""
     return [(x, NAMES[row.slot][x]) for x in row.letters]
+
+
+def rows_of(p: Paradigm, table: Table) -> list[tuple[str, tuple[str | None, ...]]]:
+    """A table's rows, without a vocative that's like the nominative."""
+    first = next((cells for _, cells in table.rows if (cells[0] or " " * 9)[CASE] == "n"), ())
+    return [(name, cells) for name, cells in table.rows if not first or (cells[0] or " " * 9)[CASE] != "v" or
+            [p.form(t or "") for t in cells] != [p.form(t or "") for t in first]]
+
+
+def in_a_table(forms: tuple[str, ...]) -> str:
+    """A word's forms for one place in a table: "υἱοῖς, υἱέσι(ν)", with the ν that some can have at the end in brackets."""
+    its = [f + "(ν)" if f + "ν" in forms else f for f in forms if not (f[-1:] == "ν" and f[:-1] in forms)]
+    return ", ".join(dict.fromkeys(its)) or "—"
+
+
+# ---------------------------------------------------------------- what an answer comes to
+
+class Marked(NamedTuple):
+    """What an answer came to: whether it was right, a line about it, and what's worth saying under that."""
+    right: bool
+    heading: str
+    said: tuple[str, ...] = ()
+
+
+GIVEN_UP = "Now you know."
+
+
+def named(q: Question, answer: dict[int, str], answered: bool, here: list[str]) -> Marked:
+    """A form was named: {which letter: what was chosen}, whether something was chosen everywhere, and what it is in the sentence it's
+    from, if that says more (here_said)."""
+    right = answered and q.named(answer)
+    its, said = q.nearest(answer), q.said()
+    more = [("It can be:" if len(said) > 1 else "It's the") + ("" if len(said) > 1 else f" {said[0]}.")]
+    more += [f"•  {x}" for x in said] if len(said) > 1 else []
+    if here and len(said) > 1:
+        more.append(f"Here it's read as the {' or the '.join(here)}.")
+    if right and not any(its in plain(t, q.paradigm.either_voice) for t in q.can_be):
+        more.insert(0, "It can be read that way too.")
+    return Marked(right, "That's right." if right else "Not quite." if answered else GIVEN_UP, tuple(more))
+
+
+def here_said(q: Question, feats: str) -> list[str]:
+    """What a form to be named is in its sentence, whose parse this is; nothing if that says no more than the form by itself."""
+    its, both = here_only(q.can_be, feats), q.paradigm.either_voice
+    return say_all(its, both) if its and say_all(its, both) != say_all(q.can_be, both) else []
+
+
+def given(q: Question, verdict: Verdict) -> Marked:
+    """A form was given."""
+    both = q.paradigm.forms[q.tag]
+    its = f"The {q.wanted()} is {both[0]}" + (f", or {' or '.join(both[1:])}." if len(both) > 1 else ".")
+    return Marked(verdict.how != WRONG, verdict.said or GIVEN_UP, (its,))
+
+
+def filled_in(verdicts: Iterable[Verdict], anything: bool) -> Marked:
+    """A table was filled in. anything: whether something was typed at all."""
+    its = list(verdicts)
+    wrong, near = sum(v.how not in (RIGHT, NEARLY) for v in its), sum(v.how == NEARLY for v in its)
+    heading = "That's all of it." if not wrong else f"{len(its) - wrong} of {len(its)} right."
+    said = [f"{'One has' if near == 1 else f'{near} have'} an accent or a breathing wrong."] if near else []
+    return Marked(not wrong, heading if anything else GIVEN_UP, tuple(said))
+
+
+def its_table(q: Question, answer: dict[int, str]) -> tuple[Table | None, set[str]]:
+    """The table with the form that was asked in it, and where it is there. (A table that was filled in is there already.)"""
+    p = q.paradigm
+    if q.drill == TABLE:
+        return None, set()
+    if q.drill == GIVE:
+        return next((t for t in p.tables() if q.tag in t.tags()), None), {q.tag}
+    near = q.nearest(answer)
+    its = sorted(q.can_be, key=lambda t: (near not in plain(t, p.either_voice), t))
+    return next((t for x in its for t in p.tables() if x in t.tags()), None), set(its)
+
+
+def kind_of(p: Paradigm) -> str:
+    """"λόγος: noun, 2nd declension"."""
+    kind = {"n": "noun", "a": "adjective"}.get(p.pos, "")
+    return f"{p.lemma}: " + (f"{kind}, {p.kind}" if kind and p.kind and kind not in p.kind else p.kind or kind)
+
+
+# ---------------------------------------------------------------- a card of a form
+
+DECK = "Forms"
+
+
+def sides(form: str, lemma: str, said: list[str], gloss: str, sentence: str = "", cite: str = "",
+          dialect: Dialect | None = None) -> tuple[str, str]:
+    """(front, back) for a card that asks what a form is. said: what it can be, in words. dialect: what it is in Attic, if
+    it's a form of another dialect."""
+    of = f"of {lemma}" + (f": {gloss}" if gloss else "")
+    lines = said + [of if match_key(form) != match_key(lemma) else gloss]
+    if dialect:
+        lines.append(f"{dialect.name}. In Attic: {dialect.attic}")
+    if sentence:
+        lines += ["", f"“{sentence}”" + (f" ({cite})" if cite else "")]
+    return form, "\n".join(x for k, x in enumerate(lines) if x or k > len(said))
+
+
+def turned_round(form: str, lemma: str, said: list[str], gloss: str, dialect: Dialect | None = None) -> tuple[str, str]:
+    """(front, back) for a card that asks for the form."""
+    where = f" ({dialect.name})" if dialect else ""
+    return f"{lemma}{f' ({gloss})' if gloss else ''}\n{'; or '.join(said)}{where}", form
 
 
 TITLES = {PERSON: "Person", NUMBER: "Number", TENSE: "Tense", MOOD: "What it is", VOICE: "Voice", GENDER: "Gender",

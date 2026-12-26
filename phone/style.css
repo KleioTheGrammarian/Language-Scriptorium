@@ -251,6 +251,31 @@ select { font: 1rem var(--sans); min-height: 2.6rem; background: var(--surface);
 .step #t-name { font-family: inherit; } .step input[type=time] { font: 1.05rem/1.4 inherit; font-family: inherit; min-height: 3rem; padding: .4rem .8rem; border: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--text); color-scheme: inherit; }
 .step p + .field, .step p + .note { margin-top: .9rem; } .step .row, .step .small + button, .step .row + div { margin-top: .7rem; } .step .row + .small, .step button + .small { margin-top: .6rem; }
 
+/* the exercises */
+.between { justify-content: space-between; }
+.tiles { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; }
+.tiles button { font-family: var(--serif); font-size: 1.35rem; font-weight: 400; min-width: 3.2rem; padding: .35rem .6rem; background: var(--surface); }
+.tiles button[aria-expanded=true] { background: var(--select); }
+.picks { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .9rem; }
+.picks button { background: var(--surface); color: var(--muted); font-weight: 400; padding-inline: .8rem; min-height: 2.6rem; }
+.picks button[aria-pressed=true] { background: var(--select); color: var(--text); }
+.asks { white-space: normal; }
+.large { font-size: 3rem; }
+.choices { display: grid; gap: .45rem; }
+.choices button { text-align: left; font-weight: 400; min-height: 3.2rem; background: var(--surface); opacity: 1; }
+.choices .right { color: var(--good); } .choices .not { color: var(--warn); } .choices .rest { color: var(--muted); }
+.stack { display: grid; gap: .5rem; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; } .two button { min-height: 3.4rem; }
+.right { color: var(--good) !important; } .not { color: var(--warn) !important; } .asks .picks .rest { color: var(--muted); } .asks .picks button:disabled { opacity: 1; }
+.asks .part { margin: 0 0 .5rem; } .asks .part .picks { margin: .2rem 0 0; }
+.from { border-left: 3px solid var(--line); padding-left: .8rem; } .from .word { font-size: 1.2rem; line-height: 1.5; } mark { background: none; color: var(--gold); text-decoration: underline; text-underline-offset: .2em; }
+.wanted { font-size: 1.15rem; font-weight: 600; } .typed { font-size: 1.4rem; }
+.told { border-top: 1px solid var(--line); padding-top: 1rem; } .told > * { margin: 0 0 .5rem; }
+table.forms { border-collapse: collapse; width: 100%; } .forms th { font: 400 .82rem/1.3 var(--sans); color: var(--muted); text-align: left; padding: .25rem .5rem .25rem 0; vertical-align: top; }
+.forms td { font: 1.12rem/1.35 var(--serif); padding: .2rem .5rem .2rem 0; vertical-align: top; } .forms .lit { color: var(--gold); font-weight: 600; }
+.fills th { white-space: nowrap; } .fills td { padding: .15rem .3rem .15rem 0; } .fills input[type=text] { min-height: 2.6rem; padding: .3rem .45rem; font-size: 1.05rem; }
+.missed { margin: .6rem 0 0; } .missed li { padding: .25rem 0; color: var(--text); }
+
 /* the Library, and searching */
 .beneath { margin: .6rem 0 1.2rem; }
 .list .places .good, .list .places > .small { flex: none; }

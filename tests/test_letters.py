@@ -12,9 +12,9 @@ from types import SimpleNamespace as NS
 
 from scriptorium.core.first_weeks import FirstWeeks
 from scriptorium.core.store import Store
-from scriptorium.speech.letters import ALPHABETS, CHOICES, question, recording
+from scriptorium.speech.letters import ALPHABETS, CHOICES, Quiz, question, recording
 from scriptorium.speech.sounds import pronounce
-from scriptorium.ui.letters_page import LettersPage, Quiz
+from scriptorium.ui.letters_page import LettersPage
 from scriptorium.ui.scroller import Scroller, wrapped
 
 GREEK, LATIN = ALPHABETS["grc"], ALPHABETS["la"]

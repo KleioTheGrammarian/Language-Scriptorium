@@ -23,6 +23,7 @@ from scriptorium.lang.languages import match_key
 from scriptorium.texts import sentences
 from scriptorium.texts.dictionaries import Lexicon
 from scriptorium.texts.library import Library
+from scriptorium.turns import finish
 from tests.tables import make_forms
 from tests.test_concordance import make_library
 from tests.test_sentences import CAESAR, FIN, HOMER, PLATO
@@ -234,8 +235,8 @@ class MakerTest(Base):
     def test_which_word_is_meant(self):
         """errō is the verb: "a tramp" is errō too, but errōnī isn't asked for."""
         m = self.maker("la", "nouns3")
-        self.assertIsNone(m._next("nouns3", ["errō", "volō"], set()))
-        self.assertEqual(m._next("nouns3", ["errō", "rēx"], set()).lemma, "rēx")
+        self.assertIsNone(finish(m._next("nouns3", ["errō", "volō"], set())))
+        self.assertEqual(finish(m._next("nouns3", ["errō", "rēx"], set())).lemma, "rēx")
 
     def test_the_commonest_words(self):
         for lang, word in (("grc", "λόγος"), ("la", "rēx")):

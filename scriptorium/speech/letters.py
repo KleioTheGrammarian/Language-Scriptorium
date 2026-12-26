@@ -232,3 +232,52 @@ def question(letter: Letter, group: Group, rng: random.Random | None = None) -> 
     out = [letter.like, *wrong]
     rng.shuffle(out)
     return out
+
+
+class Quiz:
+    """A group's letters, asked until each has been known. `letter` is the one that's asked now, or None at the end;
+    `first` counts those known the first time."""
+
+    def __init__(self, group: Group, rng: random.Random | None = None):
+        self.group, self.rng = group, rng or random.Random()
+        self.left = list(group.letters)
+        self.rng.shuffle(self.left)
+        self.missed: set[str] = set()
+        self.first = 0
+        self.answer = ""                                # what's been answered to this one
+        self.choices: list[str] = []
+        self._ask()
+
+    @property
+    def letter(self) -> Letter | None:
+        """The one that's asked."""
+        return self.left[0] if self.left else None
+
+    @property
+    def right(self) -> bool:
+        """Whether it was answered, and rightly."""
+        return self.letter is not None and self.answer == self.letter.like
+
+    def _ask(self):
+        self.answer = ""
+        self.choices = question(self.letter, self.group, self.rng) if self.letter else []
+
+    def say(self, choice: str):
+        """Answer. Only the first answer counts."""
+        if self.answer or self.letter is None:
+            return
+        self.answer = choice
+        if self.right:
+            self.first += self.letter.key not in self.missed
+        else:
+            self.missed.add(self.letter.key)
+
+    def next(self):
+        """Go on to the next one. One that wasn't known comes again, after some others."""
+        if not self.answer:
+            return
+        letter, right = self.left[0], self.right
+        del self.left[0]
+        if not right:
+            self.left.insert(min(4, len(self.left)), letter)
+        self._ask()

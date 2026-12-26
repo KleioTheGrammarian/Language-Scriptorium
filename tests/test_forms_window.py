@@ -12,7 +12,8 @@ from tkinter import font as tkfont
 from types import SimpleNamespace as NS
 from unittest import mock
 
-from scriptorium.core.form_drill import GIVE, NAME, NEARLY, RIGHT, TABLE, Maker, Misses, Question
+from scriptorium.core.form_drill import (GIVE, NAME, NEARLY, RIGHT, TABLE, Maker, Misses, Question, in_a_table, sides,
+                                         turned_round)
 from scriptorium.core.vocab import lemma_unit
 from scriptorium.forms.model import CASE, GENDER, MOOD, NUMBER
 from scriptorium.forms.words import Forms
@@ -21,8 +22,8 @@ from scriptorium.lang.languages import match_key
 from scriptorium.texts.sentences import Sentences
 from scriptorium.ui import form_card, forms_page
 from scriptorium.ui.dialect_line import DialectLine
-from scriptorium.ui.form_card import FormCardDialog, sides, turned_round
-from scriptorium.ui.form_questions import FormTable, in_a_table
+from scriptorium.ui.form_card import FormCardDialog
+from scriptorium.ui.form_questions import FormTable
 from scriptorium.ui.theme import apply_ttk_style
 from tests import test_gaps, test_places_window
 from tests.tables import make_forms

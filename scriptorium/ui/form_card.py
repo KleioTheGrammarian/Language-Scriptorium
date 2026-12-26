@@ -5,33 +5,11 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
+from scriptorium.core.form_drill import DECK, sides, turned_round
 from scriptorium.lang.dialect import Dialect
-from scriptorium.lang.languages import match_key
 from scriptorium.ui import keys
 from scriptorium.ui.dialogs import bring_forward, place_center, style_window
 from scriptorium.ui.theme import BG, F_LABEL, F_SMALL, MUTED, WARN, FlatButton, greek_family, text_box, ui_font
-
-DECK = "Forms"
-
-
-def sides(form: str, lemma: str, said: list[str], gloss: str, sentence: str = "", cite: str = "",
-          dialect: Dialect | None = None) -> tuple[str, str]:
-    """(front, back) for a card that asks what a form is. said: what it can be, in words. dialect: what it is in Attic, if
-    it's a form of another dialect."""
-    of = f"of {lemma}" + (f": {gloss}" if gloss else "")
-    lines = said + [of if match_key(form) != match_key(lemma) else gloss]
-    if dialect:
-        lines.append(f"{dialect.name}. In Attic: {dialect.attic}")
-    if sentence:
-        lines += ["", f"“{sentence}”" + (f" ({cite})" if cite else "")]
-    return form, "\n".join(x for k, x in enumerate(lines) if x or k > len(said))
-
-
-def turned_round(form: str, lemma: str, said: list[str], gloss: str, dialect: Dialect | None = None) -> tuple[str, str]:
-    """(front, back) for a card that asks for the form."""
-    where = f" ({dialect.name})" if dialect else ""
-    return f"{lemma}{f' ({gloss})' if gloss else ''}\n{'; or '.join(said)}{where}", form
-
 
 class FormCardDialog:
     """Make a card of a form, and if you like one that asks for it, the other way round."""

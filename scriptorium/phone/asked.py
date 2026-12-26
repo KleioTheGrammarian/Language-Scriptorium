@@ -9,6 +9,8 @@ from collections.abc import Callable, Generator
 from scriptorium.phone.by_itself import ByItself
 from scriptorium.phone.cards import Cards
 from scriptorium.phone.catalogue import Catalogue
+from scriptorium.phone.form_questions import FormQuestions
+from scriptorium.phone.practice import Letters
 from scriptorium.phone.reading import Reading
 from scriptorium.phone.searching import Searching
 from scriptorium.phone.together import Together
@@ -16,6 +18,7 @@ from scriptorium.phone.uses import Uses
 from scriptorium.phone.words import Words
 from scriptorium.texts.dictionaries import Lexicon
 from scriptorium.texts.library import Library
+from scriptorium.texts.sentences import Sentences
 from scriptorium.turns import TURNS
 from scriptorium.version import VERSION
 
@@ -39,6 +42,11 @@ USES = ("family", "used", "rare")                        # (of Uses)
 TOGETHER = ("step_state", "step_name", "step_look", "step_begin", "step_off", "step_round", "step_file", "step_bring", "step_kept",
             "step_forget")
 
+# the exercises: the letters (of Letters)
+LETTERS = ("letters", "quiz_letters", "say_letter", "next_letter")
+# and forms (of FormQuestions)
+FORMS = ("sentences_there", "forms_choices", "begin_forms", "say_form", "next_form", "card_of_form", "stop_forms")
+
 
 class Phone:
     """All that the pages can ask for, over the files in a folder."""
@@ -52,6 +60,8 @@ class Phone:
         self.catalogue = Catalogue(folder, self.reading)
         self.by_itself, self.searching = ByItself(folder, self.catalogue), Searching(self.reading, self.words)
         self.uses, self.together = Uses(folder, self.reading), Together(folder, self.reading)
+        self.sentences = Sentences(folder, library.path)
+        self.letters, self.forms = Letters(self.cards), FormQuestions(self.cards, self.sentences)
         self._later, self._said = 0, []                 # answers that take a while: how many there were, and those that are ready
         self.questions: dict[str, Callable] = {
             "start": self.start,
@@ -63,7 +73,8 @@ class Phone:
         } | {name: getattr(self.cards, name) for name in CARDS} | {name: getattr(self.reading, name) for name in TEXTS} | {
             name: getattr(whose, name) for whose, names in (
                 (self.catalogue, LIBRARY), (self.by_itself, READING), (self.searching, SEARCH), (self.uses, USES),
-                (self.together, TOGETHER))
+                (self.together, TOGETHER), (self.letters, LETTERS),
+                (self.forms, FORMS))
             for name in names}
 
     def start(self) -> dict:

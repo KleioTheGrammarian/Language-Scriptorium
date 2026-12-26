@@ -8,12 +8,10 @@ from __future__ import annotations
 
 import tkinter as tk
 from tkinter import font as tkfont
-from typing import NamedTuple
 
-from scriptorium.core.form_drill import (ALLOWED, GIVE, NAME, NEARLY, RIGHT, TABLE, TITLES, Question, Verdict, check, names_of,
-                                         to_ask)
-from scriptorium.forms.model import CASE, MOOD, Paradigm, Table, plain, say_all
-from scriptorium.forms.words import here_only
+from scriptorium.core.form_drill import (ALLOWED, GIVE, NAME, RIGHT, TABLE, TITLES, Marked, Question, Verdict, check, filled_in,
+                                         given, here_said, in_a_table, its_table, named, names_of, rows_of, to_ask)
+from scriptorium.forms.model import MOOD, Paradigm, Table
 from scriptorium.lang.languages import LANGUAGES
 from scriptorium.texts import sentences
 from scriptorium.ui.scroller import wrapped
@@ -21,26 +19,6 @@ from scriptorium.ui.theme import (ACCENT_HI, BG, F_SMALL, F_UI, GOLD, GOOD, MUTE
                                   entry, ui_font, ui_semibold)
 
 MOST_LINES = 5          # of the sentence a form is from
-
-
-class Marked(NamedTuple):
-    """What an answer came to: whether it was right, a line about it, and what's worth saying under that."""
-    right: bool
-    heading: str
-    said: tuple[str, ...] = ()
-
-
-def rows_of(p: Paradigm, table: Table) -> list[tuple[str, tuple[str | None, ...]]]:
-    """A table's rows, without a vocative that's like the nominative."""
-    first = next((cells for _, cells in table.rows if (cells[0] or " " * 9)[CASE] == "n"), ())
-    return [(name, cells) for name, cells in table.rows if not first or (cells[0] or " " * 9)[CASE] != "v" or
-            [p.form(t or "") for t in cells] != [p.form(t or "") for t in first]]
-
-
-def in_a_table(forms: tuple[str, ...]) -> str:
-    """A word's forms for one place in a table: "υἱοῖς, υἱέσι(ν)", with the ν that some can have at the end in brackets."""
-    its = [f + "(ν)" if f + "ν" in forms else f for f in forms if not (f[-1:] == "ν" and f[:-1] in forms)]
-    return ", ".join(dict.fromkeys(its)) or "—"
 
 
 class FormTable(tk.Frame):
@@ -109,10 +87,7 @@ class NameView:
             return
         self.quote = quote
         self.where = place = sentences.form_in(self.q.found, quote, self.page.app.vocab, self.q.listed)
-        its = here_only(self.q.can_be, place.feats if place else "")
-        both = self.q.paradigm.either_voice
-        if its and say_all(its, both) != say_all(self.q.can_be, both):
-            self.here = say_all(its, both)
+        self.here = here_said(self.q, place.feats if place else "")
         gap = int(3 * self.s)
         font = tkfont.Font(root=self.page.app.root, font=(self.page.family, 14))
         room = tk.Frame(parent, bg=BG, height=font.metrics("linespace"))       # (a Text counts its height in lines without gaps)
@@ -177,8 +152,7 @@ class NameView:
 
     def check(self) -> Marked:
         """Mark what was chosen: the reading that's nearest to it is what's right."""
-        q, answered = self.q, self.ready()
-        right = answered and q.named(self.answer)
+        q, m = self.q, named(self.q, self.answer, self.ready(), self.here)
         its = q.nearest(self.answer)
         if MOOD in self.chips and self.answer.get(MOOD) != its[MOOD]:       # (its rows are those of what it is)
             chosen, self.answer = self.answer, {MOOD: its[MOOD]}
@@ -198,20 +172,11 @@ class NameView:
                     chip.config(cursor="arrow")
                 chip.on = True                          # (it doesn't light up under the mouse any more)
             row.show(*chips.values())                   # (the marked ones are wider now)
-        said = q.said()
-        more = [("It can be:" if len(said) > 1 else "It's the") + ("" if len(said) > 1 else f" {said[0]}.")]
-        more += [f"•  {x}" for x in said] if len(said) > 1 else []
-        if self.here and len(said) > 1:
-            more.append(f"Here it's read as the {' or the '.join(self.here)}.")
-        if right and not any(its in plain(t, q.paradigm.either_voice) for t in q.can_be):
-            more.insert(0, "It can be read that way too.")
-        return Marked(right, "That's right." if right else "Not quite." if answered else "Now you know.", tuple(more))
+        return m
 
     def tables(self) -> tuple[Table | None, set[str]]:
         """The table with the form in it, and where it is there."""
-        near = self.q.nearest(self.answer)
-        its = sorted(self.q.can_be, key=lambda t: (near not in plain(t, self.q.paradigm.either_voice), t))
-        return next((t for x in its for t in self.q.paradigm.tables() if x in t.tags()), None), set(its)
+        return its_table(self.q, self.answer)
 
 
 class Typing:
@@ -266,14 +231,11 @@ class GiveView(Typing):
         v, q = self.try_it(self.q.tag, self.typed.get()), self.q
         self.marked = True
         self.typed.config(state="readonly", readonlybackground=SURFACE, fg=GOOD if v.how == RIGHT else WARN)
-        both = q.paradigm.forms[q.tag]
-        its = f"The {q.wanted()} is {both[0]}" + (f", or {' or '.join(both[1:])}." if len(both) > 1 else ".")
-        heading = v.said or "Now you know."
-        return Marked(v.how != "wrong", heading, (its,))
+        return given(q, v)
 
     def tables(self) -> tuple[Table | None, set[str]]:
         """The table with the form in it, and where it is there."""
-        return next((t for t in self.q.paradigm.tables() if self.q.tag in t.tags()), None), {self.q.tag}
+        return its_table(self.q, {})
 
 
 class TableView(Typing):
@@ -337,13 +299,7 @@ class TableView(Typing):
                 form = self.q.paradigm.form(tag)
                 tk.Label(cell, text=form, bg=BG, fg=GOOD, font=self._fitting(form, b.winfo_width()), anchor="w").pack(fill="x")
         self.marked = True
-        n, wrong = len(verdicts), sum(v.how not in (RIGHT, NEARLY) for v in verdicts.values())
-        near = sum(v.how == NEARLY for v in verdicts.values())
-        heading = "That's all of it." if not wrong else f"{n - wrong} of {n} right."
-        said = [f"{'One has' if near == 1 else f'{near} have'} an accent or a breathing wrong."] if near else []
-        if not any(b.get().strip() for _, b in self.cells.values()):
-            heading = "Now you know."
-        return Marked(not wrong, heading, tuple(said))
+        return filled_in(verdicts.values(), any(b.get().strip() for _, b in self.cells.values()))
 
     def _fitting(self, form: str, width: int) -> tuple:
         """The largest font in which a form isn't cut off by its column."""
