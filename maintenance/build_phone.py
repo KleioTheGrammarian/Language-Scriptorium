@@ -6,8 +6,9 @@ needs no internet for.
     python -m maintenance.build_phone                           the same with the dictionaries that are there from the last time
     python -m http.server -d phone/_app 8000                    and then look at it at http://localhost:8000
 
-It needs Python 3.14, as the core goes in compiled for the Python that runs on the phone (Pyodide's), and nothing else. The
-folder with the dictionaries is only read. docs/phone.md says how it all fits together.
+It needs Python 3.14, as the core goes in compiled for the Python that runs on the phone (Pyodide's), and nothing else. That
+Python is downloaded once, into phone/_python. The folder with the dictionaries is only read. docs/phone.md says how it all
+fits together.
 
 Only what may be passed on goes in. Middle Liddell and the short Greek meanings don't: whoever made them says nothing about
 that. The commonest Greek words have the short meanings of Scriptorium's own deck instead."""
@@ -32,6 +33,7 @@ import tempfile
 import zipfile
 from dataclasses import dataclass
 
+from scriptorium import net
 from scriptorium.lang.greek import nfc
 from scriptorium.lang.languages import bare, match_key
 from scriptorium.texts.looking_up import DICT_INFO
@@ -41,7 +43,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PHONE = os.path.join(ROOT, "phone")
 OUT = os.path.join(PHONE, "_app")
 MADE = "made-by-build_phone.txt"                        # what says that a folder can be emptied
-PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/"
+PYTHON = os.path.join(PHONE, "_python")                 # Pyodide's files, which git leaves out
+PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/"             # where they're from; phone/python.json says which
 MAGIC = 3627                                            # what files compiled by Python 3.14 begin with
 PART = 4 * 1024 * 1024                                  # bytes of a dictionary downloaded at a time, before they're packed
 NOT_THESE = ("tools", "ui")                             # what only a computer does
@@ -244,6 +247,25 @@ def core(to: str) -> int:
 
 # ---------------------------------------------------------------- the app
 
+def python_files(folder: str = PYTHON) -> dict[str, str]:
+    """{name: path} of the files that are Python in a browser. Those that aren't in the folder yet are downloaded into it.
+    Each has to be just what phone/python.json says."""
+    with open(os.path.join(PHONE, "python.json"), encoding="utf-8") as f:
+        wanted = json.load(f)
+    os.makedirs(folder, exist_ok=True)
+    out = {name: os.path.join(folder, name) for name in wanted}
+    for name, path in out.items():
+        if not os.path.exists(path):
+            print(f"  downloading {name}")
+            its = net.fetch(PYODIDE + name)
+            with open(path + ".new", "wb") as f:
+                f.write(its)
+            os.replace(path + ".new", path)
+        if _sum(path) != wanted[name]:
+            sys.exit(f"{path} isn't the file that phone/python.json means. Delete it, and it's downloaded again.")
+    return out
+
+
 def _sum(path: str) -> list:
     """What a file adds up to, and how large it is."""
     with open(path, "rb") as f:
@@ -264,7 +286,7 @@ def fonts() -> str:
     return "\n".join(out) + "\n"
 
 
-def build(out: str = OUT, data: str = "") -> str:
+def build(out: str = OUT, data: str = "", python: str = PYTHON) -> str:
     """The app in a folder. What it's called: a number that changes whenever anything in it does."""
     if os.path.isdir(out) and os.listdir(out) and not os.path.exists(os.path.join(out, MADE)):
         sys.exit(f"{out} has something else in it")
@@ -288,17 +310,18 @@ def build(out: str = OUT, data: str = "") -> str:
         f.write("# What's here must arrive as it is, to the byte: the app checks what it adds up to\n* -text\n")
     with open(os.path.join(out, "fonts.css"), "w", encoding="utf-8", newline="\n") as f:
         f.write(fonts())
+    os.makedirs(os.path.join(out, "python"))
+    for name, path in python_files(python).items():
+        shutil.copy(path, os.path.join(out, "python", name))
     print(f"  {core(os.path.join(out, 'core.zip'))} modules, {os.path.getsize(os.path.join(out, 'core.zip')) / 1e6:.1f} MB")
     if data:
         dictionaries(data, os.path.join(out, "dictionaries"))
     elif not os.path.exists(os.path.join(out, "dictionaries", "all.json")):
         sys.exit("There are no dictionaries here from the last time: say where they are with --data")
-    with open(os.path.join(PHONE, "python.json"), encoding="utf-8") as f:
-        python = json.load(f)
     # what the phone keeps from the start, with what each must add up to
     ours = {os.path.relpath(os.path.join(d, f), out).replace(os.sep, "/"): _sum(os.path.join(d, f)) for d, _, fs in os.walk(out)
             for f in sorted(fs) if f not in (MADE, ".gitattributes") and os.path.basename(d) != "dictionaries"}
-    keep = dict(sorted(ours.items())) | {PYODIDE + name: its for name, its in python.items()}
+    keep = dict(sorted(ours.items()))
     keep["dictionaries/all.json"] = _sum(os.path.join(out, "dictionaries", "all.json"))
     build = hashlib.sha256(json.dumps(keep).encode()).hexdigest()[:10]
     with open(os.path.join(PHONE, "sw.js"), encoding="utf-8") as f:

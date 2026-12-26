@@ -10,10 +10,12 @@ One app for iPhones and Android: a website of plain files, which the phone keeps
     python -m http.server -d phone/_app 8000              then open http://localhost:8000
 
 The folder is one of Scriptorium's own data folders, with `lexicon.db`, `latin.db` and `morph.db` in it. It's only read. Without
-`--data` the dictionaries of the last time are used again. It takes Python 3.14, because the core goes in compiled.
+`--data` the dictionaries of the last time are used again. It takes Python 3.14, because the core goes in compiled. The app loads nothing from
+other sites, Python neither.
 
 To publish it, put what's in `phone/_app` on any web server with an https address. A phone keeps an app's files by its address, so
-the address has to stay the same: at a new one everybody would begin anew.
+the address has to stay the same: at a new one everybody would begin anew. `www.` counts too: with it and without it are two
+addresses.
 
 ## What's where
 
@@ -26,7 +28,7 @@ the address has to stay the same: at a new one everybody would begin anew.
 | `worker.js` | Runs Python, downloads dictionaries, has the files |
 | `files.js`, `mount.js` | The phone's storage, and how Python sees it as a folder |
 | `sw.js` | Keeps the app on the phone |
-| `python.json` | Which files of Pyodide it needs, and what they must add up to |
+| `python.json` | Which files of Pyodide it needs, and what they must add up to. They're downloaded once, into `phone/_python` |
 
 On Python's side, `scriptorium/phone/` answers what the pages ask, by name, in JSON (`asked.py`).
 

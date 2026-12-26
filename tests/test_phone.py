@@ -1,5 +1,6 @@
 """The phone app: what its screens ask of the core (scriptorium/phone), dictionaries in parts, Greek typed with Latin letters, and
 what's built for the phone (maintenance/build_phone.py). The app itself is tried in a browser: tests/in_browser/test_app.js."""
+import base64
 import contextlib
 import gzip
 import hashlib
@@ -12,6 +13,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from maintenance import build_phone
 from scriptorium.lang import parts, typed
@@ -234,8 +236,17 @@ class BuildTest(Folder):
     def setUpClass(cls):
         super().setUpClass()
         cls.out = os.path.join(os.path.dirname(cls.data), "app")
+        cls.python = os.path.join(os.path.dirname(cls.data), "python")      # (Python's files aren't needed to try the rest)
+        os.makedirs(cls.python)
+        p = mock.patch.object(build_phone, "python_files", lambda folder: {
+            n: os.path.join(folder, n) for n in sorted(os.listdir(folder))})
+        p.start()
+        cls.addClassCleanup(p.stop)
+        for name in json.loads(read("python.json")):
+            with open(os.path.join(cls.python, name), "wb") as f:
+                f.write(name.encode())
         with contextlib.redirect_stdout(io.StringIO()):
-            cls.build = build_phone.build(cls.out, cls.data)
+            cls.build = build_phone.build(cls.out, cls.data, cls.python)
 
     def listed(self) -> list[dict]:
         with open(os.path.join(self.out, "dictionaries", "all.json"), encoding="utf-8") as f:
@@ -267,18 +278,17 @@ class BuildTest(Folder):
 
     def test_the_same_twice(self):
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(build_phone.build(self.out, self.data), self.build)
+            self.assertEqual(build_phone.build(self.out, self.data, self.python), self.build)
 
     def test_what_the_phone_keeps(self):
         with open(os.path.join(self.out, "sw.js"), encoding="utf-8") as f:
             text = f.read()
         keep = json.loads(re.search(r"^const KEEP = (\{.+?^\});", text, re.M | re.S)[1])
-        ours = {k: v for k, v in keep.items() if not k.startswith("https://")}
-        for name, its in ours.items():
+        for name, its in keep.items():
             self.assertEqual(build_phone._sum(os.path.join(self.out, name)), its, name)
         there = {os.path.relpath(os.path.join(d, f), self.out).replace(os.sep, "/") for d, _, fs in os.walk(self.out) for f in fs}
-        self.assertEqual({n for n in there - set(ours) if not n.endswith(".bin")}, {"sw.js", ".gitattributes", build_phone.MADE})
-        self.assertEqual(len(keep) - len(ours), len(json.loads(read("python.json"))))
+        self.assertEqual({n for n in there - set(keep) if not n.endswith(".bin")}, {"sw.js", ".gitattributes", build_phone.MADE})
+        self.assertEqual({n for n in keep if n.startswith("python/")}, {f"python/{n}" for n in json.loads(read("python.json"))})
         with open(os.path.join(self.out, "app.js"), "rb") as f:
             self.assertNotIn(b"\r", f.read(), "GitHub would change the line ends, and then it doesn't add up")
 
@@ -293,6 +303,39 @@ class BuildTest(Folder):
         self.assertEqual([m for m in mods if m.startswith(("scriptorium.ui", "scriptorium.tools"))], [])
 
 
+@unittest.skipIf(IN_BROWSER, "it's built on a computer")
+class PythonTest(unittest.TestCase):
+    """Python's own files, which are downloaded when the app is built for the first time."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder, self.asked = tmp.name, []
+
+    def files(self, right: bool = True):
+        names = json.loads(read("python.json"))
+
+        def fetch(url):
+            self.asked.append(url)
+            return b"Python"
+        sums = {name: build_phone._sum(__file__) if not right else ["sha256-" + base64.b64encode(
+            hashlib.sha256(b"Python").digest()).decode(), 6] for name in names}
+        with mock.patch.object(build_phone.net, "fetch", fetch), mock.patch.object(build_phone.json, "load", lambda f: sums), \
+                contextlib.redirect_stdout(io.StringIO()):
+            return build_phone.python_files(self.folder)
+
+    def test_they_are_downloaded_once(self):
+        its = self.files()
+        self.assertEqual(sorted(self.asked), sorted(build_phone.PYODIDE + n for n in its))
+        self.assertTrue(all(os.path.exists(p) for p in its.values()))
+        self.files()
+        self.assertEqual(len(self.asked), len(its))
+
+    def test_others_are_refused(self):
+        with self.assertRaises(SystemExit):
+            self.files(right=False)
+
+
 @unittest.skipIf(IN_BROWSER, "the pages are read where they're written")
 class PagesTest(unittest.TestCase):
     def test_the_colours_are_the_programs(self):
@@ -305,13 +348,12 @@ class PagesTest(unittest.TestCase):
             self.assertEqual((dark[name], light[name]), theme[name.replace("-", "_").upper()], name)
         self.assertEqual((dark["select"], light["select"]), theme["SELECT_BG"])
 
-    def test_nothing_from_elsewhere_but_python(self):
+    def test_nothing_from_elsewhere(self):
         for name in os.listdir(PAGES):
             if name.endswith((".js", ".html", ".css")):
                 for link in re.findall(r"https?://[\w./-]+", read(name)):
-                    self.assertTrue(link.startswith(("https://cdn.jsdelivr.net/pyodide/", "https://github.com/KleioTheGrammarian/",
-                                                     "https://pyodide.org", "http://www.w3.org/2000/svg")), f"{name}: {link}")
-        self.assertIn(f"'{build_phone.PYODIDE}'", read("worker.js"))
+                    self.assertIn(link, ("https://github.com/KleioTheGrammarian/Language-Scriptorium", "http://www.w3.org/2000/svg",
+                                         "https://github.com/pyodide/pyodide", "https://docs.python.org/3/license.html"), name)
 
     def test_the_page_is_strict(self):
         page = read("index.html")

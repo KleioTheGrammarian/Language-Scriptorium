@@ -17,3 +17,4 @@ __pycache__/
 
 # the phone app, made by maintenance/build_phone.py
 /phone/_app/
+/phone/_python/
