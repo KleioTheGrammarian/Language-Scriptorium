@@ -1,6 +1,7 @@
 package org.languagescriptorium.app;
 
 import java.util.Calendar;
+import java.util.Locale;
 
 /** How many cards there'll be at which time, as the page has said: "1798278000:4,1798288800:6", in the order of the times, which are
  * seconds. Nothing of Android is in here, so it can be tried anywhere (tests/test_android.py). */
@@ -24,6 +25,14 @@ final class Due {
 
     /** Whether it's a time of day, "18:00". */
     static boolean isTime(String at) { return at != null && at.matches("([01]\\d|2[0-3]):[0-5]\\d"); }
+
+    /** Whether it's between these times of day, which may lie on both sides of midnight. The same twice is always. */
+    static boolean within(String from, String to, Calendar now) {
+        String at = String.format(Locale.ROOT, "%02d:%02d", now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE));
+        boolean later = at.compareTo(from) >= 0, sooner = at.compareTo(to) < 0;
+        int which = from.compareTo(to);
+        return which == 0 || (which < 0 ? later && sooner : later || sooner);
+    }
 
     /** When it's that time of day next, in milliseconds. */
     static long next(String at, Calendar now) {

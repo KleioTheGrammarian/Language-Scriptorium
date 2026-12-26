@@ -24,10 +24,21 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- text that's shared from another app, and what's marked in one -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter android:label="@string/look_up">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- what the page's links scriptorium://remind and scriptorium://settings open -->
+        <!-- what the page's links scriptorium://remind, scriptorium://popups and scriptorium://settings open -->
         <activity
             android:name=".Ask"
             android:excludeFromRecents="true"
@@ -39,6 +50,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="scriptorium" />
                 <data android:host="remind" />
+                <data android:host="popups" />
                 <data android:host="settings" />
             </intent-filter>
         </activity>
@@ -51,6 +63,8 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <receiver android:name=".Pressed" android:exported="false" />
 
         <receiver android:name=".Widget" android:exported="false" android:label="@string/widget_name">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>

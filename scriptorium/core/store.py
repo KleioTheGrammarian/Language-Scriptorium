@@ -857,6 +857,29 @@ class Store:
         self._commit()
         return Answered(card.id, rating, card.sched, new, review)
 
+    def save_late(self, uid: str, rating: int, at: float) -> Answered | None:
+        """Save an answer that was given at `at`, outside the app, which only hears of it now. If the card has been answered since,
+        on another device, its schedule is worked out again from all its answers. What undo_answer() needs, or None if there's
+        nothing to do: the answer is saved already, or the card isn't there any more."""
+        row = self.q("SELECT id FROM cards WHERE uid = ?", (uid,)).fetchone()
+        card = self.get(row[0]) if row else None
+        if card is None or self.q("SELECT 1 FROM reviews WHERE card_id = ? AND ABS(ts - ?) < 0.5", (card.id, at)).fetchone():
+            return None
+        if (card.sched.last_review or 0) < at:
+            return self.save_review(card, self.after_answer(card, rating, at), rating)
+        review = self.q("INSERT INTO reviews (card_id, ts, rating, interval, ease, marked) VALUES (?, ?, ?, 0, 0, 0)",
+                        (card.id, at, rating)).lastrowid
+        its = self.q("SELECT id, ts, rating FROM reviews WHERE card_id = ? ORDER BY ts, id", (card.id,)).fetchall()
+        since = its[-(card.sched.reps + 1):]                    # (a card that was reset has older ones, which don't count)
+        final, trail = scheduler.replay_memory([(r["ts"], r["rating"]) for r in since], self.retention(),
+                                               self.setting_int("popup_minutes"), card.id, self.memory())
+        self.db.executemany("UPDATE reviews SET prev_state = ?, stability = ?, difficulty = ? WHERE id = ?",
+                            [(*after, r["id"]) for r, after in zip(since, trail)])
+        self.q(f"UPDATE cards SET {', '.join(f'{k} = ?' for k in STATE_FIELDS)} WHERE id = ?",
+               [getattr(final, k) for k in STATE_FIELDS] + [card.id])
+        self._commit()
+        return Answered(card.id, rating, card.sched, final, review)
+
     def _add_review(self, card: Card, new: CardState, rating: int, marked: bool = False) -> int:
         sets = ", ".join(f"{k}=?" for k in STATE_FIELDS)
         self.q(f"UPDATE cards SET {sets} WHERE id=?",

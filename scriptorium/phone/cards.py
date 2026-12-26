@@ -11,8 +11,8 @@ from collections.abc import Generator
 from datetime import datetime, timedelta
 
 from scriptorium.core import answers, backups, scheduler, shipped_decks, typed
-from scriptorium.core.scheduler import DAY, format_gap
-from scriptorium.core.store import Card, Store, pretty_deck, short_deck, struggling
+from scriptorium.core.scheduler import DAY, day_start_after, format_gap
+from scriptorium.core.store import ACTIVE, Card, Store, pretty_deck, short_deck, struggling
 from scriptorium.core.vocab import Vocab, lemma_unit, parse_unit
 from scriptorium.lang.languages import LANG_NAMES, LANGUAGES, match_key
 from scriptorium.place import IN_BROWSER
@@ -21,6 +21,10 @@ from scriptorium.texts.library import Library
 
 SECONDS = 10                                            # what a card takes, about
 PAGE = 60                                               # rows of a list at a time
+POPS, POP_DAYS = 80, 7                                  # how many cards the Android app is given for its pop-ups, and how far ahead
+LONGEST = 300                                           # letters of a side: a notification has no room for more
+PART, CARD = "\x1f", "\x1e"                             # what's between the parts of a card for it, and between the cards
+FOUR = (2, 5, 7, 10)                                    # what its buttons give: Forgot, Hard, Good, Easy (phone/review.js)
 DAYS, HOURS = 30, 3                                     # how far ahead cards due are counted, and how often on the first days
 LINE = 160                                              # letters of a card's side in a list
 MINE = re.compile(r"cards-(\d{8}-\d{6})\.db")           # copies you made yourself,
@@ -95,7 +99,8 @@ class Cards:
         return {"due": due, "minutes": max(1, round(due * SECONDS / 60)), "langs": [] if plan else self._by_language(now),
                 "next": format_gap(nxt - now) if nxt and nxt > now else "", "total": store.counts(now)[0],
                 "seen": store.has_seen(), "held": store.held_back(now), "more": store.more_today(now), "catching": bool(plan),
-                "offer": store.waiting(now) if store.offers_catching_up(now) else 0, "answered": store.days(now, 1)[0].answers}
+                "offer": store.waiting(now) if store.offers_catching_up(now) else 0, "answered": store.days(now, 1)[0].answers,
+                "retry": store.setting_int("popup_minutes")}
 
     def ahead(self, at: str = "18:00") -> Generator:
         """How many cards there'll be to do if none are done till then, for the Android app, which reminds you and has a
@@ -113,6 +118,43 @@ class Cards:
             out.append([int(when), store.due_count(when)])
         return out
 
+    # ------------------------------------------------------------ pop-ups, in the Android app
+    def pop_ups(self) -> str:
+        """The cards for the Android app to bring up by itself: those due now, in the order they'd come, those that will be in the
+        coming days, and tomorrow's new ones. Each is its id, when it's due, its two sides, what it asks, and when it'd come back
+        after each of the four ratings, with the signs PART between them, and the cards with CARD. Those with pictures stay in the
+        app."""
+        store, now = self.store, time.time()
+        tomorrow = day_start_after(now, 1)
+        its = [(now, card) for card in store.due_cards(now, POPS)]
+        if not store.catching_up():
+            its += [(row["due"], store.get(row["id"])) for row in store.q(
+                f"SELECT id, due FROM cards WHERE state != 'new' AND due > ? AND due <= ? AND {ACTIVE} ORDER BY due LIMIT ?",
+                (now, now + POP_DAYS * DAY, POPS)).fetchall()]
+            there = {card.id for _, card in its}
+            its += [(tomorrow, card) for card in store.due_cards(tomorrow, POPS)
+                    if card.sched.state == "new" and card.id not in there]
+        out = []
+        for due, card in sorted(its, key=lambda x: x[0]):
+            if store.card_images(card.id) or store.card_pictures(card.id) or not (card.front.strip() and card.back.strip()):
+                continue
+            when = store.previews(card, max(now, due))
+            front, back = (x if len(x) <= LONGEST else x[:LONGEST - 1].rstrip() + "…" for x in (card.front.strip(), card.back.strip()))
+            fields = [card.uid, str(int(due)), front, back, self._asks(card), *(when[n] for n in FOUR)]
+            out.append(PART.join(f.replace(PART, " ").replace(CARD, " ") for f in fields))
+        return CARD.join(out[:POPS])
+
+    def popped(self, answers: list[list]) -> dict:
+        """The answers given in the Android app's pop-ups, [[the card's id, the rating, when], …], the oldest first: they count from
+        when they were given. What there's to do now."""
+        store, now = self.store, time.time()
+        for uid, rating, at in answers:
+            if 1 <= rating <= 10 and (done := store.save_late(uid, rating, min(at, now))) is not None:
+                self.answers.append(done)
+        if store.caught_up(now):
+            store.stop_catching_up(now, done=True)
+        return self.today()
+
     def _by_language(self, now: float) -> list[dict]:
         """How many of the cards due are in which language, when there's more than one."""
         store = self.store
@@ -126,13 +168,17 @@ class Cards:
         return [{"name": LANG_NAMES[k], "due": its[k]} for k in LANGUAGES if k in its] if len(its) > 1 else []
 
     # ------------------------------------------------------------ reviewing
+    @staticmethod
+    def _asks(card: Card) -> str:
+        """What a card asks for, if it isn't just what's on the other side."""
+        return ("What’s the form?" if "\n" in card.front.strip() else "What form is this?") if card.kind == "form" else ""
+
     def _shown(self, card: Card, now: float, again: bool = False) -> dict:
         """A card as the review screen has it, with when it'd come back after each rating."""
         store = self.store
         images = {side: its for side, data in store.card_images(card.id).items() if (its := picture(data))}
-        asks = ("What’s the form?" if "\n" in card.front.strip() else "What form is this?") if card.kind == "form" else ""
         return {"id": card.id, "deck": pretty_deck(card.deck), "front": card.front, "back": card.back, "hint": card.hint,
-                "asks": asks, "images": images, "cutouts": sorted(store.card_pictures(card.id)), "practice": card.practice,
+                "asks": self._asks(card), "images": images, "cutouts": sorted(store.card_pictures(card.id)), "practice": card.practice,
                 "again": again, "reps": card.sched.reps, "struggling": struggling(card),
                 "when": {} if card.practice else store.previews(card, now),
                 "typing": store.setting("type_answers") == "1" and bool(card.back.strip()),

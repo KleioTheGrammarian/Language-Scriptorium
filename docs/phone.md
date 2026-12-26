@@ -151,10 +151,11 @@ access* and *App folder*. Under *Permissions* tick `files.metadata.read`, `files
 GitHub Pages does. Then put its *App key* in
 `phone/dropbox.json`, and the name you gave it, which is also its folder's (Dropbox → Apps → that name).
 
-## Reminders
+## Pop-ups and reminders
 
-A page can't do anything while it's closed, so there's [an Android app](../android/README.md) around it, which can. It's told how many cards
-there'll be on the coming days (`ahead` in `phone/cards.py`), as it can't see them. In a browser, and on an iPhone, the page about
+A page can't do anything while it's closed, so there's [an Android app](../android/README.md) around it, which can. It's given the next cards
+and how many there'll be on the coming days (`pop_ups` and `ahead` in `phone/cards.py`), as it can't see them. Answers given there count from
+when they were given (`Store.save_late`). In a browser, and on an iPhone, the page about
 reminders isn't offered. A reminder, the widget and the icon's shortcuts open the app at `?go=review`, `?go=find` or `?go=read`.
 
 ## Fonts

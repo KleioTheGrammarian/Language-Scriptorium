@@ -5,7 +5,7 @@ import { authors, learn, library, set, text, works } from './library.js';
 import { more, about, looks } from './more.js';
 import { own } from './own.js';
 import { coming, packs, pair } from './packs.js';
-import { el, fill, icon, kept } from './parts.js';
+import { el, fill, icon, kept, langOf } from './parts.js';
 import { ask, begin, forget, listen, send } from './python.js';
 import { reader } from './reader.js';
 import { review } from './review.js';
@@ -68,8 +68,18 @@ export const app = {
   /** What's shown now is all there: go to where it was left. */
   settled() { if (now.y) scrollTo({ top: now.y, behavior: 'instant' }); },
 
-  /** The Android app has said how the reminders stand. */
+  /** The Android app has said how the pop-ups and reminders stand. */
   reminded() { if (['more', 'reminders'].includes(now.at)) redraw(); },
+  /** Somebody has shared a text from another app: a word or two is looked up, and more is a text of their own. */
+  shared(text) {
+    const its = text.trim().replace(/^[^\p{L}]+|[^\p{L}\p{M}’'ʼ᾽]+$/gu, '');
+    if (its.length > 40 || its.split(/\s+/).length > 2) { app.passed = text; app.go({ at: 'own' }); return; }
+    app.go({ at: 'find', text: its, lang: langOf(its) === 'grc' ? 'grc' : kept.get('lang', 'la') === 'en' ? 'en' : 'la' });
+  },
+  passed: '',                                          // such a text, till its page has it
+  /** Cards have been answered in its pop-ups. */
+  answered(day) { app.day = day; if (AFTER_STEP.includes(now.at)) redraw(); keepStep(); },
+  get retry() { return app.day?.retry ?? 15; },
   /** Draw this page again, as something it shows has changed. */
   again() { redraw(); },
 

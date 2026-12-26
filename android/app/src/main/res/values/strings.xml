@@ -3,11 +3,22 @@
     <string name="app_name">Scriptorium</string>
     <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://www.languagescriptorium.org\"}}]</string>
     <string name="needs_a_browser">Scriptorium needs Chrome on this phone.</string>
+    <string name="too_long">That text is too long to share. Save it as a file, and open that in the Library.</string>
+    <string name="look_up">Scriptorium</string>
     <string name="channel">Cards that are due</string>
     <string name="widget_name">Cards due</string>
     <string name="widget_about">How many cards are due. A tap begins with them.</string>
     <string name="open_it">Open it once</string>
     <string name="nothing">Nothing is due</string>
+    <string name="popups">Cards that come by themselves</string>
+    <string name="do_you_know">Do you know it?</string>
+    <string name="show_answer">Show answer</string>
+    <string name="undo">Undo</string>
+    <string name="forgot">Forgot</string>
+    <string name="hard">Hard</string>
+    <string name="good">Good</string>
+    <string name="easy">Easy</string>
+    <string name="comes_back">Comes back in %s</string>
     <string name="review">Review</string>
     <string name="find">Look up a word</string>
     <string name="read">Read</string>

@@ -14,7 +14,7 @@ export function more() {
     page: [app.top('More', false), el('ul.list', {},
       place('packs', 'book', 'Dictionaries', app.ready ? `${its.filter(p => p.here).length} of ${its.length} are on your phone` : 'What’s on your phone'),
       place('rules', 'cards', 'Cards', 'New ones a day, typed answers, how much to remember'),
-      inAndroid() && place('reminders', 'bell', 'Reminders', 'A notification when cards are due'),
+      inAndroid() && place('reminders', 'bell', 'Pop-ups and reminders', 'Cards that come by themselves, and a word when some are due'),
       place('together', 'together', 'Phone and computer', 'Your cards, answers and marks the same on both'),
       place('copies', 'copy', 'Copies of your cards', 'Keep one safe, or open one from your computer'),
       place('looks', 'brush', 'Appearance', 'Dark or light, and how large the text is'),

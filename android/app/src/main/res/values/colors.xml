@@ -5,5 +5,6 @@
     <color name="bar">#16171B</color>
     <color name="text">#ECEDF1</color>
     <color name="dim">#C4C6CF</color>
+    <color name="button">#3B3C47</color>
     <color name="accent">#7C5CFF</color>
 </resources>

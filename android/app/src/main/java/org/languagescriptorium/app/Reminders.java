@@ -39,22 +39,22 @@ final class Reminders {
     }
 
     /** How many cards are due now, or -1. */
-    static int due(Context context) { return Due.at(kept(context).getString(DUE, ""), System.currentTimeMillis() / 1000); }
+    static int due(Context context) {
+        int n = Due.at(kept(context).getString(DUE, ""), System.currentTimeMillis() / 1000);
+        return n < 0 ? n : Math.max(0, n - PopUps.done(context));
+    }
 
     /** What the page is told. */
-    static String state(Context context) {
+    static JSONObject state(Context context) throws JSONException {
         SharedPreferences its = kept(context);
-        try {
-            return new JSONObject().put("reminders", new JSONObject().put("on", its.getBoolean(ON, false))
-                    .put("at", its.getString(AT, TIME)).put("allowed", allowed(context))).toString();
-        } catch (JSONException e) { return "{}"; }
+        return new JSONObject().put("on", its.getBoolean(ON, false)).put("at", its.getString(AT, TIME)).put("allowed", allowed(context));
     }
 
     /** The page has said how many cards there'll be: {"due": [[time, how many], …]}. */
-    static void told(Context context, String message) {
+    static void told(Context context, JSONObject its) {
         StringBuilder out = new StringBuilder();
         try {
-            JSONArray due = new JSONObject(message).getJSONArray("due");
+            JSONArray due = its.getJSONArray("due");
             for (int i = 0; i < Math.min(due.length(), MOST); i++) {
                 JSONArray one = due.getJSONArray(i);
                 out.append(i > 0 ? "," : "").append(one.getLong(0)).append(':').append(one.getInt(1));

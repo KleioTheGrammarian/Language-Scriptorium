@@ -398,6 +398,84 @@ class AheadTest(PhoneTest):
         self.assertEqual({n for _, n in self.ahead(noon)}, {0})
 
 
+class PopUpsTest(PhoneTest):
+    """The cards that the Android app brings up by itself, and the answers it brings back."""
+
+    def setUp(self):
+        super().setUp()
+        self.now = time.mktime((2026, 12, 26, 12, 0, 0, 0, 0, -1))
+        for n in range(6):
+            self.store.add(f"λόγος {n}", str(n), "Greek")
+        for card, days in ((1, -2), (2, -3), (3, 1), (4, 30)):
+            its, then = self.store.get(card), self.now - 9 * 86400
+            self.store.save_review(its, self.store.after_answer(its, 7, then), 7)
+            self.store.q("UPDATE cards SET due = ? WHERE id = ?", (self.now + days * 86400, card))
+        self.store.set_setting("new_per_day", "1")
+
+    def at(self, now: float, what: str, **its):
+        with mock.patch("time.time", return_value=now):
+            return json.loads(self.phone.ask(what, json.dumps(its)))
+
+    def cards(self) -> list[list[str]]:
+        text = self.at(self.now, "pop_ups")
+        return [c.split(phone_cards.PART) for c in text.split(phone_cards.CARD)] if text else []
+
+    def test_which_there_are(self):
+        its = self.cards()
+        self.assertEqual([c[2] for c in its], ["λόγος 1", "λόγος 0", "λόγος 4", "λόγος 2"])      # (waiting longest, one new, tomorrow's)
+        self.assertEqual({len(c) for c in its}, {9})
+        self.assertEqual(int(its[-1][1]), int(self.now + 86400))
+        self.assertEqual(its[0][5:], [self.store.previews(self.store.get(2), self.now)[n] for n in (2, 5, 7, 10)])
+        self.store.set_card_images(2, {"back": PNG})
+        self.store.set_off([1], True)
+        self.assertEqual([c[2] for c in self.cards()], ["λόγος 4", "λόγος 2"])
+
+    def test_tomorrow_s_new_ones(self):
+        its = self.store.get(5)
+        self.store.save_review(its, self.store.after_answer(its, 7, self.now - 60), 7)      # (today's is done)
+        self.assertEqual([c[2] for c in self.cards() if int(c[1]) > self.now], ["λόγος 5", "λόγος 2", "λόγος 4"])
+
+    def test_an_answer_counts_from_when_it_was_given(self):
+        uid, at = self.store.get(1).uid, self.now - 3 * 3600
+        right = self.store.after_answer(self.store.get(1), 7, at)
+        its = self.at(self.now, "popped", answers=[[uid, 7, at]])
+        self.assertEqual(self.store.get(1).sched, right)
+        self.assertEqual((its["answered"], its["due"]), (1, 2))
+        self.at(self.now, "popped", answers=[[uid, 7, at]])             # (told again, as the first time wasn't heard)
+        self.assertEqual(self.store.q("SELECT COUNT(*) FROM reviews WHERE card_id = 1").fetchone()[0], 2)
+        self.assertEqual(self.at(self.now, "undo")["card"]["id"], 1)
+        self.assertEqual(self.store.get(1).sched.reps, 1)
+
+    def test_forgotten_and_known_again(self):
+        uid = self.store.get(1).uid
+        self.at(self.now, "popped", answers=[[uid, 2, self.now - 3000], [uid, 7, self.now - 1200]])
+        its = self.store.get(1).sched
+        self.assertEqual((its.reps, its.lapses, its.state, its.last_review), (3, 1, "review", self.now - 1200))
+
+    def test_answered_on_the_computer_since(self):
+        """Then both count, as if each had been known of in time."""
+        uid, first, then = self.store.get(1).uid, self.now - 7200, self.now - 3600
+        self.at(first, "popped", answers=[[uid, 2, first]])
+        self.at(then, "popped", answers=[[uid, 7, then]])
+        right, trail = self.store.get(1).sched, self.store.q("SELECT ts, rating, prev_state, stability, difficulty FROM reviews "
+                                                             "WHERE card_id = 1 ORDER BY ts").fetchall()
+        for _ in range(2):
+            self.at(self.now, "undo")
+        self.at(then, "popped", answers=[[uid, 7, then]])               # what came from the computer
+        self.at(self.now, "popped", answers=[[uid, 2, first]])          # and only now the one before it
+        self.assertEqual(self.store.get(1).sched, right)
+        self.assertEqual([tuple(r) for r in self.store.q("SELECT ts, rating, prev_state, stability, difficulty FROM reviews "
+                                                         "WHERE card_id = 1 ORDER BY ts")], [tuple(r) for r in trail])
+
+    def test_nothing_goes_wrong_with_odd_ones(self):
+        uid = self.store.get(1).uid
+        before = self.store.q("SELECT COUNT(*) FROM reviews").fetchone()[0]
+        self.at(self.now, "popped", answers=[["nobody", 7, self.now], [uid, 0, self.now], [uid, 99, self.now]])
+        self.assertEqual(self.store.q("SELECT COUNT(*) FROM reviews").fetchone()[0], before)
+        self.at(self.now, "popped", answers=[[uid, 7, self.now + 9e6]])                     # (the phone's clock was wrong)
+        self.assertEqual(self.store.get(1).sched.last_review, self.now)
+
+
 class NamesTest(unittest.TestCase):
     def test_every_question_is_a_method(self):
         for name in CARDS:

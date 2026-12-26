@@ -45,6 +45,8 @@ async function stepped(trouble = false) {
   if (!trouble) same($('main .wrong')?.innerText, undefined);
 }
 
+const button_ = text => all('a.button').find(a => a.innerText === text);
+let androids;                                          // the made-up Android app of these tests
 /** Train shows as many cards in the two decks. */
 async function decks(greek, mine) {
   await click('Train', () => $('[data-tab=train]'));
@@ -230,14 +232,15 @@ export const tests = {
     await until('its list', () => button('Phone and computer'));
     its.postMessage('', '*', [new MessageChannel().port2]);
     await pause(200);
-    same(!!button('Reminders'), false, 'another page said it is that app');
+    same(!!button('Pop-ups'), false, 'another page said it is that app');
     android.onmessage = e => said_.push(JSON.parse(e.data));
     its.dispatchEvent(new its.MessageEvent('message', { data: '', ports: [port2] }));       // (as Chrome does)
     await until('how many cards there will be', () => said_.length);
+    same(said_[0].cards, '', 'the pop-ups are off:');
     const { due } = said_[0];
     same([due.length > 40, due.every(([t, n], k) => n >= 0 && (!k || t > due[k - 1][0]))], [true, true], JSON.stringify(due));
-    await click('Reminders', () => button('Reminders'));
-    const link = await until('the button', () => $('a.button.primary'));
+    await click('Reminders', () => button('Pop-ups and reminders'));
+    const link = await until('the button', () => all('a.button.primary').find(a => /Remind/.test(a.innerText)));
     same([link.innerText, link.getAttribute('href')], ['Remind me at 18:00', 'intent://remind?on=1&at=18%3A00#Intent;scheme=scriptorium;package=org.languagescriptorium.app;end']);
     $('#r-at').value = '19:30';
     $('#r-at').dispatchEvent(new Event('input'));
@@ -246,9 +249,42 @@ export const tests = {
     await until('that Android does not let it', () => /Android doesn’t let the app show notifications/.test(said()));
     await until('the numbers for the new time', () => said_.length === 2);
     android.postMessage(JSON.stringify({ reminders: { on: true, at: '19:30', allowed: true } }));
-    await until('that it is on', () => /every day at 19:30/.test(said()) && all('a.button').map(a => a.innerText).join() === 'Change it to 19:30,Turn it off' && $('a.button.primary').hidden);
+    await until('that it is on', () => /every day at 19:30/.test(said()) && button_('Change it to 19:30').hidden && button_('Turn it off'));
     await pause(200);
     same(said_.length, 2, 'the same numbers again:');
+    [said_.length, androids] = [0, { android, said: said_ }];
+  },
+
+  async 'and bring up cards, which are answered there'() {
+    const { android, said: heard } = androids, reminders = { on: true, at: '19:30', allowed: true };
+    all('.choice button').find(b => b.innerText === '1 hour').click();
+    all('.choice button').find(b => b.innerText === '3').click();
+    same(button_('Turn it on').getAttribute('href'), 'intent://popups?on=1&every=60&cards=3&from=09%3A00&to=21%3A00&lock=1#Intent;scheme=scriptorium;package=org.languagescriptorium.app;end');
+    const popups = { on: true, every: 60, cards: 3, from: '09:00', to: '21:00', lock: true, allowed: true };
+    android.postMessage(JSON.stringify({ reminders, popups, answers: [] }));
+    await until('that they are on', () => /about every hour, between 09:00 and 21:00/.test(said()) && button_('Change it').hidden);
+    const its = await until('the cards', () => heard.find(x => x.cards)), cards = its.cards.split('\x1e').map(c => c.split('\x1f'));
+    same([cards.length > 0, cards.every(c => c.length === 9 && c[2] && c[3]), its.knows, its.retry], [true, true, 0, 15], its.cards);
+    const [id, , front] = cards[0], at = Math.floor(Date.now() / 1000) - 600;
+    heard.length = 0;
+    android.postMessage(JSON.stringify({ reminders, popups, answers: [[1, id, 7, at]] }));
+    await until('that it is taken', () => heard.some(x => x.took === 1));
+    await until('the others', () => heard.find(x => x.cards !== undefined && x.knows === 1));
+    same(heard.find(x => x.knows === 1).cards.split('\x1e').some(c => c.startsWith(id) && +c.split('\x1f')[1] < Date.now() / 1000), false, 'it is still due:');
+    heard.length = 0;
+    android.postMessage(JSON.stringify({ reminders, popups, answers: [[1, id, 7, at]] }));          // (it hadn't heard that)
+    await until('that it is taken again', () => heard.some(x => x.took === 1));
+    await click('Train', () => $('[data-tab=train]'));
+    await click('all of them', () => button('All cards'));
+    await click('that card', () => all('.list button, li button').find(b => b.innerText.includes(front.split('\n')[0])));
+    await until('one answer more, once', () => /7/.test(said()) && (said().match(/Good/g) ?? []).length >= 1);
+    const now = { reminders, popups: { ...popups, on: false }, answers: [] };
+    heard.length = 0;
+    android.postMessage(JSON.stringify({ ...now, shared: ' «μῆνιν», ' }));
+    await until('that word, looked up', () => $('input[type=search]')?.value === 'μῆνιν' && $('[data-lang=grc]').getAttribute('aria-pressed') === 'true' && /μῆνις/.test($('.list .word')?.innerText));
+    same(heard.some(x => x.got), true);
+    android.postMessage(JSON.stringify({ ...now, shared: 'μῆνιν ἄειδε θεὰ\nΠηληϊάδεω Ἀχιλῆος' }));
+    await until('a text of somebody’s own', () => $('#o-text')?.value.startsWith('μῆνιν ἄειδε') && /2 lines|paragraph/.test(said()));
   },
 
   async 'a text is downloaded, and read'() {
