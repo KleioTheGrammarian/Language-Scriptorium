@@ -224,6 +224,33 @@ export const tests = {
     same((await desk('cards')).some(c => c[0] === front && c[3] > 0), true, JSON.stringify(await desk('cards')));
   },
 
+  async 'in the Android app it can remind you'() {
+    const its = frame.contentWindow, { port1: android, port2 } = new its.MessageChannel(), said_ = [];
+    await click('More', () => $('[data-tab=more]'));
+    await until('its list', () => button('Phone and computer'));
+    its.postMessage('', '*', [new MessageChannel().port2]);
+    await pause(200);
+    same(!!button('Reminders'), false, 'another page said it is that app');
+    android.onmessage = e => said_.push(JSON.parse(e.data));
+    its.dispatchEvent(new its.MessageEvent('message', { data: '', ports: [port2] }));       // (as Chrome does)
+    await until('how many cards there will be', () => said_.length);
+    const { due } = said_[0];
+    same([due.length > 40, due.every(([t, n], k) => n >= 0 && (!k || t > due[k - 1][0]))], [true, true], JSON.stringify(due));
+    await click('Reminders', () => button('Reminders'));
+    const link = await until('the button', () => $('a.button.primary'));
+    same([link.innerText, link.getAttribute('href')], ['Remind me at 18:00', 'intent://remind?on=1&at=18%3A00#Intent;scheme=scriptorium;package=org.languagescriptorium.app;end']);
+    $('#r-at').value = '19:30';
+    $('#r-at').dispatchEvent(new Event('input'));
+    same([link.innerText, /at=19%3A30#/.test(link.getAttribute('href'))], ['Remind me at 19:30', true]);
+    android.postMessage(JSON.stringify({ reminders: { on: true, at: '19:30', allowed: false } }));
+    await until('that Android does not let it', () => /Android doesn’t let the app show notifications/.test(said()));
+    await until('the numbers for the new time', () => said_.length === 2);
+    android.postMessage(JSON.stringify({ reminders: { on: true, at: '19:30', allowed: true } }));
+    await until('that it is on', () => /every day at 19:30/.test(said()) && all('a.button').map(a => a.innerText).join() === 'Change it to 19:30,Turn it off' && $('a.button.primary').hidden);
+    await pause(200);
+    same(said_.length, 2, 'the same numbers again:');
+  },
+
   async 'a text is downloaded, and read'() {
     await click('Read', () => $('[data-tab=read]'));
     await click('the Library', () => button('Choose a text'));
@@ -407,6 +434,14 @@ export const tests = {
     await click('go on reading', () => all('.card button.primary').find(b => b.innerText === 'Read'));
     await until('the page', () => /Iliad 2\.1–3/.test($('.r-title').innerText) && all('.w[data-color=blue]').length === 6);
     await click('leave', () => $('[aria-label="Close the text"]'));
+  },
+
+  async 'a reminder opens it where it is about'() {
+    const came = new Promise(done => frame.addEventListener('load', done, { once: true }));
+    frame.src = '/app/?go=find';
+    await came;
+    await until('the search', () => $('input[type=search]'), 60);
+    same(frame.contentWindow.location.search, '');
   },
 
   async 'the colours can be chosen'() {

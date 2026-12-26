@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the program's own (phone/style.css) -->
+<resources>
+    <color name="background">#1C1D22</color>
+    <color name="bar">#16171B</color>
+    <color name="text">#ECEDF1</color>
+    <color name="dim">#C4C6CF</color>
+    <color name="accent">#7C5CFF</color>
+</resources>

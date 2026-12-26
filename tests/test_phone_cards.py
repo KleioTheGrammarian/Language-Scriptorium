@@ -360,6 +360,44 @@ class closing_after:
         self.db.close()
 
 
+class AheadTest(PhoneTest):
+    """How many cards there'll be, for the Android app's reminders and its widget."""
+
+    def ahead(self, now: float, at: str = "18:00") -> list[list[int]]:
+        with mock.patch("time.time", return_value=now):
+            answer = json.loads(self.phone.ask("ahead", json.dumps({"at": at})))
+            while self.phone.go_on() is not None:
+                pass
+        its = json.loads(self.phone.said())[-1]
+        self.assertEqual(its["n"], answer["later"])
+        return its["ok"]
+
+    def test_the_coming_days(self):
+        noon = time.mktime((2026, 12, 26, 12, 0, 0, 0, 0, -1))
+        self.store.set_setting("new_per_day", "2")
+        for n in range(5):
+            self.store.add(f"λόγος {n}", str(n), "Greek")
+        for card, days in ((1, 0.1), (2, 1), (3, 1), (4, 40)):
+            self.store.q("UPDATE cards SET state = 'review', due = ? WHERE id = ?", (noon + days * 86400, card))
+        its = self.ahead(noon)
+        self.assertEqual(its[0], [int(noon), 1])                        # one is new, and there's room for it today
+        self.assertEqual([t for t, _ in its], sorted({t for t, _ in its}))
+        evening = {time.strftime("%d.%m. %H:%M", time.localtime(t)): n for t, n in its}
+        self.assertEqual([evening[d] for d in ("26.12. 18:00", "27.12. 18:00", "28.12. 18:00", "25.01. 18:00")], [2, 4, 4, 4])
+        self.assertEqual(evening["26.12. 15:00"], 2)                    # (every few hours on the first days)
+        self.assertLess(len(its), 60)
+        self.assertEqual(dict(map(tuple, its))[int(noon + 6 * 3600)], 2)
+
+    def test_the_time_that_was_chosen(self):
+        noon = time.mktime((2026, 12, 26, 12, 0, 0, 0, 0, -1))
+        its = [time.strftime("%H:%M", time.localtime(t)) for t, _ in self.ahead(noon, "07:45")]
+        self.assertEqual(its.count("07:45"), 30)                        # (today's is over)
+        self.store.add("λόγος", "word", "Greek")
+        self.assertEqual({n for _, n in self.ahead(noon)}, {1})
+        self.store.db.execute("INSERT INTO paused_decks (name) VALUES ('Greek')")
+        self.assertEqual({n for _, n in self.ahead(noon)}, {0})
+
+
 class NamesTest(unittest.TestCase):
     def test_every_question_is_a_method(self):
         for name in CARDS:

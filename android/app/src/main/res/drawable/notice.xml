@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the same card, small and in one colour, as Android wants it beside a notification -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M5,4h14a3,3 0,0 1,3 3v10a3,3 0,0 1,-3 3h-14a3,3 0,0 1,-3 -3v-10a3,3 0,0 1,3 -3zM6,8v2h12v-2zM6,13v2h8v-2z" />
+</vector>

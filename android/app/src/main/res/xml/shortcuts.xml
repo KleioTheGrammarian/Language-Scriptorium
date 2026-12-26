@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- what holding the icon shows -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="review" android:enabled="true" android:shortcutShortLabel="@string/review">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="org.languagescriptorium.app" android:targetClass="org.languagescriptorium.app.Launcher">
+            <extra android:name="go" android:value="review" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="find" android:enabled="true" android:shortcutShortLabel="@string/find">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="org.languagescriptorium.app" android:targetClass="org.languagescriptorium.app.Launcher">
+            <extra android:name="go" android:value="find" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="read" android:enabled="true" android:shortcutShortLabel="@string/read">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="org.languagescriptorium.app" android:targetClass="org.languagescriptorium.app.Launcher">
+            <extra android:name="go" android:value="read" />
+        </intent>
+    </shortcut>
+</shortcuts>

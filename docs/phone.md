@@ -40,6 +40,7 @@ counts too: with it and without it are two addresses.
 | `library.js`, `search.js`, `own.js` | Every text there is, what to read next, reading sets, words to learn; searching; a text of your own |
 | `uses.js` | A word's family, how your texts use it, and a text's rare words |
 | `review.js`, `cards.js`, `copies.js` | Reviewing; the decks, a card, statistics, catching up and settings; copies of the cards |
+| `reminders.js` | What the page says to the [Android app](../android/README.md) around it, and the page about reminders |
 | `together.js`, `dropbox.js` | Keeping in step with a computer; Dropbox |
 | `dropbox.json` | The app's key at Dropbox, which anybody may see, and the name of its folder there. Without a key the app doesn't offer it |
 | `greek.js` | Accents, and Greek letters from Latin ones, under every field to write in |
@@ -149,6 +150,12 @@ access* and *App folder*. Under *Permissions* tick `files.metadata.read`, `files
 (`https://www.languagescriptorium.org/app`): Dropbox wants it to the letter, and the web server has to add the slash and keep what's after it, as
 GitHub Pages does. Then put its *App key* in
 `phone/dropbox.json`, and the name you gave it, which is also its folder's (Dropbox → Apps → that name).
+
+## Reminders
+
+A page can't do anything while it's closed, so there's [an Android app](../android/README.md) around it, which can. It's told how many cards
+there'll be on the coming days (`ahead` in `phone/cards.py`), as it can't see them. In a browser, and on an iPhone, the page about
+reminders isn't offered. A reminder, the widget and the icon's shortcuts open the app at `?go=review`, `?go=find` or `?go=read`.
 
 ## Fonts
 

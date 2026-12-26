@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Scriptorium</string>
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://www.languagescriptorium.org\"}}]</string>
+    <string name="needs_a_browser">Scriptorium needs Chrome on this phone.</string>
+    <string name="channel">Cards that are due</string>
+    <string name="widget_name">Cards due</string>
+    <string name="widget_about">How many cards are due. A tap begins with them.</string>
+    <string name="open_it">Open it once</string>
+    <string name="nothing">Nothing is due</string>
+    <string name="review">Review</string>
+    <string name="find">Look up a word</string>
+    <string name="read">Read</string>
+    <plurals name="due">
+        <item quantity="one">%d card is due</item>
+        <item quantity="other">%d cards are due</item>
+    </plurals>
+    <plurals name="cards_due">
+        <item quantity="one">card due</item>
+        <item quantity="other">cards due</item>
+    </plurals>
+    <plurals name="minutes">
+        <item quantity="one">About %d minute</item>
+        <item quantity="other">About %d minutes</item>
+    </plurals>
+</resources>

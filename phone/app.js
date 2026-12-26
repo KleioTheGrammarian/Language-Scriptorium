@@ -10,6 +10,7 @@ import { ask, begin, forget, listen, send } from './python.js';
 import { reader } from './reader.js';
 import { review } from './review.js';
 import { search, places } from './search.js';
+import { reminders, tellAhead } from './reminders.js';
 import { goOn, read, saved } from './texts.js';
 import { cameBack, together, twice } from './together.js';
 import { rare, uses } from './uses.js';
@@ -17,7 +18,7 @@ import { entry, find, lately } from './words.js';
 
 const TABS = { today: 'Today', read: 'Read', train: 'Train', notes: 'Notes', more: 'More' };
 const PAGES = {
-  today, read, reader, saved, library, texts: library, authors, works, set, text, learn, search, places, uses, rare, own, together, twice, train, notes: () => soon('notes'), more, find, entry, packs, looks, about, review, deck, card, stats, catchup, rules, copies,
+  today, read, reader, saved, library, texts: library, authors, works, set, text, learn, search, places, uses, rare, own, together, twice, reminders, train, notes: () => soon('notes'), more, find, entry, packs, looks, about, review, deck, card, stats, catchup, rules, copies,
 };
 const SOON = {
   notes: ['Notes', 'Your notes and graphs will be here.'],
@@ -67,6 +68,8 @@ export const app = {
   /** What's shown now is all there: go to where it was left. */
   settled() { if (now.y) scrollTo({ top: now.y, behavior: 'instant' }); },
 
+  /** The Android app has said how the reminders stand. */
+  reminded() { if (['more', 'reminders'].includes(now.at)) redraw(); },
   /** Draw this page again, as something it shows has changed. */
   again() { redraw(); },
 
@@ -86,7 +89,7 @@ function keepPlace() { if (now) { now.y = scrollY; history.replaceState(now, '')
 
 /** Draw a page. `back`: somebody has come back to it, and wants to see it rather than type in it. */
 function show(state, back = false) {
-  if (now?.at === 'review' && state.at !== 'review') setTimeout(keepStep, 500);
+  if (now?.at === 'review' && state.at !== 'review') setTimeout(() => { keepStep(); tellAhead(); }, 500);
   now = state;
   onTop = null;
   watching = [];
@@ -191,6 +194,7 @@ async function keepApp() {
   if (!ours()) await Promise.race([taken, new Promise(done => setTimeout(done, 3000))]);        // (so that Python comes from there)
 }
 
+const GO = { review: { at: 'review' }, find: { at: 'find' }, read: { at: 'read', tab: 'read' } };
 const STEP = 5 * 60e3;
 let stepped = 0;
 /** Keep in step with a computer, if it's through Dropbox and this is a good moment: not while cards are being answered. */
@@ -210,7 +214,13 @@ async function start(take = false) {
     await app.dayNow();
     redraw();
     setTimeout(() => { if (app.ready) ask('daily_copy').catch(() => {}); }, 20000);
-    if (!await cameBack()) setTimeout(keepStep, 1500);
+    if (!await cameBack()) {
+      setTimeout(keepStep, 1500);
+      const go = GO[new URLSearchParams(location.search).get('go')];           // (from a reminder, the widget, or a shortcut)
+      if (location.search) history.replaceState(now, '', location.pathname);
+      if (go && !take) app.go(go);
+    }
+    tellAhead();
     for (const p of its.packs) if (p.came && !p.coming) send('get', { name: p.name }).catch(() => {});      // (it was broken off: go on with it)
   } catch (e) {
     if (e.name === 'Elsewhere') app.say(e.message, el('button', { onclick: () => start(true) }, 'Use it here'));
@@ -227,7 +237,7 @@ listen(({ pack: its, here, elsewhere, texts, gone, reading, catalogue, step, car
     app.step = step;
     if (now.at === 'today' && (was.older !== step.older || was.lost !== step.lost)) redraw();
   }
-  if (cards) { app.dayNow().then(() => { if (AFTER_STEP.includes(now.at)) redraw(); }, () => {}); }
+  if (cards) { tellAhead(); app.dayNow().then(() => { if (AFTER_STEP.includes(now.at)) redraw(); }, () => {}); }
   if (gone) app.gone(texts);
   if (reading) app.readings.set(reading.urn, reading);
   if (texts !== undefined) app.readings.delete(texts);
@@ -253,7 +263,7 @@ addEventListener('popstate', () => {
 });
 addEventListener('pagehide', keepPlace);
 document.addEventListener('visibilitychange', () => {        // (what's been done goes to the computer as the app is put away)
-  if (document.visibilityState === 'hidden') keepStep(); else if (Date.now() - stepped > STEP) setTimeout(keepStep, 1000);
+  if (document.visibilityState === 'hidden') { keepStep(); tellAhead(); } else if (Date.now() - stepped > STEP) setTimeout(keepStep, 1000);
 });
 setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - stepped > STEP) keepStep(); }, 30e3);
 addEventListener('online', () => setTimeout(keepStep, 2000));

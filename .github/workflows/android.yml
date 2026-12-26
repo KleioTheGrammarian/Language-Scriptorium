@@ -1,0 +1,46 @@
+# Builds the Android app from the folder `android` (its README says how it's made). GitHub's machines have Android's tools already.
+# Without the key among the repository's secrets it's only seen whether it builds; with it, the finished app is among the run's files:
+#   SCRIPTORIUM_KEY           the file with the key, as text (base64)
+#   SCRIPTORIUM_KEY_PASSWORD  its password
+name: android
+
+on:
+  push:
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.14"
+      - name: put the key in place
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          KEY: ${{ secrets.SCRIPTORIUM_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 -d > "$RUNNER_TEMP/scriptorium.jks"
+            echo "SCRIPTORIUM_KEY=$RUNNER_TEMP/scriptorium.jks" >> "$GITHUB_ENV"
+          fi
+      - run: gradle lintRelease assembleRelease
+        working-directory: android
+        env:
+          SCRIPTORIUM_KEY_PASSWORD: ${{ secrets.SCRIPTORIUM_KEY_PASSWORD }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Scriptorium for Android
+          path: android/app/build/outputs/apk/release/*.apk

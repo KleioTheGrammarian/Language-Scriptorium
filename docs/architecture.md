@@ -13,6 +13,7 @@ importing texts, runs in a separate process, so the windows never wait for it.
     tests/                 the tests; they need nothing installed
     maintenance/           what makes resources/, the code reference and a voice; the app never runs it
     phone/                 the phone app's own pages (docs/phone.md)
+    android/               the Android app around them (android/README.md)
     packaging/             the Windows installer, the Mac app (docs/mac.md) and the Linux one (docs/linux.md)
     docs/                  these pages
     data/                  your own cards and texts, made on the first start; never in git

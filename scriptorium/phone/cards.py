@@ -8,7 +8,7 @@ import re
 import sqlite3
 import time
 from collections.abc import Generator
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from scriptorium.core import answers, backups, scheduler, shipped_decks, typed
 from scriptorium.core.scheduler import DAY, format_gap
@@ -21,6 +21,7 @@ from scriptorium.texts.library import Library
 
 SECONDS = 10                                            # what a card takes, about
 PAGE = 60                                               # rows of a list at a time
+DAYS, HOURS = 30, 3                                     # how far ahead cards due are counted, and how often on the first days
 LINE = 160                                              # letters of a card's side in a list
 MINE = re.compile(r"cards-(\d{8}-\d{6})\.db")           # copies you made yourself,
 MINE_KEPT = 3                                           # and how many of them stay on the phone
@@ -95,6 +96,22 @@ class Cards:
                 "next": format_gap(nxt - now) if nxt and nxt > now else "", "total": store.counts(now)[0],
                 "seen": store.has_seen(), "held": store.held_back(now), "more": store.more_today(now), "catching": bool(plan),
                 "offer": store.waiting(now) if store.offers_catching_up(now) else 0, "answered": store.days(now, 1)[0].answers}
+
+    def ahead(self, at: str = "18:00") -> Generator:
+        """How many cards there'll be to do if none are done till then, for the Android app, which reminds you and has a
+        widget: [[unix time, how many]], now, every few hours at first, and on each of the coming days at the time `at`. In
+        small steps."""
+        store, now, (hour, minute) = self.store, time.time(), (int(x) for x in at.split(":"))
+        today = datetime.fromtimestamp(now)
+        times = {now + i * HOURS * 3600 for i in range(1, 48 // HOURS)}
+        for i in range(DAYS + 1):
+            day = today.date() + timedelta(days=i)
+            times.add(datetime(day.year, day.month, day.day, hour, minute).timestamp())
+        out = [[int(now), store.due_count(now)]]
+        for when in sorted(t for t in times if t > now):
+            yield
+            out.append([int(when), store.due_count(when)])
+        return out
 
     def _by_language(self, now: float) -> list[dict]:
         """How many of the cards due are in which language, when there's more than one."""

@@ -22,7 +22,7 @@ from scriptorium.version import VERSION
 # what can be asked about cards: each is a method of Cards
 CARDS = ("today", "next", "answer", "undo", "check", "decks", "starters", "begin", "due", "pause", "rename", "delete_deck",
          "find", "card", "save", "offer", "forget", "turn", "reset", "delete", "settings", "set", "ways", "catch_up", "statistics",
-         "copies", "copy", "look_into", "go_back", "daily_copy")
+         "copies", "copy", "look_into", "go_back", "daily_copy", "ahead")
 
 # and about texts, of Reading
 TEXTS = ("shelf", "take_in", "remove", "known", "page", "stay", "colors", "word", "add_word", "headwords", "choose", "forms",
