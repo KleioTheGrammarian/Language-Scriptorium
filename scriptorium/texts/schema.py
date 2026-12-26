@@ -19,6 +19,7 @@ import sqlite3
 from collections.abc import Callable
 
 from scriptorium.lang.lemmafix import Resolver
+from scriptorium.place import journal
 from scriptorium.texts import mend
 
 VERSION = 3
@@ -215,7 +216,7 @@ def connect(path: str, wait: int) -> sqlite3.Connection:
     db = sqlite3.connect(path, timeout=wait)
     try:
         db.execute("PRAGMA busy_timeout = 1000")
-        db.execute("PRAGMA journal_mode = WAL")
+        journal(db)
     except sqlite3.OperationalError:
         pass
     finally:

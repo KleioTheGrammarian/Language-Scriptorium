@@ -30,6 +30,7 @@ from scriptorium.lang.languages import LANGUAGES
 from scriptorium.toolrun import tool_command
 from scriptorium.ui import overlay, own_schedule, settings_page
 from tests.computers import alone
+from tests.here import needs_programs
 
 START = 1_760_000_000.0
 FORGETFUL = tuple(x * k for x, k in zip(W, (0.35, 0.35, 0.35, 0.35))) + (W[4] + 0.9, W[5], W[6], W[7], W[8] - 0.5) + W[9:]
@@ -268,6 +269,7 @@ class StoreTest(TempTest):
         self.assertEqual((self.rows(), self.store.setting("own_schedule")), (before, ""))
 
 
+@needs_programs
 class ToolTest(TempTest):
     """The tool, in a process of its own, as the app runs it."""
 

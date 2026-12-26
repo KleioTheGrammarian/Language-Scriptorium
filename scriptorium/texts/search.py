@@ -17,22 +17,26 @@ import re
 import sqlite3
 import threading
 import unicodedata
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
 from typing import NamedTuple
 
 from scriptorium.lang.greek import beta_to_unicode
 from scriptorium.lang.languages import LANGUAGES, bare, lang_of, lang_of_urn, match_key
 from scriptorium.lang.parses import describe_asked, parse_is
+from scriptorium.place import PATIENCE
 from scriptorium.texts.concordance import LIMIT, Place
 from scriptorium.texts.parsed import Parsed
 from scriptorium.texts.passages import cite_at, shorten
 from scriptorium.texts.sentences import capitals_begin, ends_in
+from scriptorium.turns import finish, told
 
 MOST = 3                        # parts in one search
 NEAR = ("next", "within", "sentence")
 FURTHEST = 50                   # "within … words"
 MANY = 40                      # more headwords than this, and each word is looked at instead
 OFTEN = 3000                    # when the rarest part comes more often, a text's words are all looked up at once
+
+SOME = 5000                             # headwords or forms that are looked at in one step
 
 
 class Part(NamedTuple):
@@ -139,45 +143,58 @@ def pattern(text: str, letters: Callable[[str], str] = bare) -> Callable[[str], 
     return lambda key: looks.fullmatch(fold(key)) is not None
 
 
-def headwords(text: str, parsed: Parsed, form_ids: Callable[[str], set[int]]) -> set[str]:
+def headwords(text: str, parsed: Parsed, form_ids: Callable[[str], Generator]) -> Generator[None, None, set[str]]:
     """The keys of the headwords that a word is: itself if it's one, with its accents if it's typed with any, and otherwise
-    the ones it's a form of. A headword you chose for a word may not be in any text by itself."""
+    the ones it's a form of. A headword you chose for a word may not be in any text by itself. In steps, as form_ids() is."""
     lang, lemmas, moved, letters, key = parsed.lang, parsed.lemmas, parsed.fixes.heads, bare(text), match_key(text)
     known = {k for _, k, _ in lemmas.values()} | {match_key(lemma) for lemma, _ in moved.values()}
-    keys = {k for k in known if k and parsed.letters(k) == letters and lang_of(k) == lang}
+    keys = set()
+    for n, k in enumerate(known):
+        if n % SOME == 0:
+            yield
+        if k and parsed.letters(k) == letters and lang_of(k) == lang:
+            keys.add(k)
     if key in keys and marked(text):
         return {key}                            # typed with its accents: εἶμι isn't εἰμί
     if keys:
         return keys
-    out = {lemmas[i][1] for i in form_ids(text) if i in lemmas}
+    out = {lemmas[i][1] for i in (yield from form_ids(text)) if i in lemmas}
     return out | {match_key(lemma) for (form, _), (lemma, _) in moved.items() if form == key or bare(form) == letters}
 
 
-def _wanted(db: sqlite3.Connection, q: Query, part: Part, parsed: Parsed) -> Wanted:
+def _wanted(db: sqlite3.Connection, q: Query, part: Part, parsed: Parsed) -> Generator[None, None, Wanted]:
     asked, text = dict(part.asked), typed(part.text, q.lang)
     if not text:
         return Wanted(None, None, asked, None, None, 1e9)
 
-    def forms_like(text: str) -> dict[str, list]:
+    def forms_like(text: str) -> Generator[None, None, dict[str, list]]:
         """{a form's key: [(headword's number, text, times)]}, of the forms that look so."""
         if "*" not in text and marked(text):
             forms = [match_key(text)]
         else:
-            looks = pattern(text, parsed.letters)
-            forms = [form for form, in db.execute("SELECT DISTINCT form_key FROM work_forms") if looks(form)]
+            looks, forms = pattern(text, parsed.letters), []
+            for n, (form,) in enumerate(db.execute("SELECT DISTINCT form_key FROM work_forms")):
+                if n % SOME == 0:
+                    yield
+                if looks(form):
+                    forms.append(form)
         out: dict[str, list] = {}
         for some in _batched(forms, 500):
+            yield
             for form, lid, urn, n in db.execute("SELECT form_key, lemma_id, urn, SUM(count) FROM work_forms WHERE form_key IN "
                                                 f"({','.join('?' * len(some))}) GROUP BY form_key, lemma_id, urn", some):
                 out.setdefault(form, []).append((lid, urn, n))
         return out
 
+    def ids_of(text: str) -> Generator[None, None, set[int]]:
+        return {r[0] for its in (yield from forms_like(text)).values() for r in its}
+
     if part.exact:
-        found = forms_like(text)
+        found = yield from forms_like(text)
         rows = [r for its in found.values() for r in its if lang_of_urn(r[1]) == q.lang]
         return Wanted(None, frozenset(found), asked, frozenset(lid for lid, _, _ in rows),
                       frozenset(urn for _, urn, _ in rows), sum(n for _, _, n in rows))
-    keys = headwords(text, parsed, lambda t: {r[0] for its in forms_like(t).values() for r in its})
+    keys = yield from headwords(text, parsed, ids_of)
     if not keys:
         raise Unknown(text)
     return of_headwords(db, keys, parsed, asked)
@@ -283,7 +300,17 @@ class Text:
 
     def all_words(self) -> set[tuple[str, int, int]]:
         """Every different word of the text: (form, headword's number, parse's number)."""
-        return {(self.passages[i][3][s:e], lid, mid) for i in self._first for s, e, lid, mid in self.words(i)}
+        return finish(self.reading())
+
+    def reading(self) -> Generator[None, None, set[tuple[str, int, int]]]:
+        """all_words() in small steps (turns.py)."""
+        out = set()
+        for n, i in enumerate(self._first):
+            if n % 100 == 0:
+                yield
+            text = self.passages[i][3]
+            out.update((text[s:e], lid, mid) for s, e, lid, mid in self.words(i))
+        return out
 
     def _piece(self, first: int) -> tuple[str, list[int], list[int]]:
         """The passages that follow each other from this one on, with nothing between, as one text: (it, where each starts,
@@ -362,15 +389,23 @@ def groups(hits: list[list[int]], most: int | None, ordered: bool) -> list[tuple
     return out
 
 
-def find(path: str, q: Query, parsed: Parsed, urns=None, limit: int | None = LIMIT, stop: threading.Event | None = None):
+def find(path: str, q: Query, parsed: Parsed, urns=None, limit: int | None = LIMIT,
+         stop: threading.Event | None = None) -> Iterator:
     """Look for the words in the library at path, text by text (by author and title), told as concordance.search tells it:
     ("place", Place) for each sentence, the first `limit` of them, ("work", urn, n) after each text, n being how many of
     the first part's words were found with the others, and last ("more",) if there were more sentences than the limit.
     urns: just these texts. Raises Unknown for a word that no text has."""
-    db = sqlite3.connect(path, timeout=15)
+    return told(finding(path, q, parsed, urns, limit), stop)
+
+
+def finding(path: str, q: Query, parsed: Parsed, urns=None, limit: int | None = LIMIT) -> Generator:
+    """find() in small steps (turns.py)."""
+    db = sqlite3.connect(path, timeout=PATIENCE)
     try:
         db.execute("PRAGMA query_only = 1")
-        wanted = [_wanted(db, q, p, parsed) for p in q.parts]
+        wanted = []
+        for p in q.parts:
+            wanted.append((yield from _wanted(db, q, p, parsed)))
         tests = [Test(w, parsed) for w in wanted]
         rare = min(range(len(wanted)), key=lambda i: wanted[i].times)
         most = {"next": len(wanted) - 1, "within": q.words, "sentence": None}[q.near]
@@ -380,14 +415,16 @@ def find(path: str, q: Query, parsed: Parsed, urns=None, limit: int | None = LIM
             if lang_of_urn(urn) != q.lang or urns is not None and urn not in urns or \
                     any(w.texts is not None and urn not in w.texts for w in wanted):
                 continue
-            if stop is not None and stop.is_set():
-                return
+            yield
             text, count = Text(db, urn), 0
             own = parsed.has_own(urn)
             if wanted[rare].times > OFTEN and any(w.asked for w in wanted):
-                parsed.prepare(text.all_words())
+                yield from parsed.preparing((yield from text.reading()))
             just_count: set | None = set() if len(tests) == 1 else None
-            for which in sentences_with(text, tests[rare], own, stop):
+            for which in sentences_with(text, tests[rare], own):
+                if which is None:
+                    yield
+                    continue
                 if just_count is not None and limit is not None and shown >= limit:
                     count, more = count + which[1], True        # past the limit: counted, not shown
                     continue
@@ -401,8 +438,6 @@ def find(path: str, q: Query, parsed: Parsed, urns=None, limit: int | None = LIM
                     continue
                 shown += 1
                 yield "place", _place(text, its, sorted({k for g in found for k in g}))
-            if stop is not None and stop.is_set():
-                return
             if count:
                 yield "work", urn, count
         if more:
@@ -430,17 +465,25 @@ def _hits(text: Text, its: Sentence, tests: list[Test], rare: int, most: int | N
     return out
 
 
-def sentences_with(text: Text, test: Test, own: bool, stop):
-    """The sentences with a word that passes the test, in order, each with how many it has."""
+def sentences_with(text: Text, test: Test, own: bool) -> Iterator[tuple | None]:
+    """The sentences with a word that passes the test, in order, each with how many it has; and None now and then, so that
+    something else can have its turn."""
     ids = test.want.ids
     looks = re.compile(rf",(?:{'|'.join(map(str, ids))}),\d+\]") if ids and len(ids) <= MANY and not own else None
-    passes = {w for w in text.all_words() if test(*w, ())} if ids is None and not own else None
+    passes = None
+    if ids is None and not own:
+        passes = set()
+        for n, w in enumerate((yield from text.reading())):
+            if n % 200 == 0:
+                yield None
+            if test(*w, ()):
+                passes.add(w)
     last, n = None, 0
     for i, (seq, _, kind, letters, toks) in enumerate(text.passages):
+        if i % 50 == 0:
+            yield None
         if kind not in ("p", "l") or looks is not None and looks.search(toks) is None:
             continue
-        if stop is not None and stop.is_set():
-            return
         for s, e, lid, mid in text.words(i):
             if ids is not None and lid not in ids and not own:
                 continue

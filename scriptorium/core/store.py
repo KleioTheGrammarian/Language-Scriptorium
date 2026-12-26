@@ -17,7 +17,7 @@ import sqlite3
 import time
 from bisect import bisect_right
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from dataclasses import dataclass, fields, replace
 from datetime import date
 from typing import NamedTuple
@@ -25,6 +25,7 @@ from typing import NamedTuple
 from scriptorium.core import catch_up, fitting, scheduler
 from scriptorium.core.scheduler import STRUGGLING_GAP, STRUGGLING_LAPSES, CardState, day_start_after
 from scriptorium.lang.languages import LANGUAGES, bare, lang_of_card
+from scriptorium.turns import finish
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cards (
@@ -1096,19 +1097,25 @@ class Store:
     def catching_up_sums(self, now: float, new_too: bool, pace: int = 0) -> Callable[[], list[tuple[int, int | None]]]:
         """What works out ways_to_catch_up(), with all it needs to know already taken from here: with many thousands of cards
         that takes seconds, so it can be done in a thread."""
+        steps = self.catching_up_steps(now, new_too, pace)
+        next(steps)                                     # (what it needs to know)
+        return lambda: finish(steps)
+
+    def catching_up_steps(self, now: float, new_too: bool, pace: int = 0) -> Generator[None, None, list[tuple[int, int | None]]]:
+        """The same in small steps (turns.py): the first is all that asks the store."""
         cards = [(c.id, c.sched) for c in map(_row_to_card, self.q(
             f"SELECT * FROM cards WHERE state != 'new' AND {ACTIVE}"))]
         new = (self.new_pace(), self.new_waiting()) if new_too else (0, 0)
         waiting, how = self.waiting(now), (self.retention(), self.setting_int("popup_minutes"), self.memory(), new)
 
-        def sums() -> list[tuple[int, int | None]]:
-            def needed(per_day):
-                return catch_up.days_needed(cards, per_day, now, *how)
-            ways = dict(catch_up.choices(waiting, needed))
-            if pace and pace not in ways:
-                ways[pace] = needed(pace)
-            return sorted(ways.items())
-        return sums
+        yield
+
+        def needed(per_day: int) -> Generator:
+            return catch_up.days_needed(cards, per_day, now, *how)
+        ways = dict((yield from catch_up.choices(waiting, needed)))
+        if pace and pace not in ways:
+            ways[pace] = yield from needed(pace)
+        return sorted(ways.items())
 
     def _share_left(self, now: float) -> int | None:
         """How many more of the cards waiting come up today. None: all of them, as you aren't catching up."""

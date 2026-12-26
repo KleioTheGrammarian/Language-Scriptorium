@@ -236,7 +236,7 @@ class Misses:
     def of(self, lang: str, drill: str) -> list[Missed]:
         """Those of a drill, the longest ago first."""
         return [Missed(lang, *r) for r in self.db.execute(
-            "SELECT lemma, pos, what, times, at FROM form_misses WHERE lang = ? AND drill = ? ORDER BY at", (lang, drill))]
+            "SELECT lemma, pos, what, times, at FROM form_misses WHERE lang = ? AND drill = ? ORDER BY at, rowid", (lang, drill))]
 
     def add(self, q: Question, now: float | None = None):
         """A question wasn't known."""

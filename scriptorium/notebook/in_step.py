@@ -26,6 +26,7 @@ from scriptorium.core.sync import KEEP_OLD, NAME, put_whole, safe_name
 from scriptorium.lang.greek import nfc
 from scriptorium.notebook.files import GRAPH, INK, TRASH, NameProblem, Notebook, ending, ink_of, inside, is_graph, join
 from scriptorium.notebook.graph import same_graph
+from scriptorium.place import loads
 
 FORMAT = 1
 LIST, FILES = "notes.list", "notes"             # in a computer's own part of the folder
@@ -149,7 +150,7 @@ class NotesInStep:
         """({a key: its record}, {a key: [its path here, its stamp, its handwriting's]}) as the last round left them."""
         try:
             with open(self.known, encoding="utf-8") as f:
-                its = json.load(f)
+                its = loads(f.read())
             if its["format"] == FORMAT and its["me"] == me:
                 return dict(its["records"]), dict(its["here"])
         except (OSError, ValueError, KeyError, TypeError):
@@ -272,7 +273,7 @@ class NotesInStep:
                 with open(path, "rb") as f:
                     unpack = zlib.decompressobj()
                     data = unpack.decompress(f.read(), MOST_LIST)
-                raw = json.loads(data.decode("utf-8", "surrogatepass"))
+                raw = loads(data.decode("utf-8", "surrogatepass"))
                 if raw["format"] > FORMAT:
                     out.newer.append(str(raw["name"]))
                     continue

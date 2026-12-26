@@ -4,8 +4,8 @@ from __future__ import annotations
 import hashlib
 import os
 import urllib.error
-import urllib.request
 
+from scriptorium import net
 from scriptorium.upstream import as_tried
 
 
@@ -20,10 +20,8 @@ def fetch(url: str, first: int | None = None) -> bytes:
     headers = {"User-Agent": "scriptorium-library/1.0"}
     if first:
         headers["Range"] = f"bytes=0-{first - 1}"
-    req = urllib.request.Request(url, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=120) as r:
-            return r.read(first) if first else r.read()
+        return net.fetch(url, headers, most=first or -1)
     except urllib.error.HTTPError as e:
         before = as_tried(url) if e.code == 404 else None
         if before is None:
@@ -37,9 +35,7 @@ def fetch_to(url: str, path: str, what: str = "", sha256: str = ""):
         return
     log(f"Downloading {what or os.path.basename(path)}…")
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    req = urllib.request.Request(url, headers={"User-Agent": "scriptorium/1.0"})
-    with urllib.request.urlopen(req, timeout=600) as r:
-        data = r.read()
+    data = net.fetch(url, {"User-Agent": "scriptorium/1.0"}, timeout=600)
     if sha256 and hashlib.sha256(data).hexdigest() != sha256:
         raise ValueError(f"{what or os.path.basename(path)} isn't the file it should be (its checksum is wrong)")
     with open(path + ".part", "wb") as f:

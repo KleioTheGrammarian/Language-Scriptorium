@@ -24,6 +24,7 @@ import json
 import re
 import unicodedata
 from collections import Counter
+from collections.abc import Generator
 from dataclasses import dataclass, field
 
 from scriptorium.core.look import pick, setting
@@ -35,6 +36,7 @@ from scriptorium.texts.library import NOT_WORDS, Library
 from scriptorium.texts.other_headwords import taught_too, the_list
 from scriptorium.texts.parsed import Fixes, Parsed
 from scriptorium.texts.principal_parts import principal_parts
+from scriptorium.turns import finish
 
 WORDS_VERSION = "5"     # bump when card_word or about_latin changes, so the cards' words are worked out again
 LEVEL_NAMES = ["Not in your cards", "New / learning", "Young", "Growing", "Known"]
@@ -598,12 +600,17 @@ class Vocab:
 
     def coverage(self, urn: str) -> Coverage:
         """How much of a text's vocabulary your cards cover, by level."""
+        return finish(self.covering(urn))
+
+    def covering(self, urn: str) -> Generator[None, None, Coverage]:
+        """coverage() in small steps (turns.py)."""
         self.refresh()
         if urn in self._cov:
             return self._cov[urn]
         base = self._base.get(urn)
         if base is None:
-            base = self._base[urn] = self._count_words(urn, self.library.work_forms(urn))
+            for_what = self._base                       # (if your fixes change meanwhile, it isn't kept: refresh() makes another)
+            base = for_what[urn] = yield from self._count_words(urn, self.library.work_forms(urn))
         cov = self._cov[urn] = self._with_levels(base)
         return cov
 
@@ -611,7 +618,7 @@ class Vocab:
         """coverage(), for one part of a text (Library.parts). It isn't kept."""
         self.refresh()
         rows, seqs = self.library.part_forms(urn, part)
-        return self._with_levels(self._count_words(urn, rows, seqs))
+        return self._with_levels(finish(self._count_words(urn, rows, seqs)))
 
     def to_learn(self, urn: str, part: str | None = None) -> ToLearn:
         """The words of a text, or of a part of it, that aren't in your cards, the commonest first."""
@@ -630,7 +637,7 @@ class Vocab:
             cov.tokens_by_level[lvl] += n
         return cov
 
-    def _count_words(self, urn: str, rows, seqs: set[int] | None = None) -> Coverage:
+    def _count_words(self, urn: str, rows, seqs: set[int] | None = None) -> Generator[None, None, Coverage]:
         """The words of a text (the slow part, without levels), from how often each of its forms comes: `rows`, as
         Library.work_forms() has them. With `seqs`, they're only those passages' words."""
         lemmas = self.library.lemmas()
@@ -652,7 +659,9 @@ class Vocab:
             if u not in cov.sample:
                 cov.sample[u] = (lemma, fk, pos)
 
-        for lid, fk, pos, n in rows:
+        for k, (lid, fk, pos, n) in enumerate(rows):
+            if k % 1000 == 0:
+                yield
             lemma, lk, _ = lemmas.get(lid, ("", "", ""))
             count(*self.resolve(lemma, lk, pos, fk), fk, n)
         # single words you fixed: take them off what they were, put them on what they are

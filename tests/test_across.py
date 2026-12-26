@@ -23,6 +23,7 @@ from scriptorium.texts import across, editions, profiles
 from scriptorium.texts.across import BIBLE, FROM_GREEK, FROM_LATIN, GUESS, KIN, SIDES, STATED, SURE, USUAL, Across
 from scriptorium.texts.dictionaries import LatinDictionaries, lewis_greek
 from scriptorium.tools.read_sentences import places
+from tests.here import made_up_web
 from tests.tables import DICTIONARY, LATIN_TABLES
 from tests.test_import import ImportTest as ImportBase
 
@@ -274,7 +275,7 @@ class ImportingTest(ImportBase):
         os.makedirs(folder)
         with open(os.path.join(folder, vulgate.FILE), "wb") as f:
             f.write(bible_file(*PHILEMON))
-        with mock.patch("urllib.request.urlopen", side_effect=AssertionError("it's asking the internet")):
+        with made_up_web(mock.Mock(side_effect=AssertionError("it's asking the internet"))):
             out = self.run_tool("--works", "urn:cts:latinLit:vulgate.phm")
         self.assertIn("Philemon: ", out)
         self.assertEqual(self.rows("SELECT author, author_grc, title, title_grc, source, edition FROM works"),

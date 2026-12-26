@@ -11,8 +11,9 @@ from __future__ import annotations
 import json
 import re
 import threading
-import urllib.request
 from dataclasses import dataclass
+
+from scriptorium import net
 
 # where it's published. If that ever changes, the copies that people have go on asking here: GitHub sends them on to the new
 # address, but they don't take a release there for one of ours (read()), so they'd never hear of a new version again
@@ -111,11 +112,9 @@ def due(now: float, started: float, checked: float, tried: float) -> bool:
 def ask(current: str, timeout: float = TIMEOUT) -> tuple[bool, Release | None]:
     """Ask GitHub for its newest release: (whether it answered, the release). Never an error: offline, refused
     (GitHub allows 60 questions an hour from one address) or an answer it can't read are all (False, None)."""
-    req = urllib.request.Request(LATEST, headers={"User-Agent": f"Scriptorium/{current}",
-                                                  "Accept": "application/vnd.github+json"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            answer = json.loads(r.read(2_000_000).decode("utf-8"))
+        answer = json.loads(net.fetch(LATEST, {"User-Agent": f"Scriptorium/{current}", "Accept": "application/vnd.github+json"},
+                                      timeout, 2_000_000).decode("utf-8"))
     except Exception:  # noqa: BLE001  (whatever it is, it's said nowhere: the next try may get through)
         return False, None
     return True, read(answer)

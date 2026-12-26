@@ -11,6 +11,7 @@ import unittest
 from scriptorium.importing.writer import LibraryWriter
 from scriptorium.texts import schema
 from scriptorium.texts.library import Library
+from tests.here import IN_BROWSER
 
 # library.db as an early version made it: no categories inside categories, no Greek names, no levels
 EARLY = """
@@ -116,7 +117,7 @@ class SchemaTest(unittest.TestCase):
         self.addCleanup(lib.db.close)
         self.assertEqual(shape(writer.db), shape(lib.db))
         self.assertEqual(shape(lib.db), self.new())
-        self.assertEqual(lib.db.execute("PRAGMA journal_mode").fetchone()[0], "wal")
+        self.assertEqual(lib.db.execute("PRAGMA journal_mode").fetchone()[0], "truncate" if IN_BROWSER else "wal")
 
 
 if __name__ == "__main__":

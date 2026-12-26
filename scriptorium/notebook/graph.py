@@ -19,6 +19,7 @@ from dataclasses import dataclass, field, replace
 from scriptorium.notebook import ink
 from scriptorium.notebook.ink import Stroke
 from scriptorium.notebook.markdown import escaped, mentions
+from scriptorium.place import loads
 
 NOTE, TEXT, HEADING, FRAME, WEB, FILE = "note", "text", "heading", "frame", "web", "file"     # the kinds of node
 APP = "app"                                             # something of the app's: a passage, a card, an entry (nodes/)
@@ -371,7 +372,7 @@ def read(text: str) -> Graph:
     if not text.strip():
         return graph
     try:
-        its = json.loads(text)
+        its = loads(text)
     except (ValueError, RecursionError) as e:
         raise NotAGraph(f"This file isn't a graph that can be read: {e}") from e
     if not isinstance(its, dict) or not all(isinstance(its.get(k, []), list) for k in ("nodes", "edges")):
@@ -605,7 +606,7 @@ def added(text: str, node: Node) -> str:
 def written_sides(text: str) -> Callable[[Edge], tuple[str, str]]:
     """What tells the sides a file says a line has, whether they're the nearest or chosen. An empty file is a graph too."""
     its = {}
-    for raw in json.loads(text).get("edges", []) if text.strip() else ():
+    for raw in loads(text).get("edges", []) if text.strip() else ():
         if isinstance(raw, dict) and isinstance(raw.get("id"), str):
             its.setdefault(raw["id"], raw)
 

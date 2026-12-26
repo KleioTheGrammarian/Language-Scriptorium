@@ -14,6 +14,7 @@ from scriptorium.importing.download import fetch, log
 from scriptorium.importing.names import KNOWN_TITLES, LATIN_AUTHORS, tei_title, work_metadata
 from scriptorium.importing.writer import LibraryWriter
 from scriptorium.lang.languages import LANGUAGES, LANG_NAMES, lang_of_urn
+from scriptorium.turns import several
 
 SOURCES = {
     "greekLit": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/master/data",
@@ -165,7 +166,6 @@ def build_catalog(lib: "LibraryWriter"):
     """List every work in the repositories (every Greek one in canonical-greekLit
     and First1KGreek, every Latin one in canonical-latinLit), with its author,
     title and size, so the app can offer them for import."""
-    from concurrent.futures import ThreadPoolExecutor
     rows: dict[str, tuple] = {}
     names = lib.names()
     graded = {(u, e): g for u, e, g in lib.db.execute("SELECT urn, edition, grade_info FROM catalog")}
@@ -194,10 +194,10 @@ def build_catalog(lib: "LibraryWriter"):
                 return None
 
         groups = sorted({g for g, _ in works})
-        with ThreadPoolExecutor(16) as ex:
-            group_cts = dict(zip(groups, ex.map(lambda g: get(f"{base}/{g}/__cts__.xml"), groups)))
+        with several(16) as each:
+            group_cts = dict(zip(groups, each(lambda g: get(f"{base}/{g}/__cts__.xml"), groups)))
             keys = sorted(works)
-            work_cts = list(ex.map(lambda k: get(f"{base}/{k[0]}/{k[1]}/__cts__.xml"), keys))
+            work_cts = list(each(lambda k: get(f"{base}/{k[0]}/{k[1]}/__cts__.xml"), keys))
         untitled = []
         for (group, work), cw in zip(keys, work_cts):
             edition, size = listing.edition(sorted(works[(group, work)]))
@@ -217,8 +217,8 @@ def build_catalog(lib: "LibraryWriter"):
                          meta["author_grc"], KNOWN_TITLES.get(urn) or meta["title_grc"],
                          graded.get((urn, edition)))       # same file as before: same level
         if untitled:                           # no title in the catalogue file: read the text's header
-            with ThreadPoolExecutor(8) as ex:
-                heads = list(ex.map(lambda u: get_part(f"{base}/{u[1]}/{u[2]}/{u[3]}.xml"), untitled))
+            with several(8) as each:
+                heads = list(each(lambda u: get_part(f"{base}/{u[1]}/{u[2]}/{u[3]}.xml"), untitled))
             for (urn, *_), head in zip(untitled, heads):
                 t = tei_title(head) if head else ""
                 if t:

@@ -37,7 +37,7 @@ MAY_USE_THE_SYSTEM = {"ui.platform.windows", "ui.platform.mac", "ui.platform.lin
 X11 = sys.platform.startswith("linux") and bool(os.environ.get("DISPLAY"))      # an X11 screen to try things on
 JEEPNEY = importlib.util.find_spec("jeepney") is not None
 # where the code asks which system it's on
-MAY_ASK = {"ui.platform", "paths", "startup", "toolrun", "selftest", "tools.install_odycy"}
+MAY_ASK = {"place", "ui.platform", "paths", "startup", "toolrun", "selftest", "tools.install_odycy"}
 
 
 def source(path: str) -> str:

@@ -40,6 +40,8 @@ Every public class and function has one: please give yours one too, saying what 
     python -m unittest                          all of them, which can take well over half an hour
     python -m tests.part 1 6                    the first of six parts; run a few at once to be done sooner
     python -m unittest tests.test_scheduler -v  one file
+    python -m tests.in_browser                  all that needs no window, in a browser, as phones will run it: two minutes
+    python -m tests.in_browser search -v        one file there
 
 They need no downloads, no models and no network. They make what they need in temporary folders, and never
 touch your data, the registry or your keyboard layout; please keep it that way. A few open a small,

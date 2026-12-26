@@ -13,6 +13,7 @@ from scriptorium.core import catch_up, scheduler
 from scriptorium.core.catch_up import CatchUp
 from scriptorium.core.scheduler import DAY, CardState, day_start_after
 from scriptorium.core.store import Store
+from scriptorium.turns import finish
 from scriptorium.ui import catch_up_dialog
 from scriptorium.ui.catch_up_dialog import CatchUpButton, CatchUpDialog, cards, how_long
 from tests.test_quotes_window import WindowTest
@@ -183,13 +184,18 @@ class LimitTest(unittest.TestCase):
 
     def test_paces(self):
         """The gentlest first, each the smallest that's done in time."""
-        self.assertEqual(catch_up.choices(1000, lambda pace: round(1000 / pace)), [(40, 25), (70, 14), (140, 7), (240, 4)])
-        self.assertEqual(catch_up.choices(20, lambda pace: 1), [])
-        self.assertEqual(catch_up.choices(65, lambda pace: None), [], "no pace is enough")
+        def choices(waiting, days):
+            def needed(pace):
+                yield
+                return days(pace)
+            return finish(catch_up.choices(waiting, needed))
+        self.assertEqual(choices(1000, lambda pace: round(1000 / pace)), [(40, 25), (70, 14), (140, 7), (240, 4)])
+        self.assertEqual(choices(20, lambda pace: 1), [])
+        self.assertEqual(choices(65, lambda pace: None), [], "no pace is enough")
         c = CardState("review", 5, 5, 5, 1, 0, NOON - DAY, NOON - 6 * DAY)
         args = (NOON, 0.9, 15, scheduler.STANDARD)
-        self.assertEqual(catch_up.days_needed([(i, c) for i in range(30)], 30, *args), 1)
-        self.assertIsNone(catch_up.days_needed([(i, c) for i in range(3000)], 20, *args))
+        self.assertEqual(finish(catch_up.days_needed([(i, c) for i in range(30)], 30, *args)), 1)
+        self.assertIsNone(finish(catch_up.days_needed([(i, c) for i in range(3000)], 20, *args)))
 
 
 class WordsTest(unittest.TestCase):

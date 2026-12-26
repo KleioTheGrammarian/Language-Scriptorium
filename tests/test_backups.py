@@ -22,6 +22,7 @@ from scriptorium.core import backups, scheduler, store as store_module
 from scriptorium.core.scheduler import DAY
 from scriptorium.core.store import OLD_WELCOME, WELCOME_CARDS, Store, correct_welcome, seed_welcome
 from scriptorium.ui import settings_page
+from tests.here import needs_threads
 
 NOON = time.mktime((2026, 12, 21, 12, 0, 0, 0, 0, -1))
 
@@ -237,6 +238,7 @@ class AppTest(unittest.TestCase):
         for name in ("_maybe_back_up", "_backed_up", "_handle"):
             setattr(a, name, getattr(App, name).__get__(a))
 
+    @needs_threads
     def test_once_a_day_if_ticked(self):
         self.store.set_setting("auto_backup", "0")
         self.app._maybe_back_up()
@@ -256,6 +258,7 @@ class AppTest(unittest.TestCase):
         again.assert_not_called()
         self.assertEqual(self.logged, [])
 
+    @needs_threads
     def test_a_failure_is_logged_and_tried_again_later(self):
         with mock.patch.object(backups, "make", side_effect=OSError("disk full")):
             self.app._maybe_back_up()

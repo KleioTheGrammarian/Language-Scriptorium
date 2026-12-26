@@ -10,6 +10,7 @@ from __future__ import annotations
 import heapq
 import json
 import random
+from collections.abc import Callable, Generator
 from dataclasses import asdict, dataclass
 
 from scriptorium.core import scheduler
@@ -57,16 +58,17 @@ def is_big(waiting: int, usual: float) -> bool:
 
 
 def days_needed(cards: list[tuple[int, CardState]], per_day: int, now: float, retention: float, retry_minutes: int,
-                memory: Memory, new: tuple[int, int] = (0, 0)) -> int | None:
+                memory: Memory, new: tuple[int, int] = (0, 0)) -> Generator[None, None, int | None]:
     """About how many days it takes at this pace, doing it every day: today is the first. The learner is made up, and
     remembers a card as often as the scheduler expects you to. Cards that come due meanwhile are counted, those you've
     just answered too. `cards` are all you've studied: [(id, its state)]; `new`: (new cards a day, how many there are).
-    None if it takes longer than LONGEST."""
+    None if it takes longer than LONGEST. In small steps (turns.py), as with many cards it takes a while."""
     rng = random.Random(3)
     due = [(c.due, key, c) for key, c in cards]
     heapq.heapify(due)
     pace, left = new
     for day in range(LONGEST):
+        yield
         t, done = now + day * DAY, []
         while due and due[0][0] <= t and len(done) < per_day:
             _, key, card = heapq.heappop(due)
@@ -84,21 +86,21 @@ def days_needed(cards: list[tuple[int, CardState]], per_day: int, now: float, re
     return None
 
 
-def choices(waiting: int, needed) -> list[tuple[int, int]]:
+def choices(waiting: int, needed: Callable[[int], Generator]) -> Generator[None, None, list[tuple[int, int]]]:
     """The paces to offer: [(cards a day, about how many days)], the gentlest first. For each of TARGETS, the smallest
     pace that's done in time. `needed(pace)` is days_needed() for your cards."""
     paces, out = [p for p in PACES if p < waiting], {}
     known: dict[int, int] = {}
 
-    def days(pace: int) -> int:
+    def days(pace: int) -> Generator[None, None, int]:
         if pace not in known:
-            known[pace] = needed(pace) or LONGEST + 1
+            known[pace] = (yield from needed(pace)) or LONGEST + 1
         return known[pace]
     for target in TARGETS:
         lo, hi = 0, len(paces)
         while lo < hi:
             mid = (lo + hi) // 2
-            lo, hi = (lo, mid) if days(paces[mid]) <= target else (mid + 1, hi)
-        if lo < len(paces) and days(paces[lo]) > 1:
-            out[paces[lo]] = days(paces[lo])
+            lo, hi = (lo, mid) if (yield from days(paces[mid])) <= target else (mid + 1, hi)
+        if lo < len(paces) and (yield from days(paces[lo])) > 1:
+            out[paces[lo]] = known[paces[lo]]
     return sorted(out.items())

@@ -18,6 +18,7 @@ from scriptorium.grammar import books
 from scriptorium.importing import download, lemmatizers, sources
 from scriptorium.lang import lemmafix
 from scriptorium.tools import build_latin, build_lexicon
+from tests.here import made_up_web
 
 COMMIT = re.compile(r"/[0-9a-f]{40}(/|$)")
 
@@ -54,9 +55,8 @@ class FetchTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path = os.path.join(tmp.name, "in", "file.xml")
-        for p in (mock.patch.object(download.urllib.request, "urlopen", self.open), mock.patch.object(download, "log")):
-            p.start()
-            self.addCleanup(p.stop)
+        self.enterContext(made_up_web(self.open))
+        self.enterContext(mock.patch.object(download, "log"))
 
     def open(self, req, timeout=None):
         self.asked.append(req.full_url)

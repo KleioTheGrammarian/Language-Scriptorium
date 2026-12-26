@@ -20,14 +20,17 @@ import re
 import sqlite3
 import threading
 from array import array
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
+from contextlib import closing
 from dataclasses import dataclass
 from typing import NamedTuple
 
 from scriptorium.core.vocab import KNOWN_FROM, Vocab, parse_unit
 from scriptorium.lang.languages import LANGUAGES, bare, lang_of, lang_of_urn, match_key
+from scriptorium.place import PATIENCE, journal
 from scriptorium.texts.library import NOT_WORDS
 from scriptorium.texts.quotes import Quote, excerpt
+from scriptorium.turns import finish, in_background
 
 FILE = "sentences.db"
 FORMAT = "3"                    # change it when cut() or the tables do, and the list is made again
@@ -195,12 +198,15 @@ def _finite(feats: str) -> bool:
     return "VerbForm=Fin" in feats or ("Mood=" in feats and "VerbForm=" not in feats)
 
 
-def whole_sentences(passages, lang: str, lemmas: dict, morphs: dict) -> Iterator[tuple[Cut, list[tuple]]]:
+def whole_sentences(passages, lang: str, lemmas: dict, morphs: dict) -> Iterator[tuple[Cut, list[tuple]] | None]:
     """The whole sentences of a text that are neither very short nor very long, each with its words: (headword, its key,
-    part of speech, the form's key). Numbers in letters (XV) aren't among them."""
+    part of speech, the form's key). Numbers in letters (XV) aren't among them. And None now and then, so that something else can
+    have its turn."""
     numeral = LANGUAGES[lang].text.numeral
     found, verbs = [], False
-    for c in cut(passages, lang):
+    for n, c in enumerate(cut(passages, lang)):
+        if n % 50 == 0:
+            yield None
         verb = any(_finite(morphs.get(mid, ("", ""))[1]) for _, _, _, mid in c.words)
         verbs = verbs or verb
         if c.whole:
@@ -234,6 +240,7 @@ at INTEGER,
 CREATE INDEX IF NOT EXISTS sentences_urn ON sentences(urn);
 CREATE TABLE IF NOT EXISTS uses(word INTEGER, sentence INTEGER, PRIMARY KEY(word, sentence)) WITHOUT ROWID;
 """
+AT_ONCE = 200                                           # sentences that are written in one step
 TRIES = 3                                               # at bringing the list up to date, if something's in the way
 COLUMNS = "id, urn, verse, seq, at, seq2, at2, n, words"
 
@@ -256,7 +263,7 @@ def reading(path: str) -> sqlite3.Connection | None:
     reads it began it too, the two could be in each other's way, and there'd be no list.)"""
     if not os.path.exists(path):
         return None
-    db = sqlite3.connect(path, timeout=15)
+    db = sqlite3.connect(path, timeout=PATIENCE)
     try:
         db.execute("PRAGMA query_only = 1")
         db.execute("BEGIN")                             # (all of it as it is now, whatever is added meanwhile)
@@ -276,9 +283,9 @@ def connect(path: str) -> sqlite3.Connection:
     """Open the list to change it. One made by another version, or that can't be read, is started again: it's all in
     library.db."""
     for last in (False, True):
-        db = sqlite3.connect(path, timeout=15)
+        db = sqlite3.connect(path, timeout=PATIENCE)
         try:
-            db.execute("PRAGMA journal_mode = WAL")
+            journal(db)
             db.execute("PRAGMA synchronous = NORMAL")
             has = db.execute("SELECT 1 FROM sqlite_master WHERE name = 'meta'").fetchone()
             made_by = has and db.execute("SELECT value FROM meta WHERE key = 'format'").fetchone()
@@ -313,14 +320,21 @@ def _stamps(library: sqlite3.Connection) -> dict[str, str]:
 def update(path: str, library_path: str, stop: threading.Event | None = None,
            progress: Callable[[int, int], None] = lambda done, of: None) -> int:
     """Bring the list up to date with the library: texts that were imported, or imported again, are gone through, and
-    those that were removed are taken off. How many texts there were to do."""
+    those that were removed are taken off. How many texts there were to do; 0 if it was stopped before the end."""
+    return finish(updating(path, library_path, progress), stop) or 0
+
+
+def updating(path: str, library_path: str,
+             progress: Callable[[int, int], None] = lambda done, of: None) -> Generator[None, None, int]:
+    """update() in small steps (turns.py). Nobody is kept out of a database between two of them. A text is noted as done with its
+    last sentences: one that was cut short is begun again the next time."""
     if not os.path.exists(library_path):
         return 0
-    library = sqlite3.connect(library_path, timeout=15)
-    db = connect(path)
-    try:
+    with closing(sqlite3.connect(library_path, timeout=PATIENCE)) as library, closing(connect(path)) as db:
         library.execute("PRAGMA query_only = 1")
-        now, had = _stamps(library), dict(db.execute("SELECT urn, stamp FROM texts"))
+        now = _stamps(library)
+        had = dict.fromkeys((u for u, in db.execute("SELECT DISTINCT urn FROM sentences")), "") | dict(
+            db.execute("SELECT urn, stamp FROM texts"))
         gone = [u for u in had if u not in now]
         todo = [u for u in now if had.get(u) != now[u]]
         for urn in gone:
@@ -328,37 +342,55 @@ def update(path: str, library_path: str, stop: threading.Event | None = None,
                 _take_off(db, urn)
         if not todo:
             return len(gone)
+        yield
         lemmas = {i: (l, k, p or "") for i, l, k, p in library.execute("SELECT id, lemma, key, pos FROM lemmas")}
         morphs = {i: (p or "", f or "") for i, p, f in library.execute("SELECT id, pos, feats FROM morphs")}
         ids = {(l, p, f): i for i, l, p, f in db.execute("SELECT id, lemma, pos, form FROM words")}
         for k, urn in enumerate(todo):
-            if stop is not None and stop.is_set():
-                break
             progress(k, len(todo))
-            passages = [(seq, cite or "", kind, text, json.loads(toks)) for seq, cite, kind, text, toks in library.execute(
-                "SELECT seq, cite, kind, text, toks FROM passages WHERE urn = ? ORDER BY seq", (urn,))]
-            kinds = {p[0]: p[2] for p in passages}
-            lang = lang_of_urn(urn)
+            yield
+            passages = []
+            for n, (seq, cite, kind, text, toks) in enumerate(library.execute(
+                    "SELECT seq, cite, kind, text, toks FROM passages WHERE urn = ? ORDER BY seq", (urn,)).fetchall()):
+                if n % 200 == 0:
+                    yield
+                passages.append((seq, cite or "", kind, text, json.loads(toks)))
+            kinds, lang = {p[0]: p[2] for p in passages}, lang_of_urn(urn)
+            words, sentences = [], []                   # what's new for each of the two tables
+            top = max(ids.values(), default=0)
+            for its in whole_sentences(passages, lang, lemmas, morphs):
+                if its is None:
+                    yield
+                    continue
+                c, said = its
+                numbers = array("I")
+                for lemma, key, pos, form in said:
+                    w = ids.get((lemma, pos, form))
+                    if w is None:
+                        top += 1
+                        w = ids[lemma, pos, form] = top
+                        words.append((w, lemma, key, pos, form))
+                    numbers.append(w)
+                sentences.append(((urn, lang, kinds[c.start[0]] == "l", *c.start, *c.end, len(said), numbers.tobytes()),
+                                  set(numbers)))
+                if len(sentences) % 50 == 0:
+                    yield
             with db:
                 _take_off(db, urn)
-                for c, words in whole_sentences(passages, lang, lemmas, morphs):
-                    its = array("I")
-                    for lemma, key, pos, form in words:
-                        w = ids.get((lemma, pos, form))
-                        if w is None:
-                            w = ids[lemma, pos, form] = db.execute(
-                                "INSERT INTO words(lemma, key, pos, form) VALUES (?, ?, ?, ?)",
-                                (lemma, key, pos, form)).lastrowid
-                        its.append(w)
-                    row = db.execute("INSERT INTO sentences(urn, lang, verse, seq, at, seq2, at2, n, words) "
-                                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                                     (urn, lang, kinds[c.start[0]] == "l", *c.start, *c.end, len(words), its.tobytes()))
-                    db.executemany("INSERT INTO uses VALUES (?, ?)", [(w, row.lastrowid) for w in set(its)])
-                db.execute("INSERT OR REPLACE INTO texts VALUES (?, ?)", (urn, now[urn]))
+                db.executemany("INSERT INTO words(id, lemma, key, pos, form) VALUES (?, ?, ?, ?, ?)", words)
+            for n in range(0, len(sentences) or 1, AT_ONCE):
+                yield
+                some = sentences[n:n + AT_ONCE]
+                with db:
+                    first = db.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM sentences").fetchone()[0]
+                    db.executemany("INSERT INTO sentences(id, urn, lang, verse, seq, at, seq2, at2, n, words) "
+                                   "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                   ((first + i, *row) for i, (row, _) in enumerate(some)))
+                    db.executemany("INSERT INTO uses VALUES (?, ?)",
+                                   ((w, first + i) for i, (_, its) in enumerate(some) for w in its))
+                    if n + AT_ONCE >= len(sentences):
+                        db.execute("INSERT OR REPLACE INTO texts VALUES (?, ?)", (urn, now[urn]))
         return len(gone) + len(todo)
-    finally:
-        library.close()
-        db.close()
 
 
 def _take_off(db: sqlite3.Connection, urn: str):
@@ -388,7 +420,7 @@ def _unit(vocab: Vocab, lemma: str, key: str, pos: str, form: str) -> str | None
     return None if kind in ("unrec", "word") else ""
 
 
-def _new_words(db: sqlite3.Connection, vocab: Vocab, ids: set[int] | None = None) -> dict[int, str | None]:
+def _new_words(db: sqlite3.Connection, vocab: Vocab, ids: set[int] | None = None) -> Generator[None, None, dict[int, str | None]]:
     """{a word's number on the list: "" if you know it, or it doesn't count; the word it is if it's new to you; None if
     it can't be told}. ids: just these."""
     if ids is None:
@@ -396,7 +428,9 @@ def _new_words(db: sqlite3.Connection, vocab: Vocab, ids: set[int] | None = None
     else:
         rows = (r for i in ids for r in db.execute("SELECT id, lemma, key, pos, form FROM words WHERE id = ?", (i,)))
     out = {}
-    for i, lemma, key, pos, form in rows:
+    for n, (i, lemma, key, pos, form) in enumerate(rows):
+        if n % 1000 == 0:
+            yield
         unit = _unit(vocab, lemma, key, pos, form)
         out[i] = "" if unit and vocab.level(unit) >= KNOWN_FROM else unit
     return out
@@ -425,12 +459,19 @@ def _found(row, new: tuple[str, ...]) -> Found:
 def readable(path: str, vocab: Vocab, lang: str, most: int = MOST_NEW) -> list[Found]:
     """The sentences in a language with at most this many words that are new to you, in no order. One that's word for
     word like another is there once. vocab: a snapshot(), as this is for the background."""
+    return finish(reading_through(path, vocab, lang, most))
+
+
+def reading_through(path: str, vocab: Vocab, lang: str, most: int = MOST_NEW) -> Generator[None, None, list[Found]]:
+    """readable() in small steps (turns.py)."""
     db = reading(path)
     if db is None:
         return []
     try:
-        new, seen, out = _new_words(db, vocab), set(), []
-        for row in db.execute(f"SELECT {COLUMNS} FROM sentences WHERE lang = ?", (lang,)):
+        new, seen, out = (yield from _new_words(db, vocab)), set(), []
+        for n, row in enumerate(db.execute(f"SELECT {COLUMNS} FROM sentences WHERE lang = ?", (lang,))):
+            if n % 1000 == 0:
+                yield
             its = _new_in(row[-1], new, most)
             if its is not None and row[-1] not in seen:
                 seen.add(row[-1])
@@ -458,7 +499,7 @@ def with_word(path: str, vocab: Vocab, unit: str, limit: int = 40, rng=random) -
                           f"({','.join(map(str, ids))}))").fetchall()
         if len(rows) > LOOK_AT:
             rows = rng.sample(rows, LOOK_AT)
-        new = _new_words(db, vocab, {w for r in rows for w in array("I", r[-1])})
+        new = finish(_new_words(db, vocab, {w for r in rows for w in array("I", r[-1])}))
         out, seen = [], set()
         for row in rows:
             its = _new_in(row[-1], new, LONGEST)
@@ -484,11 +525,18 @@ class Form(NamedTuple):
 
 def forms(path: str, vocab: Vocab, lang: str) -> list[Form]:
     """Every form of a language's words in the whole sentences of your texts, in no order: for the background."""
+    return finish(all_forms(path, vocab, lang))
+
+
+def all_forms(path: str, vocab: Vocab, lang: str) -> Generator[None, None, list[Form]]:
+    """forms() in small steps (turns.py)."""
     db, out = reading(path), []
     if db is None:
         return []
     try:
-        for i, listed, key, pos, form in db.execute("SELECT id, lemma, key, pos, form FROM words"):
+        for n, (i, listed, key, pos, form) in enumerate(db.execute("SELECT id, lemma, key, pos, form FROM words")):
+            if n % 1000 == 0:
+                yield
             if lang_of(listed) == lang and (unit := _unit(vocab, listed, key, pos, form)):
                 lemma, _, pos, _ = vocab.resolve(listed, key, pos, form)
                 out.append(Form(i, listed, lemma, pos, form, unit))
@@ -507,7 +555,7 @@ def with_form(path: str, vocab: Vocab, form: Form, rng=random) -> Found | None:
                           "LIMIT ?", (form.id, LOOK_AT)).fetchall()
         if len(rows) > CHOOSE_FROM:
             rows = rng.sample(rows, CHOOSE_FROM)
-        new = _new_words(db, vocab, {w for r in rows for w in array("I", r[-1])})
+        new = finish(_new_words(db, vocab, {w for r in rows for w in array("I", r[-1])}))
         found = [_found(row, its) for row in rows if (its := _new_in(row[-1], new, LONGEST)) is not None]
         fewest = min((len(f.new) for f in found), default=0)
         best = [f for f in found if len(f.new) == fewest]
@@ -579,7 +627,7 @@ class Sentences:
         self.path, self.library_path = os.path.join(folder, FILE), library_path
         self.done = self.total = self.version = 0
         self.error = ""
-        self._thread: threading.Thread | None = None
+        self._thread = None                             # (what goes through them: a thread's, or a turns.Job)
         self._stop = threading.Event()
         self._again = False
         self._seen: object = None
@@ -598,19 +646,23 @@ class Sentences:
             self._again = True
             return
         self.done = self.total = 0
-        self._thread = threading.Thread(target=self._work, daemon=True, name="sentences")
-        self._thread.start()
+        self._thread = in_background(self._work(), "sentences")
 
-    def _work(self):
+    def _work(self) -> Generator:
         tries = 0
         while True:
             self._again = False
             try:
-                update(self.path, self.library_path, self._stop, self._progress)
+                for _ in (its := updating(self.path, self.library_path, self._progress)):
+                    if self._stop.is_set():
+                        its.close()
+                        break
+                    yield
                 self.error = ""
-            except (sqlite3.Error, OSError) as e:       # (a full disk, or a folder that can't be written to)
+            except (sqlite3.Error, OSError) as e:       # (a full disk, a folder that can't be written to, or it's in use)
                 tries += 1
-                if tries < TRIES and not self._stop.wait(tries / 2):
+                if tries < TRIES and not self._stop.is_set():
+                    yield tries / 2                     # (seconds)
                     continue
                 self.error, self._seen = str(e), None   # (it's tried again when a page next asks)
             self.version += 1
@@ -621,7 +673,7 @@ class Sentences:
         self.done, self.total = done, of
 
     def close(self):
-        """Stop, at the end of the text it's at."""
+        """Stop. The text it's at is left as it was."""
         self._stop.set()
         if self._thread is not None:
             self._thread.join(timeout=5)

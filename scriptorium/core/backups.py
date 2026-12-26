@@ -18,8 +18,11 @@ import threading
 import time
 import zipfile
 import zlib
+from collections.abc import Generator
 from datetime import datetime
 from typing import NamedTuple
+
+from scriptorium.turns import Job, in_background
 
 KEEP = 10                       # how many automatic copies are kept, the newest
 WEEKS, MONTHS = 5, 12           # and of how many weeks and months the last one is
@@ -307,17 +310,16 @@ def make_notes(notes: str, folder: str, now: float | None = None) -> str | None:
     return made
 
 
-def make_in_background(path: str, folder: str, done, notes: str = "") -> threading.Thread:
-    """make(), and make_notes() for the folder `notes`, in a thread: done(whether it worked, the copy's path or None, what
+def make_in_background(path: str, folder: str, done, notes: str = "") -> threading.Thread | Job:
+    """make(), and make_notes() for the folder `notes`, beside the rest: done(whether it worked, the copy's path or None, what
     went wrong or None)."""
-    def work():
+    def work() -> Generator:
         try:
             made = make(path, folder)
+            yield
             made = notes and make_notes(notes, folder) or made
         except Exception as e:  # noqa: BLE001  (the app logs it, and tries again later)
             done(False, None, e)
         else:
             done(True, made, None)
-    t = threading.Thread(target=work, name="backup", daemon=True)
-    t.start()
-    return t
+    return in_background(work(), "backup")

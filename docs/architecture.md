@@ -36,7 +36,8 @@ Inside `scriptorium/`:
 | `ui/` | Every window and page | all of the above but `tools` |
 
 At the top are `start.py` (chooses the theme, then starts the app), `app.py` (puts it all together),
-`paths.py` (where files go), `upstream.py` (which version of the dictionaries is downloaded), `toolrun.py` (how a
+`paths.py` (where files go), `upstream.py` (which version of the dictionaries is downloaded), `place.py` (what the place it
+runs in can do), `turns.py` (long work in small steps), `net.py` (downloading), `toolrun.py` (how a
 tool is started), `startup.py` (starting when you sign in),
 `credits.py`, `version.py` and `selftest.py`.
 
@@ -260,6 +261,27 @@ bound as usual. Settings → Shortcuts (`ui/keys_page.py`) shows the list, so a 
   thread leaves its result in a queue (those two put it in `app.events`), or calls `app.root.after(0, ...)`.
 - **A database that several threads ask** on one connection is wrapped in `lang/shared.py: Shared`, so that they take
   turns. Without it one thread is given the other's rows, and no error says so. The other way is a connection for each.
+
+## In a phone's browser
+
+The version for phones will run the same code, without `ui/`, in the phone's browser: Python there is
+[Pyodide](https://pyodide.org). `place.IN_BROWSER` says so, and few modules need to ask. What's different there:
+
+- **No threads.** Whatever takes long is a generator that yields now and then (`turns.py`). On a computer a thread goes through it:
+  `search.find()` is `told(finding(…))`, `word_profile.profile()` is `finish(profiling(…))`. In the browser it's begun in
+  `turns.TURNS`, where everything has its turn for a moment, and what you tap is answered in between. So **a new job that
+  takes longer than a blink is written in steps**: yield at least every few hundredths of a second, and never in the middle of
+  something that others must not see half done, such as a database that's being written. A part that's long itself is a
+  generator too, gone through with `yield from`. For many small things at once there's `turns.several()`.
+- **No other programs**, so no OdyCy, LatinCy or Lua yet. Who asks is told so.
+- **One program has the databases**, and waiting for another would be in vain: `place.PATIENCE` is the time to wait.
+  `place.journal()` sets how they're written, as the write-ahead log needs memory that a browser doesn't share.
+- **Files that anybody may have made** are read with `place.loads()`: one that's nested thousands of times deep, which is an
+  error elsewhere, ends Python there.
+- **Downloads** go through `net.fetch()`, as there the browser does them.
+
+`python -m tests.in_browser` runs the tests that way, on GitHub too, in a browser that isn't seen. Each file has a Python of its own;
+tests that need a window, a thread or another program are skipped (`tests/here.py`).
 
 ## The databases
 

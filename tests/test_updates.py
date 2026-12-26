@@ -25,6 +25,7 @@ from scriptorium.jobs.updates import Release
 from scriptorium.ui import manager, settings_page, setup_window
 from scriptorium.version import VERSION
 from tests import test_reader_colors
+from tests.here import made_up_web, needs_threads
 
 PAGE = "https://github.com/KleioTheGrammarian/language-scriptorium/releases/tag/v99.0.0"
 FILES = ("Scriptorium-Setup-99.0.0.exe", "Scriptorium-99.0.0-mac-x86_64.dmg", "Scriptorium-99.0.0-linux-x86_64.tar.gz",
@@ -134,7 +135,7 @@ class AskTest(unittest.TestCase):
                 raise raises
             return reply
 
-        with mock.patch.object(updates.urllib.request, "urlopen", urlopen):
+        with made_up_web(urlopen):
             got = updates.ask("1.3.2", timeout=5)
         return got, asked
 
@@ -153,6 +154,7 @@ class AskTest(unittest.TestCase):
         for body in (b"", b"<html>", "ἄ".encode("utf-16"), b"\xff\xfe"):
             self.assertEqual(self.ask(Reply(body))[0], (False, None), body)
 
+    @needs_threads
     def test_in_the_background(self):
         got = []
         with mock.patch.object(updates, "ask", lambda current: (True, NEWER)):

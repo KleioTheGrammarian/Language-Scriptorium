@@ -20,10 +20,10 @@ import os
 import re
 import sqlite3
 import time
-import urllib.request
 import xml.etree.ElementTree as ET
 import zlib
 
+from scriptorium import net
 from scriptorium.lang.greek import beta_to_unicode, nfc
 from scriptorium.lang.languages import bare
 from scriptorium.upstream import raw
@@ -668,9 +668,7 @@ def download(book: str, sources_dir: str, log=print) -> str:
     if os.path.exists(path) and os.path.getsize(path) > 1_000_000:
         return path
     log(f"Downloading {info['file']} (about {info['size_mb']} MB)…")
-    req = urllib.request.Request(info["url"], headers={"User-Agent": "scriptorium/1.0"})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        data = r.read()
+    data = net.fetch(info["url"], {"User-Agent": "scriptorium/1.0"})
     ET.fromstring(data)                    # refuse anything that isn't the XML
     with open(path + ".part", "wb") as f:
         f.write(data)

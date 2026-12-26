@@ -22,6 +22,8 @@ import time
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 
+from scriptorium.place import loads
+
 FORMAT = 1              # of the buckets: a State written by a later one isn't read
 Stamp = list            # [when, which computer]: compared as they are, so the later one is the greater
 NEVER: Stamp = [-1e12, ""]
@@ -297,7 +299,7 @@ def written(piece: dict) -> bytes:
 
 def read(data: bytes) -> dict:
     """The other way round. A ValueError if it isn't one."""
-    piece = json.loads(data.decode("utf-8", "surrogatepass"))
+    piece = loads(data.decode("utf-8", "surrogatepass"))
     if not isinstance(piece, dict) or not all(isinstance(x, (dict, str)) for x in piece.values()):
         raise ValueError("this isn't a bucket")
     return piece

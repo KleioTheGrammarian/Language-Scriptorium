@@ -15,12 +15,15 @@ import bisect
 import json
 import sqlite3
 import threading
+from collections.abc import Generator, Iterator
 from dataclasses import dataclass, field
 
 from scriptorium.core.vocab import norm_form, parse_unit
 from scriptorium.lang.languages import match_key
+from scriptorium.place import PATIENCE
 from scriptorium.texts.library import NOT_WORDS
 from scriptorium.texts.passages import paginate, sentence_around, shorten
+from scriptorium.turns import told
 
 LIMIT = 2000            # sentences listed for all texts at once; one text lists all of its own
 SKIP_POS = NOT_WORDS | {"PROPN", "X"}       # not counted as words in the reader either
@@ -106,13 +109,19 @@ class Gatherer:
 
 def search(path: str, unit: str, lemmas: dict, morphs: dict, fixes: dict | None = None,
            fixes_here: dict | None = None, urns: list[str] | None = None, limit: int | None = LIMIT,
-           stop: threading.Event | None = None):
+           stop: threading.Event | None = None) -> Iterator:
     """Look for a word in the library at path, text by text (by author and title). Yields
     ("place", Place) for each sentence, the first `limit` of them, ("work", urn, n) after
     each text with the word in it, n being how often it's there (counted in full, past the
     limit too), and last ("more",) if there were more sentences than the limit. urns: just
     these texts. lemmas and morphs are the library's
     (Library.lemmas(), Library.morphs()); fixes and fixes_here are Vocab's."""
+    return told(searching(path, unit, lemmas, morphs, fixes, fixes_here, urns, limit), stop)
+
+
+def searching(path: str, unit: str, lemmas: dict, morphs: dict, fixes: dict | None = None, fixes_here: dict | None = None,
+              urns: list[str] | None = None, limit: int | None = LIMIT) -> Generator:
+    """search() in small steps (turns.py)."""
     key, form = parse_unit(unit)
     if not key:
         return
@@ -127,7 +136,7 @@ def search(path: str, unit: str, lemmas: dict, morphs: dict, fixes: dict | None 
     # the lemmatizer's headwords whose words can turn out to be this one
     wanted = {lid for lid, (_, k, _) in lemmas.items()
               if k == key or k in moved_from}
-    db = sqlite3.connect(path, timeout=15)
+    db = sqlite3.connect(path, timeout=PATIENCE)
     try:
         db.execute("PRAGMA query_only = 1")
         have = set()
@@ -145,8 +154,7 @@ def search(path: str, unit: str, lemmas: dict, morphs: dict, fixes: dict | None 
         for urn in order:
             if urn not in have:
                 continue
-            if stop is not None and stop.is_set():
-                return
+            yield
             passages = [(seq, cite or "", kind, text, toks) for seq, cite, kind, text, toks in db.execute(
                 "SELECT seq, cite, kind, text, toks FROM passages WHERE urn=? ORDER BY seq", (urn,))]
             try:
@@ -159,8 +167,8 @@ def search(path: str, unit: str, lemmas: dict, morphs: dict, fixes: dict | None 
             found.text(urn, passages, sections)
             fixed_here = here.get(urn, {})
             for pidx, (seq, cite, kind, text, toks) in enumerate(passages):
-                if stop is not None and stop.is_set():
-                    return
+                if pidx % 50 == 0:
+                    yield
                 if kind not in ("p", "l"):
                     continue
                 for s0, e0, lid, mid in json.loads(toks):

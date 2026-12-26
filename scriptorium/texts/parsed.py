@@ -7,10 +7,12 @@ a parse goes with the headword the word has once its headword is corrected, and,
 to be wrong for: with "λόγω is a dual, not a dative" the ones already read as duals stay as they are."""
 from __future__ import annotations
 
+from collections.abc import Generator
 from typing import NamedTuple
 
 from scriptorium.lang.languages import LANGUAGES, bare, match_key
 from scriptorium.lang.lemmafix import COMPATIBLE, MORPH_POS, feats_string, possible_parse, shared_feats, tag_feats
+from scriptorium.turns import finish
 
 
 class Fixes(NamedTuple):
@@ -96,8 +98,15 @@ class Parsed:
 
     def prepare(self, words: set[tuple[str, int, int]]):
         """Look up many words at once, which is quicker than one at a time: {(form, headword's number, parse's number)}."""
+        finish(self.preparing(words))
+
+    def preparing(self, words: set[tuple[str, int, int]]) -> Generator[None, None, None]:
+        """prepare() in small steps (turns.py)."""
         if not self.many_forms and self.morph is not None and self.morph.available:
-            self.morph.load({w[0] for w in words if w not in self._kept})
+            forms = list({w[0] for w in words if w not in self._kept})
+            for n in range(0, len(forms), 400):
+                yield
+                self.morph.load(set(forms[n:n + 400]))
 
     def word(self, form: str, lid: int | None, mid: int | None, urn: str = "", seq: int = -1, start: int = -1) -> Read:
         """What a word of a text is: its form, and its headword's and parse's numbers in the library. With where it is

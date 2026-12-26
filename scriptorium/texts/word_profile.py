@@ -10,13 +10,16 @@ import sqlite3
 import threading
 import unicodedata
 from collections import Counter
+from collections.abc import Generator
 from typing import NamedTuple
 
 from scriptorium.lang.languages import lang_of_urn
 from scriptorium.lang.parses import ASKED_NAMES, can_ask, describe_morph, parse_is
+from scriptorium.place import PATIENCE
 from scriptorium.texts.parsed import Parsed
 from scriptorium.texts.profiles import Profiles
 from scriptorium.texts.search import Test, Text, of_headwords, sentences_with
+from scriptorium.turns import finish
 
 NEAR = 4                        # words this far off, in the same sentence, count as being with it
 LEAST = 3                       # fewer times together says nothing
@@ -96,6 +99,10 @@ def shares(forms: list[InForm], lang: str) -> list[tuple[str, list[tuple[str, in
 
 def in_catalogue(lang: str, key: str, folder: str = "") -> tuple[int, int, list[tuple[str, str, float]]]:
     """(how many of the catalogue's texts have a word, how many there are, the ones that have it most)."""
+    return finish(_in_catalogue(lang, key, folder))
+
+
+def _in_catalogue(lang: str, key: str, folder: str = "") -> Generator[None, None, tuple[int, int, list[tuple[str, str, float]]]]:
     its = Profiles(lang, folder)
     try:
         if its.db is None:
@@ -105,7 +112,9 @@ def in_catalogue(lang: str, key: str, folder: str = "") -> tuple[int, int, list[
         if not rows:
             return 0, out_of, []
         ids, found = {i for i, _ in rows}, []
-        for t in its.texts():
+        for n, t in enumerate(its.texts()):
+            if n % 20 == 0:
+                yield
             words, times = its.counts(t.urn)
             n = sum(k for i, k in zip(words, times) if i in ids)
             if n:
@@ -119,7 +128,12 @@ def in_catalogue(lang: str, key: str, folder: str = "") -> tuple[int, int, list[
 def profile(path: str, key: str, parsed: Parsed, stop: threading.Event | None = None, folder: str = "") -> Profile | None:
     """How the word with this headword (its key) is used in the library at `path`. None if it was stopped. folder: where the
     catalogue's list is, if not where it's shipped."""
-    db, lang = sqlite3.connect(path, timeout=15), parsed.lang
+    return finish(profiling(path, key, parsed, folder), stop)
+
+
+def profiling(path: str, key: str, parsed: Parsed, folder: str = "") -> Generator[None, None, Profile]:
+    """profile() in small steps (turns.py)."""
+    db, lang = sqlite3.connect(path, timeout=PATIENCE), parsed.lang
     try:
         db.execute("PRAGMA query_only = 1")
         want = of_headwords(db, {key}, parsed, {})
@@ -127,9 +141,13 @@ def profile(path: str, key: str, parsed: Parsed, stop: threading.Event | None = 
         sizes = {urn: n or 0 for urn, n in db.execute("SELECT urn, n_tokens FROM works") if lang_of_urn(urn) == lang}
         uses, forms, near, n_near = [], {}, Counter(), 0
         for urn in sorted(want.texts & sizes.keys()):
+            yield
             text, own, times = Text(db, urn), parsed.has_own(urn), 0
-            for which, _ in sentences_with(text, test, own, stop):
-                words = text.sentence(which).words
+            for its in sentences_with(text, test, own):
+                yield
+                if its is None:
+                    continue
+                words = text.sentence(its[0]).words
                 reads = [parsed.word(text.passages[w.pidx][3][w.start:w.end], w.lid, w.mid,
                                      *((urn, text.passages[w.pidx][0], w.start) if own else ())) for w in words]
                 its = [k for k, r in enumerate(reads) if r.key == key]
@@ -141,17 +159,17 @@ def profile(path: str, key: str, parsed: Parsed, stop: threading.Event | None = 
                 beside = {j for k in its for j in range(max(0, k - NEAR), min(len(words), k + NEAR + 1))} - set(its)
                 n_near += len(beside)
                 near.update((reads[j].key, reads[j].pos == "PROPN") for j in beside)
-            if stop is not None and stop.is_set():
-                return None
             if times:
                 uses.append(Use(urn, times, sizes[urn]))
+        yield
         its = _in_forms(forms, parsed)
         total = sum(u.times for u in uses)
         whole = sum(sizes.values())
-        listed, out_of, most = in_catalogue(lang, key, folder)
+        listed, out_of, most = yield from _in_catalogue(lang, key, folder)
+        yield
         uses.sort(key=lambda u: (-u.rate, u.urn))
         return Profile(total, len(sizes), PER * total / whole if whole else 0.0, uses, its,
-                       _beside(db, near, n_near, whole, parsed), shares(its, lang), listed, out_of, most)
+                       (yield from _beside(db, near, n_near, whole, parsed)), shares(its, lang), listed, out_of, most)
     finally:
         db.close()
 
@@ -178,13 +196,17 @@ def _usual(spelt: Counter) -> str:
     return max(spelt, key=lambda f: (f[:1].islower(), "\u0300" not in unicodedata.normalize("NFD", f), spelt[f]))
 
 
-def _beside(db: sqlite3.Connection, near: Counter, n_near: int, whole: int, parsed: Parsed) -> list[Beside]:
+def _beside(db: sqlite3.Connection, near: Counter, n_near: int, whole: int,
+            parsed: Parsed) -> Generator[None, None, list[Beside]]:
     """The words that are near it more often than by chance, the surest first."""
     by_key: dict[str, int] = {}
-    for lid, n in db.execute("SELECT lemma_id, SUM(count) FROM work_forms GROUP BY lemma_id"):
+    for i, (lid, n) in enumerate(db.execute("SELECT lemma_id, SUM(count) FROM work_forms GROUP BY lemma_id")):
+        if i % 5000 == 0:
+            yield
         k = parsed.lemmas.get(lid, ("", "", ""))[1]
         by_key[k] = by_key.get(k, 0) + n
     names = {k: lemma for lemma, k, _ in parsed.lemmas.values()}
+    yield
     times: Counter = Counter()
     for (k, _), n in near.items():
         times[k] += n

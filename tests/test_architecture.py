@@ -14,10 +14,12 @@ import sys
 import unittest
 
 from scriptorium.tools import NAMES
+from tests.here import needs_programs
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACKAGE = os.path.join(ROOT, "scriptorium")
-# what each folder may import from the others, besides paths.py, upstream.py and itself
+# what each folder may import from the others, besides itself and these, which everybody may
+FOR_ALL = {"paths", "upstream", "place", "turns", "net"}
 MAY_IMPORT = {
     "lang": set(),
     "forms": {"lang", "texts"},
@@ -90,7 +92,7 @@ class StructureTest(unittest.TestCase):
                           if x.startswith("ui") and m not in STARTS_THE_APP]
                 continue
             wrong += [f"{m} imports {x}" for x in sorted(every)
-                      if x and x.split(".")[0] not in MAY_IMPORT[part] | {part, "paths", "upstream"}]
+                      if x and x.split(".")[0] not in MAY_IMPORT[part] | FOR_ALL | {part}]
         self.assertEqual(wrong, [])
 
     def test_only_the_windows_use_tkinter(self):
@@ -114,6 +116,7 @@ class StructureTest(unittest.TestCase):
         here = {m.split(".")[1] for m in self.modules if m.startswith("tools.")}
         self.assertEqual(set(NAMES), here)
 
+    @needs_programs
     def test_the_rest_works_without_tkinter(self):
         """Everything but the windows, imported by a Python that can't load Tkinter or anything from outside
         its standard library."""

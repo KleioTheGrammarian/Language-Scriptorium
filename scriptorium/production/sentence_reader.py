@@ -18,6 +18,7 @@ import threading
 from dataclasses import dataclass, field
 
 from scriptorium.lang.languages import LANGUAGES
+from scriptorium.place import IN_BROWSER
 
 IDLE = 600                  # seconds unused before the model is let go
 
@@ -171,6 +172,10 @@ class SentenceReader:
     def _put(self, what, got: queue.Queue) -> int:
         with self._lock:
             self._n += 1
+            if IN_BROWSER:                              # (it's a program of its own)
+                why = f"{LANGUAGES[self.lang].model.name} only runs on a computer so far."
+                got.put(Reading(self._n, [], why) if isinstance(what, list) else Result(self._n, what, error=why))
+                return self._n
             if self._run is None:
                 self._run = _Run(self)
             self._run.asked.put((self._n, what, got))

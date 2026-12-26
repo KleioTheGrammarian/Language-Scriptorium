@@ -43,3 +43,16 @@ jobs:
           $app = Start-Process python -ArgumentList "Scriptorium.pyw", "--selftest", $out -NoNewWindow -Wait -PassThru
           Get-Content "$out\report.json" -Encoding utf8
           exit $app.ExitCode
+
+  # the same tests, but for those of the windows, in a browser: that's where the version for phones runs the core (tests/in_browser)
+  in-a-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m tests.in_browser -v

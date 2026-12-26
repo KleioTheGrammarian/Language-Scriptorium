@@ -12,8 +12,7 @@ import re
 import sqlite3
 import threading
 from collections import Counter
-from collections.abc import Callable, Iterable
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable, Generator, Iterable
 from dataclasses import dataclass, field, replace
 from urllib.parse import quote
 
@@ -22,6 +21,7 @@ from scriptorium.lang.languages import bare
 from scriptorium.notebook import graph
 from scriptorium.notebook.files import NOTE, Entry, NameProblem, Notebook, Page, inside, is_graph, parent, title
 from scriptorium.notebook.markdown import mentions, parse, tags
+from scriptorium.turns import finish, several
 
 MADE_BY = 3                                             # goes up when what's kept changes: then it's made again
 AT_ONCE, READERS = 100, 8                               # notes read before what they say is put down, and by how many at once
@@ -199,6 +199,10 @@ class Index:
     # ------------------------------------------------------------ keeping it up
     def refresh(self, stop: Callable[[], bool] = lambda: False) -> bool:
         """Read every note that's new or has changed, and forget those that have gone. Whether there were any."""
+        return finish(self.refreshing(stop))
+
+    def refreshing(self, stop: Callable[[], bool] = lambda: False) -> Generator[None, None, bool]:
+        """refresh() in small steps (turns.py)."""
         there = {e.path: e for e in self.book.walk() if not e.folder}
         had = {path: (changed, size) for path, changed, size in self._all("SELECT path, changed, size FROM notes")}
         new = [e for path, e in there.items() if had.get(path) != e.stamp]
@@ -210,9 +214,13 @@ class Index:
                 return None if stop() else self._about(e.path, self.book.read(e.path))
             except OSError:
                 return None
-        with ThreadPoolExecutor(READERS) as pool:       # (most of the time goes in the virus scanner, which can do several)
+        with several(READERS) as each:                  # (most of the time goes in the virus scanner, which can do several)
             for i in range(0, len(new), AT_ONCE):
-                got = [about for about in pool.map(read, new[i:i + AT_ONCE]) if about is not None]
+                got = []
+                for about in each(read, new[i:i + AT_ONCE]):
+                    if about is not None:
+                        got.append(about)
+                    yield
                 with self._lock:
                     if self.db is None or stop():
                         return True

@@ -25,6 +25,7 @@ from scriptorium.texts.dictionaries import Lexicon
 from scriptorium.tools import install_latincy, install_odycy
 from scriptorium.ui import model_readers, production_page
 from scriptorium.ui.language_ui import UI
+from tests.here import needs_programs
 from tests.tables import DATA, SAMPLES, close_tables, make_data
 
 # tools/read_sentences.py without a model: it says what the real one said
@@ -273,6 +274,7 @@ class RulesTest(Folder):
         self.assertEqual(reading.as_read("Puella cantat.", "la"), "Puella cantat .")
 
 
+@needs_programs
 class ReaderTest(Folder):
     def wait(self, r, n, sec=30):
         end = time.time() + sec
@@ -359,6 +361,7 @@ class ReaderTest(Folder):
         close_tables(engine)
 
 
+@needs_programs
 class StuckTest(Folder):
     """LatinCy never comes to an end with some passages. The import mustn't wait for it."""
 

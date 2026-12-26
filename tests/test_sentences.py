@@ -189,7 +189,7 @@ class ListTest(unittest.TestCase):
 
     def test_something_in_the_way(self):
         """It's tried again, soon by itself, and then whenever somebody asks."""
-        its, update, left = sentences.Sentences(self.dir, self.library_path), sentences.update, [2]
+        its, update, left = sentences.Sentences(self.dir, self.library_path), sentences.updating, [2]
         self.addCleanup(its.close)
 
         def locked(*args):
@@ -197,7 +197,7 @@ class ListTest(unittest.TestCase):
             if left[0] >= 0:
                 raise sqlite3.OperationalError("database is locked")
             return update(*args)
-        with mock.patch.object(sentences, "update", locked):
+        with mock.patch.object(sentences, "updating", locked):
             its.bring_up_to_date(1)
             its._thread.join(20)
             self.assertEqual((its.version, its.error, left), (1, "", [-1]))

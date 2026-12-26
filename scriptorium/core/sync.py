@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from scriptorium.core import sync_state, sync_tables
 from scriptorium.core.sync_state import FORMAT, State, Watch, alive, checksum, short, value
 from scriptorium.core.sync_tables import MINE, Files, open_quietly, picture_name, pictures_in
+from scriptorium.place import loads
 
 FOLDER = "Scriptorium in step"          # made in the folder you choose
 INDEX, PIECES, PICTURES = "index.json", "pieces", "pictures"
@@ -133,7 +134,7 @@ def computers(folder: str) -> list[Computer]:
     for name in names:
         try:
             with open(os.path.join(folder, name, INDEX), encoding="utf-8") as f:
-                its = json.load(f)
+                its = loads(f.read())
             out.append(Computer(str(its["computer"]), str(its["name"]), os.path.join(folder, name), float(its["time"]),
                                 int(its["serial"]), {str(k): float(v) for k, v in its["seen"].items()},
                                 {str(k): str(v) for k, v in its["pieces"].items()},

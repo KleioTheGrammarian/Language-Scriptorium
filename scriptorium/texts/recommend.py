@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Generator, Iterable
 from typing import NamedTuple
 
 from scriptorium.core.vocab import KNOWN_FROM, Vocab
@@ -26,6 +26,7 @@ from scriptorium.lang.languages import lang_of_urn, match_key
 from scriptorium.texts.library import group_of, work_names
 from scriptorium.texts.passages import parts_of
 from scriptorium.texts.profiles import SAMPLE, Profiles
+from scriptorium.turns import finish
 
 GOAL, STRETCH = 90, 80          # how much of a text's running words you know, in %
 FURTHER = (95, 98)              # what there is to aim for beyond that
@@ -133,6 +134,10 @@ class Mine:
     def texts(self, vocab: Vocab, works: list[dict]) -> dict[str, list[tuple[str, tuple[int, int], int, Known]]]:
         """{urn: [(part, from which passage to which, its words, what you know of it)]} of these works: one part, "", for a
         text that isn't long, or has no books."""
+        return finish(self.weighing(vocab, works))
+
+    def weighing(self, vocab: Vocab, works: list[dict]) -> Generator:
+        """texts() in small steps (turns.py)."""
         of = (vocab.library.stamp, vocab._words_sig)
         if of != self._of:
             self._of, self._counts = of, {}
@@ -143,14 +148,19 @@ class Mine:
             try:
                 units = _Units(vocab, db)
                 for w in missing:
-                    self._counts[w["urn"]] = self._count(db, units, w)
+                    self._counts[w["urn"]] = yield from self._count(db, units, w)
             finally:
                 db.close()
-        return {w["urn"]: [(part, span, n, known((times, vocab.level(u)) for u, times in counts.items()))
-                           for part, span, n, counts in self._counts[w["urn"]]] for w in works}
+        out = {}
+        for w in works:
+            yield
+            out[w["urn"]] = [(part, span, n, known((times, vocab.level(u)) for u, times in counts.items()))
+                             for part, span, n, counts in self._counts[w["urn"]]]
+        return out
 
     @staticmethod
-    def _count(db: sqlite3.Connection, units: _Units, work: dict) -> list[tuple[str, tuple[int, int], int, Counter]]:
+    def _count(db: sqlite3.Connection, units: _Units, work: dict) -> Generator:
+        """A text's parts: [(part, from which passage to which, its words, how often each comes)]."""
         urn = work["urn"]
         rows = db.execute("SELECT seq, COALESCE(cite, '') FROM passages WHERE urn = ? ORDER BY seq", (urn,)).fetchall()
         if not rows:
@@ -159,7 +169,9 @@ class Mine:
         parts = {part: [rows[i][0] for i in where] for part, where in its.items()} or {"": [seq for seq, _ in rows]}
         part_of = {seq: part for part, seqs in parts.items() for seq in seqs}
         words, counts = Counter(), {part: Counter() for part in parts}
-        for seq, text, toks in db.execute("SELECT seq, text, toks FROM passages WHERE urn = ?", (urn,)):
+        for n, (seq, text, toks) in enumerate(db.execute("SELECT seq, text, toks FROM passages WHERE urn = ?", (urn,))):
+            if n % 100 == 0:
+                yield
             part = part_of[seq]
             for start, end, lemma, morph in json.loads(toks):
                 words[part] += 1
@@ -199,6 +211,13 @@ def look(lang: str, vocab: Vocab, mine: Mine, works: list[dict], finished: dict[
     list of the catalog's. vocab: a snapshot (sentences.snapshot), as this is for the background. finished: {urn: the
     passages you've finished, from which to which}; one that's no longer in the library isn't suggested again. read: texts
     that you've read in, whose authors you may like."""
+    return finish(looking(lang, vocab, mine, works, finished, read, translated, in_sets, profiles))
+
+
+def looking(lang: str, vocab: Vocab, mine: Mine, works: list[dict], finished: dict[str, list[tuple[int, int]]],
+            read: Iterable[str] = (), translated: Iterable[str] = (), in_sets: Iterable[str] = (),
+            profiles: Profiles | None = None) -> Generator[None, None, list[Text]]:
+    """look() in small steps (turns.py)."""
     works = [w for w in works if lang_of_urn(w["urn"]) == lang]
     liked = {group_of(u) for u in read}
     translated, in_sets, out = set(translated), set(in_sets), []
@@ -209,7 +228,7 @@ def look(lang: str, vocab: Vocab, mine: Mine, works: list[dict], finished: dict[
             out.append(Text(urn, part, *names, words, its, level, own, begun, group_of(urn) in liked, urn in translated,
                             urn in in_sets, group_of(urn) in authors))
 
-    for w, (urn, parts) in zip(works, mine.texts(vocab, works).items()):
+    for w, (urn, parts) in zip(works, (yield from mine.weighing(vocab, works)).items()):
         for part, (a, b), words, its in parts:
             done = _covered(finished.get(urn, ()), a, b)
             if done < DONE:
@@ -218,7 +237,9 @@ def look(lang: str, vocab: Vocab, mine: Mine, works: list[dict], finished: dict[
     its = profiles or Profiles(lang)
     try:
         levels = its.by_level(vocab.levels)
-        for t in its.texts():
+        for n, t in enumerate(its.texts()):
+            if n % 10 == 0:
+                yield
             if t.urn not in have and t.urn not in finished:
                 ids, times = its.counts(t.urn)
                 text(t.urn, "", t.names(), t.words, known(zip(times, (levels[i] for i in ids)), min(1.0, SAMPLE / t.words)),

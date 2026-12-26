@@ -19,11 +19,13 @@ from scriptorium.lang.latin_morph import LatinMorph
 from scriptorium.lang.lemmafix import Morph
 from scriptorium.lang.shared import Shared
 from scriptorium.texts.across import Across
+from tests.here import needs_threads
 from tests.tables import make_data
 
 MANY = 3000                                             # words, each a headword of its own
 
 
+@needs_threads
 class AtOnceTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
@@ -131,6 +133,7 @@ class AtOnceTest(unittest.TestCase):
         self.assertEqual(self.ask(find, {h: find(h) for h in heads}), [])
 
 
+@needs_threads
 class SharedTest(unittest.TestCase):
     def test_an_answer(self):
         db = Shared(sqlite3.connect(":memory:", check_same_thread=False))

@@ -13,6 +13,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 
 from scriptorium.notebook.arrange import Box
+from scriptorium.place import loads
 
 VERSION = 1
 FARTHEST = 1e12
@@ -237,7 +238,7 @@ def read(text: str) -> tuple[dict[str, Stroke], list]:
     if not text.strip():
         return {}, []
     try:
-        its = json.loads(text)
+        its = loads(text)
     except (ValueError, RecursionError) as e:
         raise NotInk(f"The handwriting can't be read: {e}") from e
     if not isinstance(its, dict) or not isinstance(its.get("strokes"), list):

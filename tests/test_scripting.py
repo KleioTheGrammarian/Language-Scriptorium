@@ -16,6 +16,7 @@ from scriptorium.scripting import host
 from scriptorium.scripting.host import WAITING, Lua, NotRunning, wait
 from scriptorium.scripting.sandbox import Sandbox, letters
 from scriptorium.toolrun import tool_command
+from tests.here import needs_programs
 from tests.lua import FOLDER, needs_lua
 
 WORDS = [{"form": f, "lemma": lemma, "pos": pos, "case": case, "known": known, "_at": at, "level": 0} for f, lemma, pos, case,
@@ -292,6 +293,7 @@ class ProcessTest(unittest.TestCase):
 
 
 class NoLuaTest(unittest.TestCase):
+    @needs_programs
     def test_it_says_so(self):
         """Python with none of its own packages, as if Lupa weren't there."""
         its = Lua(lambda: [sys.executable, "-S", "-E", "-u", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),

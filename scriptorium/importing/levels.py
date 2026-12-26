@@ -12,6 +12,7 @@ from scriptorium.lang import grade
 from scriptorium.lang.greek import WORD_RE
 from scriptorium.lang.languages import lang_of_urn, match_key, word_re
 from scriptorium.lang.lemmafix import Morph
+from scriptorium.turns import several
 
 MORE_BYTES = 480_000            # how much is read of a text with fewer words than this in its first SAMPLE_BYTES: notes
 ENOUGH_WORDS = 2500             # and variant readings can take up most of a file (Gellius, Lucan, the Frogs). With more
@@ -67,7 +68,6 @@ def grade_catalog(lib: "LibraryWriter", importers: dict, redo=False):
     """Give every work in the catalog a level, from the start of its text: those that have none, then those that
     have one from an older version (redo: all of them).
     importers: the languages to grade (importers.py); one whose dictionaries aren't built is left out."""
-    from concurrent.futures import ThreadPoolExecutor
     importers = {lang: i for lang, i in importers.items() if i.core}
     if not importers:
         log("The dictionaries aren't built yet (build_lexicon, build_latin). Levels are measured against "
@@ -104,10 +104,10 @@ def grade_catalog(lib: "LibraryWriter", importers: dict, redo=False):
 
     done = failed = 0
     t0 = time.time()
-    with ThreadPoolExecutor(8) as ex:
+    with several(8) as each:
         for i in range(0, len(todo), 48):         # a batch at a time: downloads wait for grading
             levels = []                           # written when the batch is in, so the app isn't kept waiting
-            for job, xml, err in ex.map(get, todo[i:i + 48]):
+            for job, xml, err in each(get, todo[i:i + 48]):
                 urn, m = job[0], None
                 if xml is not None:
                     try:

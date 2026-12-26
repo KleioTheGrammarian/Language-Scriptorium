@@ -22,6 +22,7 @@ from scriptorium.core.store import Store
 from scriptorium.ui import settings_page
 from scriptorium.ui.platform import system
 from tests.computers import alone
+from tests.here import needs_programs
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UI = os.path.join(ROOT, "scriptorium", "ui")
@@ -108,6 +109,7 @@ def apart(a: str, b: str, eyes: str = "") -> float:
     return 100 * sum((x - y) ** 2 for x, y in zip(lab(a), lab(b))) ** .5
 
 
+@needs_programs
 class ThemesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -204,6 +206,7 @@ class ChoiceTest(unittest.TestCase):
         self.assertEqual(seen, [(False, 125), (True, 125), (True, 125), (False, 125)])
         self.assertIsInstance(system.prefers_light(), bool)                     # (and it can be asked here)
 
+    @needs_programs
     def test_the_windows_load_after_the_choice(self):
         """Colours are taken as the windows' modules load, so nothing may load them before the theme is known."""
         self.store().set_setting("theme", "light")

@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 
 from scriptorium.core.store import KINDS, SIDES, clean_deck
 from scriptorium.lang.languages import LANGUAGES
+from scriptorium.place import loads
 from scriptorium.texts import own, quotes
 from scriptorium.texts.cutouts import Cutouts, picture_kind, picture_size
 from scriptorium.texts.notes import COLORS, Notes
@@ -223,7 +224,7 @@ def read(path: str) -> Pack:
     try:
         with zipfile.ZipFile(path) as z:
             try:
-                its = json.loads(_part(z, INDEX, MOST_INDEX).decode("utf-8"))
+                its = loads(_part(z, INDEX, MOST_INDEX).decode("utf-8"))
             except KeyError:
                 raise BadPack("That isn't a class pack.") from None
             if not isinstance(its, dict) or not isinstance(its.get("format"), int):

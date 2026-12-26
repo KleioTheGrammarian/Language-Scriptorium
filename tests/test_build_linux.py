@@ -11,6 +11,8 @@ from importlib import metadata
 from types import SimpleNamespace as NS
 from unittest import mock
 
+from tests.here import needs_programs
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "packaging"))
 try:
@@ -67,6 +69,7 @@ class LicensesTest(unittest.TestCase):
         self.assertEqual(self.missing(PACKAGED - {LUA}), ["_strange.so", LUA])
 
 
+@needs_programs
 class PackagesTest(unittest.TestCase):
     def test_what_a_package_brought(self):
         """Asked of the Python that has them: here this one, and whichever package has libraries by Linux's name."""

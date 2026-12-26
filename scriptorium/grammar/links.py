@@ -24,6 +24,7 @@ import sqlite3
 import threading
 import zlib
 from bisect import bisect_right
+from collections.abc import Generator, Iterator
 from dataclasses import dataclass, field, replace
 
 from scriptorium.grammar import rules as grammar_rules
@@ -31,9 +32,11 @@ from scriptorium.lang.languages import LANGUAGES, bare, lang_of_urn, match_key
 from scriptorium.lang.latin_morph import LatinMorph
 from scriptorium.lang.lemmafix import Morph, clashes, feats_dict, possible_parse, tag_feats
 from scriptorium.lang.parses import UNCASED
+from scriptorium.place import PATIENCE
 from scriptorium.texts import citations
 from scriptorium.texts.concordance import LIMIT, Gatherer, Place
 from scriptorium.texts.passages import paginate, sentence_around, shorten
+from scriptorium.turns import told
 
 BOOK_FOR = {l.code: l.grammar for l in LANGUAGES.values()}
 BOOK_NAME = {"smyth": "Smyth", "ag": "Allen and Greenough"}
@@ -264,18 +267,23 @@ class Words:
         # thousands of forms have the same parse: one copy of it does for them all
         return pos, *(self._shared.setdefault(tuple(tuple(d.items()) for d in part), part) for part in (found, others))
 
-    def prepare(self, wanted=None):
-        """Look up every word of the text at once, or those wanted(lemma id, parse id)."""
+    def prepare(self, wanted=None) -> Generator[None, None, None]:
+        """Look up the words of the text many at once, or those wanted(lemma id, parse id). In small steps (turns.py)."""
         if not hasattr(self.morph, "load"):
             return
         forms = set()
-        for *_, text, toks in self.passages:
+        for n, (*_, text, toks) in enumerate(self.passages):
+            if n % 100 == 0:
+                yield
             for s, e, lid, mid in toks:
                 if lid is not None and (wanted is None or wanted(lid, mid)):
                     _, key, lpos = self.lemmas.get(lid, ("", "", ""))
                     if (text[s:e], key, *self.morphs.get(mid, (lpos, "")), self.in_context) not in self._seen:
                         forms.add(text[s:e])
-        self.morph.load(forms)
+        some = list(forms)
+        for n in range(0, len(some), 400):
+            yield
+            self.morph.load(set(some[n:n + 400]))
 
     def sentence(self, pidx: int, k: int, limit: int = 40) -> tuple[list[Word], int]:
         """(the words of its sentence, or of as much as is between two stops; which is it).
@@ -873,31 +881,39 @@ class Search:
 
 
 def find(path: str, search: Search, morph, lemmas: dict, morphs: dict, urns=None, limit: int | None = LIMIT,
-         stop: threading.Event | None = None, parsed=None):
+         stop: threading.Event | None = None, parsed=None) -> Iterator:
     """Every place a search finds in the texts of its language, told as concordance.search
     tells it: ("place", Place), ("work", urn, how many), and last ("more",) if there were
     more than the limit. Words that only might be what's looked for are left out. parsed: a
     texts/parsed.Parsed of that language, for your fixes to count."""
+    return told(finding(path, search, morph, lemmas, morphs, urns, limit, parsed), stop)
+
+
+def finding(path: str, search: Search, morph, lemmas: dict, morphs: dict, urns=None, limit: int | None = LIMIT,
+            parsed=None) -> Generator:
+    """find() in small steps (turns.py)."""
     lang, topic, strict = grammar_rules.LANG[search.book], search.topic, not search.entry.loose
     wanted = {lid for lid, (_, key, _) in lemmas.items() if key in topic.words}
     verbal = any(k in topic.feats for k in ("Mood", "Tense", "VerbForm", "Voice", "Aspect", "Deponent"))
     can_be = {"VERB", "AUX", "ADJ", "NOUN", ""}             # possible_parse can make one of these another
-    db = sqlite3.connect(path, timeout=15)
+    db = sqlite3.connect(path, timeout=PATIENCE)
     try:
         found, any_pos = Gatherer(limit), replace(topic, pos=())
         engines = dict(db.execute("SELECT urn, engine FROM works"))
-        for urn, passages, sections in _texts(db, lambda u: lang_of_urn(u) == lang and (urns is None or u in urns)):
-            if stop is not None and stop.is_set():
-                return
+        for its in _texts(db, lambda u: lang_of_urn(u) == lang and (urns is None or u in urns)):
+            yield
+            if its is None:
+                continue
+            urn, passages, sections = its
             found.text(urn, passages, sections)
             read = your_words(urn, passages, parsed)
             words = Words(lang, passages, lemmas, morphs, morph, read, read_in_context(lang, engines[urn]))
             no: set[tuple] = set()              # (form, lemma, parse) that isn't what's looked for
             if not topic.by_word:
-                words.prepare(lambda lid, mid: (morphs.get(mid) or ("",))[0] in can_be)
+                yield from words.prepare(lambda lid, mid: (morphs.get(mid) or ("",))[0] in can_be)
             for pidx, p in enumerate(passages):
-                if stop is not None and stop.is_set():
-                    return
+                if pidx % 20 == 0:
+                    yield
                 if p[2] not in ("p", "l"):
                     continue
                 for k, (s, e, lid, mid) in enumerate(p[4]):
@@ -939,16 +955,21 @@ def find(path: str, search: Search, morph, lemmas: dict, morphs: dict, urns=None
         db.close()
 
 
-def _texts(db: sqlite3.Connection, wanted):
-    """(urn, passages, sections) of each text wanted(urn) says yes to, by author and title."""
+def _texts(db: sqlite3.Connection, wanted) -> Iterator[tuple | None]:
+    """(urn, passages, sections) of each text wanted(urn) says yes to, by author and title; and None now and then while one is
+    read, so that something else can have its turn."""
     db.execute("PRAGMA query_only = 1")
     order = [u for (u,) in db.execute(
         "SELECT urn FROM works ORDER BY author COLLATE NOCASE, title COLLATE NOCASE, urn")]
     for urn in order:
         if not wanted(urn):
             continue
-        passages = [(seq, cite or "", kind, text, json.loads(toks)) for seq, cite, kind, text, toks in db.execute(
-            "SELECT seq, cite, kind, text, toks FROM passages WHERE urn=? ORDER BY seq", (urn,))]
+        passages = []
+        for n, (seq, cite, kind, text, toks) in enumerate(db.execute(
+                "SELECT seq, cite, kind, text, toks FROM passages WHERE urn=? ORDER BY seq", (urn,)).fetchall()):
+            if n % 200 == 0:
+                yield None
+            passages.append((seq, cite or "", kind, text, json.loads(toks)))
         sections: dict[int, list] = {}
         try:
             for seq, at, n in db.execute("SELECT seq, at, n FROM sections WHERE urn=? ORDER BY seq, at", (urn,)):
@@ -986,18 +1007,27 @@ def your_words(urn: str, passages: list, parsed):
     return read
 
 
-def quoted(path: str, cites: list, lang: str, urns=None, limit: int | None = LIMIT, stop: threading.Event | None = None):
+def quoted(path: str, cites: list, lang: str, urns=None, limit: int | None = LIMIT,
+           stop: threading.Event | None = None) -> Iterator:
     """The places some citations (Cite) are to, told as find tells them. One whose words
     aren't there as printed is given by its number."""
+    return told(quoting(path, cites, lang, urns), stop)
+
+
+def quoting(path: str, cites: list, lang: str, urns=None) -> Generator:
+    """quoted() in small steps (turns.py)."""
     wanted = {c.urn for c in cites}
-    db = sqlite3.connect(path, timeout=15)
+    db = sqlite3.connect(path, timeout=PATIENCE)
     try:
-        for urn, passages, sections in _texts(db, lambda u: u in wanted and (urns is None or u in urns)):
+        for its in _texts(db, lambda u: u in wanted and (urns is None or u in urns)):
+            yield
+            if its is None:
+                continue
+            urn, passages, sections = its
             text = citations.Text(lang, passages, sections)
             pages, seen = paginate(passages), set()
             for c in cites:
-                if stop is not None and stop.is_set():
-                    return
+                yield
                 at = cited_at(text, c) if c.urn == urn else None
                 if at is not None and at not in seen:
                     seen.add(at)

@@ -37,12 +37,11 @@ import os
 import re
 import sqlite3
 import time
-import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-from scriptorium import paths
+from scriptorium import net, paths
 from scriptorium.importing.download import fetch_to, log
 from scriptorium.lang import latin, latin_morph
 from scriptorium.lang.latin import bare, match_key, nfc
@@ -88,9 +87,7 @@ def fetch_all(src: str):
     path = os.path.join(src, LOOKUPS_FILE)
     if not os.path.exists(path):
         try:
-            with urllib.request.urlopen(urllib.request.Request(
-                    LOOKUPS_PYPI, headers={"User-Agent": "scriptorium/1.0"}), timeout=60) as r:
-                info = json.load(r)
+            info = json.loads(net.fetch(LOOKUPS_PYPI, {"User-Agent": "scriptorium/1.0"}, timeout=60))
             url = next(u["url"] for u in info["urls"] if u["filename"].endswith(".whl"))
             fetch_to(url, path, "LatinCy's table of word forms (3 MB)", LOOKUPS_SHA256)
         except Exception as e:  # noqa: BLE001

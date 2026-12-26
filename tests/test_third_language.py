@@ -10,9 +10,12 @@ import sys
 import tempfile
 import unittest
 
+from tests.here import needs_programs
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+@needs_programs
 class ThirdLanguageTest(unittest.TestCase):
     def test_a_made_up_language(self):
         with tempfile.TemporaryDirectory() as empty:            # nothing of yours can be read or written

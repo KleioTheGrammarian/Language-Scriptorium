@@ -16,7 +16,9 @@ import threading
 import time
 import urllib.error
 import urllib.parse
-import urllib.request
+
+from scriptorium import net
+from scriptorium.place import loads
 
 
 # ---------------------------------------------------------------- manifests
@@ -182,7 +184,7 @@ class Manifest:
     def from_bytes(cls, data: bytes, url: str = "") -> "Manifest":
         """Read a manifest as it was downloaded. Raises ValueError, with a message to show, if it isn't JSON."""
         try:
-            return cls(json.loads(data.decode("utf-8-sig")), url)
+            return cls(loads(data.decode("utf-8-sig")), url)
         except (UnicodeDecodeError, ValueError) as e:
             raise ValueError(f"the manifest can't be read ({e})") from None
 
@@ -262,7 +264,7 @@ def image_url(page: Page, region: tuple[int, int, int, int] | None = None, width
 def info_size(data: bytes) -> tuple[int, int]:
     """A picture's size in pixels, from its image server's info.json."""
     try:
-        info = json.loads(data.decode("utf-8-sig"))
+        info = loads(data.decode("utf-8-sig"))
     except (UnicodeDecodeError, ValueError) as e:
         raise ValueError(f"the image server's description can't be read ({e})") from None
     w, h = (_number(info.get("width")), _number(info.get("height"))) if isinstance(info, dict) else (None, None)
@@ -382,10 +384,8 @@ class Fetcher:
         host = urllib.parse.urlsplit(url).hostname or url
         if not url.startswith(("https://", "http://")):
             raise FetchError(f"{url} isn't a web address")
-        req = urllib.request.Request(url, headers={"User-Agent": self.user_agent})
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:
-                data = r.read(self.largest + 1)
+            data = net.fetch(url, {"User-Agent": self.user_agent}, self.timeout, self.largest + 1)
         except urllib.error.HTTPError as e:
             raise FetchError(f"{host} answered {e.code} {e.reason}".rstrip(), e.code) from None
         except urllib.error.URLError as e:
