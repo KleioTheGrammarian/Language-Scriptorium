@@ -200,8 +200,10 @@ async function keepApp() {
     else app.say('There’s a new version of the app.', el('button', { onclick: go }, 'Use it'));
   };
   takeNew = newer;
+  const coming = () => reg.installing?.addEventListener('statechange', newer);
   newer();
-  reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', newer));
+  coming();                                            // (it may have been found already)
+  reg.addEventListener('updatefound', coming);
   let looked = Date.now();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || Date.now() - looked < 3600e3) return;
