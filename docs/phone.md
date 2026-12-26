@@ -43,7 +43,7 @@ counts too: with it and without it are two addresses.
 | `library.js`, `search.js`, `own.js` | Every text there is, what to read next, reading sets, words to learn; searching; a text of your own |
 | `uses.js` | A word's family, how your texts use it, and a text's rare words |
 | `practice.js` | The list of the exercises, and what they share: a round of questions on the whole screen |
-| `weeks.js`, `sentences.js`, `forms.js`, `scan.js`, `letters.js`, `both.js` | Each of them: the first weeks, whole sentences, forms, scansion, the letters, Greek and Latin together |
+| `weeks.js`, `sentences.js`, `forms.js`, `scan.js`, `letters.js`, `write.js`, `both.js` | Each of them: the first weeks, whole sentences, forms, scansion, the letters, writing, Greek and Latin together |
 | `review.js`, `cards.js`, `copies.js` | Reviewing; the decks, a card, statistics, catching up and settings; copies of the cards |
 | `reminders.js` | What the page says to the [Android app](../android/README.md) around it, and the page about reminders |
 | `together.js` | The page about keeping in step with a computer |
@@ -148,13 +148,15 @@ A translation is one of Perseus's files. It's downloaded with its text, or when 
 The exercises are the computer's own, with the same rounds, tables and wording in the core (`core/form_drill.py`, `speech/letters.py`,
 `texts/sentences.py`, `texts/scansion_drill.py`, `texts/pair_drill.py`, `core/both.py`, `core/first_weeks.py`). `scriptorium/phone/` has
 a module for each, which only says in JSON what a page is to show: `practice.py` (the letters, the first weeks, and `Rounds`),
-`form_questions.py`, `reading_sentences.py`, `scanning.py`, `both.py`.
+`form_questions.py`, `reading_sentences.py`, `scanning.py`, `writing.py`, `both.py`.
 
 - What a round asks takes a while to think up, so the first question is shown as soon as it's there, and the others are thought up while
   somebody answers (`Rounds`).
 - The sentences come from the texts on the phone, which are gone through once each (`texts/sentences.py`). A published translation is
   fetched when it's first wanted, and the part of it that is the sentence is marked (`texts/in_translation.py`).
 - A card can be asked for in a sentence with its word missing, as on a computer (`texts/gaps.py`), in the Android app's pop-ups too.
+- Writing has the Production tab's exercises (`production/exercises.py`), which are compared with model answers. Its checker, which says what's
+  wrong with a sentence of your own, is only on the computer so far.
 - Greek and Latin together is only shown to somebody who studies both, and the first weeks to somebody who's new to a language.
 
 ## In step with a computer

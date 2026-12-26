@@ -187,6 +187,26 @@ class FormsTest(PracticeTest):
         self.assertIsNone(self.phone.forms.round)
 
 
+class WritingTest(PracticeTest):
+    def test_an_exercise(self):
+        its = self.ask("writing_choices")
+        self.assertEqual((its["lang"], its["chosen"], its["level"], len(its["all"]) > 100, any(x[2] for x in its["all"])), ("grc", [], 0, True, False))
+        q = self.ask("begin_writing", lang="grc", kinds=["c"], level=1)
+        self.assertEqual((q["what"], q["level"], q["section"], q["task"], q["given"], q["done"]), ("Change", "Simple", "Smyth 949", "Make it plural.", "ὁ παῖς τρέχει.", 0))
+        said = self.ask("say_writing", typed="τρεχουσιν οι παιδες")
+        self.assertEqual((said["same"], said["moved"], said["missing"], said["answer"]), (True, True, [], "οἱ παῖδες τρέχουσιν."))
+        self.assertEqual(self.ask("writing_choices")["chosen"], ["c"])
+        q = self.ask("next_writing")
+        self.assertEqual((q["given"], q["done"]), ("ὁ ξένος καλός ἐστιν.", 1), "another comes, as that one's done")
+        said = self.ask("say_writing", typed="οἱ ξένοι καλοί")
+        self.assertEqual((said["same"], [said["answer"][a:b] for a, b in said["missing"]]), (False, ["εἰσιν"]))
+        self.assertEqual(self.ask("say_writing", typed="")["typed"], "")
+
+    def test_translating_into_latin(self):
+        q = self.ask("begin_writing", lang="la", kinds=["t"], level=0)
+        self.assertEqual((q["what"], q["english"], q["greek"], q["section"].split()[0] != ""), ("Translate into Latin", True, False, True))
+
+
 class WeeksTest(PracticeTest):
     def test_the_five_steps(self):
         self.assertEqual(self.ask("exercises"), {"weeks": True, "both": True})

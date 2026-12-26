@@ -278,7 +278,7 @@ table.forms { border-collapse: collapse; width: 100%; } .forms th { overflow-wra
 .missed { margin: .6rem 0 0; } .missed li { padding: .25rem 0; color: var(--text); }
 .review { position: relative; } .review .sheet { inset-inline: calc(-1 * var(--side)); } .sheeted .r-card { padding-bottom: var(--sheet, 0); }
 .sentence { font: 1.45rem/1.65 var(--serif); } .sentence .new { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; }
-.r-card .beneath h2 { margin: 1.2rem 0 .3rem; } .published { margin: .5rem 0; font: 1.1rem/1.55 var(--serif); } .published mark { text-decoration: none; }
+.r-card .beneath h2 { margin: 1.2rem 0 .3rem; } .sentence.plainly { font: 600 1.2rem/1.5 var(--sans); } .published { margin: .5rem 0; font: 1.1rem/1.55 var(--serif); } .published mark { text-decoration: none; }
 .each { margin: 0; } .each dt { font: 600 1.15rem/1.4 var(--serif); } .each dd { margin: 0 0 .6rem; }
 .scan-line { font: 1.62rem/2.75 var(--serif); margin: .4rem 0 .2rem !important; }
 .syl { cursor: pointer; padding: .62em 0 .16em; background: var(--surface); box-shadow: inset 2px 0 var(--bg); -webkit-box-decoration-break: clone; box-decoration-break: clone; } .syl .unheard { color: var(--muted); }

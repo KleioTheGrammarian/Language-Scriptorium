@@ -56,7 +56,7 @@ PART = 4 * 1024 * 1024                                  # bytes of a dictionary 
 NOT_THESE = ("tools", "ui")                             # what only a computer does
 # what the core reads of resources/
 RESOURCES = ("lengths", "other_headwords.tsv", "decks", "principal_parts", "names", "translations", "families",
-             "reading_sets.json", "greek_latin/models.tsv", "greek_latin/lookalikes.tsv", "editions/vulgate.tsv")
+             "reading_sets.json", "exercises", "greek_latin/models.tsv", "greek_latin/lookalikes.tsv", "editions/vulgate.tsv")
 WORDS_LICENSE = "Creative Commons Attribution-NonCommercial 4.0"
 # whose the texts are, and whose their headwords, by language
 TEXT_CREDIT = {"first1k": "First Thousand Years of Greek, Harvard and Leipzig", "": "Perseus Digital Library, Tufts University"}

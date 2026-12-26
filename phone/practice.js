@@ -9,6 +9,7 @@ const ALL = {
   weeks: ['today', 'First weeks', 'New to Greek or Latin? Five steps to a page of a real text'],
   sentences: ['read', 'Sentences', 'Whole ones from your texts, with words you know'],
   forms: ['forms', 'Forms', 'Name them, give them, or fill in a table'],
+  writing: ['pen', 'Writing', 'Change a sentence, join two, or translate one'],
   scansion: ['scan', 'Scansion', 'Lines of verse to mark long and short'],
   letters: ['letters', 'Letters', 'How each is said, and a quiz'],
   both: ['both', 'Greek and Latin', 'The two together: words, forms and texts'],

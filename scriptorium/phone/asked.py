@@ -19,6 +19,7 @@ from scriptorium.phone.searching import Searching
 from scriptorium.phone.together import Together
 from scriptorium.phone.uses import Uses
 from scriptorium.phone.words import Words
+from scriptorium.phone.writing import Writing
 from scriptorium.texts.dictionaries import Lexicon
 from scriptorium.texts.library import Library
 from scriptorium.texts.sentences import Sentences
@@ -63,6 +64,9 @@ SCANSION = ("scan_choices", "begin_scan", "say_scan", "next_scan", "scan_place",
 BOTH = ("both", "begin_pairs", "match_pair", "cards_of_pairs", "a_verse", "compare_verse", "half_known", "learn_half", "beside", "models",
         "bible", "bible_word", "lookalikes")
 
+# and in writing (of Writing)
+WRITING = ("writing_choices", "begin_writing", "next_writing", "say_writing")
+
 
 class Phone:
     """All that the pages can ask for, over the files in a folder."""
@@ -79,7 +83,7 @@ class Phone:
         self.uses, self.together = Uses(folder, self.reading), Together(folder, self.reading)
         self.letters, self.forms = Letters(self.cards), FormQuestions(self.cards, self.sentences)
         self.reading_sentences = ReadingSentences(self.reading, self.sentences)
-        self.weeks = Weeks(self.reading)
+        self.weeks, self.writing = Weeks(self.reading), Writing(self.cards)
         self.scanning, self.both = Scanning(self.reading), Both(self.reading, self.forms)
         self._later, self._said = 0, []                 # answers that take a while: how many there were, and those that are ready
         self.questions: dict[str, Callable] = {
@@ -94,7 +98,8 @@ class Phone:
                 (self.catalogue, LIBRARY), (self.by_itself, READING), (self.searching, SEARCH), (self.uses, USES),
                 (self.together, TOGETHER), (self.letters, LETTERS),
                 (self.forms, FORMS), (self.reading_sentences, SENTENCES),
-                (self.scanning, SCANSION), (self.both, BOTH), (self.weeks, WEEKS))
+                (self.scanning, SCANSION), (self.both, BOTH), (self.weeks, WEEKS),
+                (self.writing, WRITING))
             for name in names}
 
     def start(self) -> dict:

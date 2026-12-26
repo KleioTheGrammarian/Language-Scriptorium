@@ -612,6 +612,23 @@ export const tests = {
     await until('it is gone', () => /Download/.test($('[data-pack=odycy]').innerText));
   },
 
+  async 'something is written, and compared'() {
+    await click('Train', () => $('[data-tab=train]'));
+    await click('Writing', () => button('Writing'));
+    await click('begin', () => button('Begin'));
+    const box = await until('the first one', () => /ὁ παῖς τρέχει/.test(said()) && $('.r-card textarea'));
+    box.value = 'οἱ παῖδες τρέχουσι';
+    box.dispatchEvent(new Event('input'));
+    await click('compare', () => button('Compare'));
+    await until('that it is right', () => /That’s it/.test(said()));
+    await click('the next', () => button('Next'));
+    await click('show me', () => /ξένος καλός/.test(said()) && button('Show me'));
+    await until('the answer', () => /οἱ ξένοι καλοί εἰσιν/.test(said()));
+    await click('stop', () => $('[aria-label=Stop]'));
+    await until('how far', () => /2 of \d+ done/.test(said()));
+    await click('Train', () => $('[data-tab=train]'));
+  },
+
   async 'the first weeks'() {
     await click('Train', () => $('[data-tab=train]'));
     await click('First weeks', () => button('First weeks'));
