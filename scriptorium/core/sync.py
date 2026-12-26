@@ -22,12 +22,14 @@ import secrets
 import sqlite3
 import time
 import zlib
+from collections.abc import Generator
 from dataclasses import dataclass, field
 
 from scriptorium.core import sync_state, sync_tables
 from scriptorium.core.sync_state import FORMAT, State, Watch, alive, checksum, short, value
 from scriptorium.core.sync_tables import MINE, Files, open_quietly, picture_name, pictures_in
 from scriptorium.place import loads
+from scriptorium.turns import finish
 
 FOLDER = "Scriptorium in step"          # made in the folder you choose
 INDEX, PIECES, PICTURES = "index.json", "pieces", "pictures"
@@ -153,7 +155,8 @@ def put_whole(path: str, data: bytes):
     os.replace(part, path)
 
 
-def _state_of(computer: Computer, pieces: dict[str, dict], sums: dict[str, str], known: dict[str, dict]) -> State:
+def _state_of(computer: Computer, pieces: dict[str, dict], sums: dict[str, str],
+              known: dict[str, dict]) -> Generator[None, None, State]:
     """What another computer has. Pieces that are the same as ours needn't be read. An OSError or a ValueError if one
     isn't there, or isn't whole."""
     out = State()
@@ -162,6 +165,7 @@ def _state_of(computer: Computer, pieces: dict[str, dict], sums: dict[str, str],
             out.take(name, pieces[name])
             continue
         if its_sum not in known:
+            yield
             if not NAME.fullmatch(its_sum):
                 raise ValueError(f"no piece is called {its_sum[:80]!r}")
             with open(os.path.join(computer.folder, PIECES, its_sum), "rb") as f:
@@ -307,10 +311,15 @@ class InStep:
         return Begun(self.written(), the_folder(chosen) if chosen else self.folder, me, bool(chosen))
 
     def prepare(self, begun: Begun, now: float | None = None, mine: bool = False, back: str = "") -> Round:
-        """Work out what there is to do; nothing is written anywhere. mine: the first time, where a card says something
-        else here than on the others, it's what it says here that counts, and not there (or say so in turn_on). back: what to
-        do if a backup was put back ("" is an Older): "theirs", bring it up to date; "mine", the others go back to how it is
-        here."""
+        """preparing(), at once."""
+        return finish(self.preparing(begun, now, mine, back))
+
+    def preparing(self, begun: Begun, now: float | None = None, mine: bool = False,
+                  back: str = "") -> Generator[None, None, Round]:
+        """In small steps (turns.py), work out what there is to do; nothing is written anywhere. mine: the first time, where a
+        card says something else here than on the others, it's what it says here that counts, and not there (or say so in
+        turn_on). back: what to do if a backup was put back ("" is an Older): "theirs", bring it up to date; "mine", the
+        others go back to how it is here."""
         now, folder, me = time.time() if now is None else now, begun.folder, begun.me
         alone = not begun.looking and not there(folder)
         looked = self._look(begun)
@@ -320,7 +329,9 @@ class InStep:
             its = dict(cards.execute("SELECT key, value FROM settings WHERE key GLOB 'sync_*'"))
             files = Files(cards, library, json.loads(its.get("sync_texts") or "{}"), its.get("sync_library") or "")
             old, had = State(), {}
-            for name, its_sum, data in cards.execute("SELECT bucket, sum, data FROM sync_state"):
+            yield
+            for name, its_sum, data in cards.execute("SELECT bucket, sum, data FROM sync_state").fetchall():
+                yield
                 old.take(name, sync_state.read(zlib.decompress(data)))
                 had[name] = its_sum
             retry = int(dict(cards.execute("SELECT key, value FROM settings WHERE key = 'popup_minutes'")
@@ -330,7 +341,7 @@ class InStep:
             first = None if had else (now, -2.0) if mine else (-now, sync_state.WEAK)
             if alone and first:
                 raise NoFolder(folder)
-            seen = sync_tables.scan(files, old, now, me[0], first)
+            seen = yield from sync_tables.scanning(files, old, now, me[0], first)
         finally:
             cards.close()
         serial = int(its.get("sync_serial") or 0)
@@ -343,22 +354,26 @@ class InStep:
         saw = {str(k): float(v) for k, v in json.loads(its.get("sync_seen") or "{}").items()}
         out = Round(files, seen.state, {}, {}, now, me, folder, begun, max(serial, here.serial if here else 0), dict(saw),
                     [c for c in everyone if c is not here], counts_of(seen.state), first=first is not None, alone=alone)
-        self._join(out, others, saw, retry, back == "mine")
+        yield from self._join(out, others, saw, retry, back == "mine")
         out.deleted = sum(alive(r) and not alive(out.state.records["cards"].get(sync_state.root(out.state.same, u)))
                           for u, r in seen.state.records["cards"].items())
-        out.changed = sync_tables.write(files, seen, out.state, retry)
-        out.pieces = {name: sync_state.written(piece) for name, piece in out.state.pieces().items()}
-        out.sums = {name: checksum(data) for name, data in out.pieces.items()}
+        out.changed = yield from sync_tables.writing(files, seen, out.state, retry)
+        for name, piece in (yield from out.state.taking_apart()).items():
+            out.pieces[name] = sync_state.written(piece)
+            out.sums[name] = checksum(out.pieces[name])
+            yield
         out.new = {name for name, its_sum in out.sums.items() if had.get(name) != its_sum}
         out.gone = had.keys() - out.sums.keys()
         out.looked = looked
         return out
 
-    def _join(self, out: Round, others: list[Computer], saw: dict[str, float], retry: int, mine: bool):
+    def _join(self, out: Round, others: list[Computer], saw: dict[str, float], retry: int, mine: bool) -> Generator:
         """Join what the others have with what's here."""
         here = out.state
-        pieces = here.pieces()
-        sums = {name: checksum(sync_state.written(piece)) for name, piece in pieces.items()}
+        pieces, sums = (yield from here.taking_apart()), {}
+        for name, piece in pieces.items():
+            sums[name] = checksum(sync_state.written(piece))
+            yield
         lost = []
         names = {c.id: c.name for c in others} | {out.me[0]: out.me[1]}
         for other in others:
@@ -366,9 +381,10 @@ class InStep:
                 out.newer.append(other.name)
                 continue
             try:
-                theirs = _state_of(other, pieces, sums, self._known)
+                theirs = yield from _state_of(other, pieces, sums, self._known)
                 watch = Watch(out.me[0], other.id, saw.get(other.id, 0.0), other.seen.get(out.me[0], 0.0))
-                joined = sync_state.join(out.state, theirs, None if out.first or other.id == out.me[0] else watch)
+                joined = yield from sync_state.joining(out.state, theirs,
+                                                       None if out.first or other.id == out.me[0] else watch)
                 wanted = pictures_in(joined) - out.files.found.keys() - out.files.pictures.keys()
                 out.files.pictures |= _pictures_from(out.folder, wanted)
             except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
@@ -389,7 +405,7 @@ class InStep:
             also = set()
             if before != after:             # another way to work out schedules: those that are from here follow it
                 also = {uid for uid, its in out.state.sched.items() if "q" in its and its == here.sched.get(uid)}
-            sync_tables.settle(out.state, retry, also)
+            yield from sync_tables.settling(out.state, retry, also)
         for kind, key, name, text, stamp, record, _ in lost:
             its_id = short("|".join((kind, key, name, repr(stamp))))
             if its_id not in out.state.records["kept"]:
@@ -450,13 +466,17 @@ class InStep:
     def send(self, done: Round) -> bool:
         """Write down what this computer has, for the others, if it isn't there yet. Whether anything was written. An
         OSError if it can't be (the folder's full, or it isn't there any more)."""
+        return finish(self.sending(done))
+
+    def sending(self, done: Round) -> Generator[None, None, bool]:
+        """send() in small steps (turns.py)."""
         if done.alone:
             return False
-        wrote = self._send(done)
+        wrote = yield from self._send(done)
         self._indexes = done.looked
         return wrote
 
-    def _send(self, done: Round) -> bool:
+    def _send(self, done: Round) -> Generator[None, None, bool]:
         mine = next((c for c in computers(done.folder) if c.id == done.me[0]), None)
         its = mine.folder if mine else os.path.join(done.folder, f"{safe_name(done.me[1])}-{done.me[0]}")
         for sub in (PIECES, PICTURES):
@@ -472,6 +492,7 @@ class InStep:
             if data is not None:
                 put_whole(os.path.join(its, PICTURES, name), data)
         for its_sum, name in missing.items():
+            yield
             put_whole(os.path.join(its, PIECES, its_sum), zlib.compress(done.pieces[name]))
         put_whole(os.path.join(its, INDEX), json.dumps({
             "format": FORMAT, "computer": done.me[0], "name": done.me[1], "serial": done.serial,

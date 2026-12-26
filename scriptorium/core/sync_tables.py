@@ -14,13 +14,13 @@ import hashlib
 import json
 import sqlite3
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from scriptorium.core import fitting, scheduler
 from scriptorium.core.store import DEFAULT_SETTINGS, SCHEMA, STATE_FIELDS
-from scriptorium.core.sync_state import (NEVER, Stamp, State, alive, answer_key, answer_of, basis, fields, gone, live, make,
+from scriptorium.core.sync_state import (NEVER, STEP, Stamp, State, alive, answer_key, answer_of, basis, fields, gone, live, make,
                                          root, short, unsettled, value)
 from scriptorium.lang.languages import LANGUAGES, lang_of_card
 from scriptorium.texts.cutouts import COLUMNS as CUTOUT_COLUMNS
@@ -687,10 +687,12 @@ class HasCard:
     practice: list | None = None
 
 
-def scan(files: Files, old: State, now: float, me: str, first: tuple[float, float] | None = None) -> Scanned:
-    """The files as a State. What isn't as it was (`old`) was changed by you, here, since then, and gets the stamp of now,
-    or of when the files say it was. first: nothing is known of these files yet, so there's no telling when anything in
-    them was changed. It gets the first of these stamps, and the second if it's only what it is until you set it."""
+def scanning(files: Files, old: State, now: float, me: str,
+             first: tuple[float, float] | None = None) -> Generator[None, None, Scanned]:
+    """In small steps (turns.py), the files as a State. What isn't as it was (`old`) was changed by you, here, since then, and
+    gets the stamp of now, or of when the files say it was. first: nothing is known of these files yet, so there's no telling
+    when anything in them was changed. It gets the first of these stamps, and the second if it's only what it is until you set
+    it."""
     out = Scanned(State(), {})
     state = out.state
     state.same = dict(old.same)
@@ -700,7 +702,9 @@ def scan(files: Files, old: State, now: float, me: str, first: tuple[float, floa
         have, was = kind.read(files), old.records.get(kind.name, {})
         its = state.records[kind.name]
         out.rows[kind.name] = {k: r.fields for k, r in have.items()}
-        for key, row in have.items():
+        for n, (key, row) in enumerate(have.items()):
+            if n % STEP == 0:
+                yield
             before = was.get(key)
             if alive(before) and kind.came(files, key):         # (what isn't set here wasn't taken away)
                 row = Row({f: v for f, v in row.fields.items() if not kind.usual(f, v)}, row.changed)
@@ -716,7 +720,7 @@ def scan(files: Files, old: State, now: float, me: str, first: tuple[float, floa
                     out.missing.append((kind.name, key))
                 else:
                     its[key] = gone(_after(now, me, was[key]))
-    _read_sched(files, old, out, now, me)
+    yield from _read_sched(files, old, out, now, me)
     return out
 
 
@@ -768,15 +772,17 @@ def _unknown(kind: Kind, f: str) -> bool:
 
 
 # ---------------------------------------------------------------- schedules
-def _read_sched(files: Files, old: State, out: Scanned, now: float, me: str):
+def _read_sched(files: Files, old: State, out: Scanned, now: float, me: str) -> Generator[None, None, None]:
     """Every card's answers and its schedule."""
     uids = {i: u for u, i in files.ids["cards"].items()}
     cards = out.cards
     for its_id, *values in files.db.execute(f"SELECT id, {', '.join(STATE_FIELDS)} FROM cards"):
         cards[uids[its_id]] = HasCard(values)
     gaps: dict[str, dict[str, float]] = {}
-    for its_id, card, ts, rating, gap, marked, prev in files.db.execute(
-            "SELECT id, card_id, ts, rating, interval, marked, prev_state FROM reviews ORDER BY card_id, ts, id"):
+    for n, (its_id, card, ts, rating, gap, marked, prev) in enumerate(files.db.execute(
+            "SELECT id, card_id, ts, rating, interval, marked, prev_state FROM reviews ORDER BY card_id, ts, id")):
+        if n % (10 * STEP) == 0:
+            yield
         uid = uids.get(card)
         if uid is not None:
             key = answer_key(ts, rating, marked)
@@ -788,7 +794,9 @@ def _read_sched(files: Files, old: State, out: Scanned, now: float, me: str):
         if card in uids:
             cards[uids[card]].practice = [ts, missed]
     state = out.state
-    for uid, card in cards.items():
+    for n, (uid, card) in enumerate(cards.items()):
+        if n % STEP == 0:
+            yield
         was, before = old.sched.get(uid, {}), old.answers.get(uid, {})
         answers = gaps.get(uid, {})
         if was or answers or card.values[0] != "new" or card.practice:
@@ -858,11 +866,13 @@ def replayer(state: State, retry: int) -> Callable[[str, list[str]], tuple[list,
     return replay
 
 
-def settle(state: State, retry: int, also: set[str] = frozenset()):
-    """Work out the schedules that nobody had all the answers for, and those of `also`. Every computer that does it comes to
-    the same, so none of them has to wait for another."""
+def settling(state: State, retry: int, also: set[str] = frozenset()) -> Generator[None, None, None]:
+    """In small steps (turns.py), work out the schedules that nobody had all the answers for, and those of `also`. Every
+    computer that does it comes to the same, so none of them has to wait for another."""
     replay = replayer(state, retry)
-    for uid in {*unsettled(state), *also}:
+    for n, uid in enumerate({*unsettled(state), *also}):
+        if n % (STEP // 4) == 0:
+            yield
         its = live(state.answers.get(uid, {}), state.sched.get(uid, {}))
         if its:
             state.sched[uid] = state.sched.get(uid, {}) | {
@@ -912,15 +922,17 @@ def as_here(here: State, joined: State, now: float, me: str) -> State:
 
 
 # ---------------------------------------------------------------- and back into them
-def write(files: Files, seen: Scanned, after: State, retry: int) -> set[str]:
-    """Make the files as this state is, where they aren't. The kinds of things that changed."""
+def writing(files: Files, seen: Scanned, after: State, retry: int) -> Generator[None, None, set[str]]:
+    """In small steps (turns.py), make the files as this state is, where they aren't. The kinds of things that changed."""
     before, changed = seen.state, set()
     if after.same != before.same:
         _rename(files, seen, after)
     back = {(kind, key) for kind, key in seen.missing}
     for kind in KINDS:
         was, rows = before.records[kind.name], seen.rows[kind.name]
-        for key, record in after.records[kind.name].items():
+        for n, (key, record) in enumerate(after.records[kind.name].items()):
+            if n % STEP == 0:
+                yield
             if (record is was.get(key) or record == was.get(key)) and (kind.name, key) not in back:
                 continue
             its, had = record["f"] if alive(record) else None, rows.get(key)
@@ -937,7 +949,7 @@ def write(files: Files, seen: Scanned, after: State, retry: int) -> set[str]:
             if key in files.shelves[shelf].ids:
                 files.shelves[shelf].remove(key)
                 changed.add(name)
-    if _write_sched(files, seen, after, retry):
+    if (yield from _write_sched(files, seen, after, retry)):
         changed.add("cards")
     return changed
 
@@ -961,9 +973,11 @@ def _rename(files: Files, seen: Scanned, after: State):
             KIND["cards"].write(files, old, None, rows.pop(old))
 
 
-def _write_sched(files: Files, seen: Scanned, after: State, retry: int) -> bool:
+def _write_sched(files: Files, seen: Scanned, after: State, retry: int) -> Generator[None, None, bool]:
     replay, before, any_of_them = replayer(after, retry), seen.state, False
-    for uid, its_id in files.ids["cards"].items():
+    for n, (uid, its_id) in enumerate(files.ids["cards"].items()):
+        if n % STEP == 0:
+            yield
         sched, answers = after.sched.get(uid, {}), after.answers.get(uid, {})
         have = seen.cards.get(uid)
         if sched == before.sched.get(uid, {}) and answers == before.answers.get(uid, {}) and (

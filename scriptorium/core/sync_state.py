@@ -20,14 +20,16 @@ import hashlib
 import json
 import time
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Generator, Iterable
 
 from scriptorium.place import loads
+from scriptorium.turns import finish
 
 FORMAT = 1              # of the buckets: a State written by a later one isn't read
 Stamp = list            # [when, which computer]: compared as they are, so the later one is the greater
 NEVER: Stamp = [-1e12, ""]
 WEAK = -1e11            # when a field that only has its usual value is said to have been set, the first time
+STEP = 200              # cards that are looked at in one step
 ON = {"on": 1}          # the fields of a record that has none: it's only there or not
 PARTS = {"cards", "sched", "notes", "reading"}      # the kinds that are in 16 buckets, by the first letter of the key
 OWN_BUCKET = {"own", "editions"}                    # and those with a bucket for each record: whole texts
@@ -254,15 +256,23 @@ class State:
     # ------------------------------------------------------------ written down
     def pieces(self) -> dict[str, dict]:
         """It in pieces: {a bucket's name: what goes in it}."""
+        return finish(self.taking_apart())
+
+    def taking_apart(self) -> Generator[None, None, dict[str, dict]]:
+        """pieces() in small steps (turns.py)."""
         out: dict[str, dict] = defaultdict(dict)
         for kind, its in self.records.items():
+            yield
             for key, record in its.items():
                 out[_bucket(kind, key)][key] = record
         for uid, its in self.sched.items():
             if its:
                 out[_bucket("sched", uid)][uid] = its
         months: dict[int, str] = {}
-        for uid, its in self.answers.items():
+        yield
+        for n, (uid, its) in enumerate(self.answers.items()):
+            if n % STEP == 0:
+                yield
             for key, gap in its.items():
                 day = int(answer_of(key)[0] // 86400)
                 if day not in months:
@@ -320,12 +330,20 @@ def _renamed(its: dict, same: dict[str, str], put_together: Callable[[dict, dict
 
 
 def join(ours: State, theirs: State, watch: Watch | None = None) -> State:
-    """What two computers have as one. A card with no "q" though it has answers needs its schedule worked out again
-    (unsettled). A deleted card's answers are kept: a third computer may still say something that brings it back."""
+    """joining(), at once."""
+    return finish(joining(ours, theirs, watch))
+
+
+def joining(ours: State, theirs: State, watch: Watch | None = None) -> Generator[None, None, State]:
+    """In small steps (turns.py), what two computers have as one. A card with no "q" though it has answers needs its schedule
+    worked out again (unsettled). A deleted card's answers are kept: a third computer may still say something that brings it
+    back."""
     out = State()
     same = join_same(ours.same, theirs.same)
+    yield
     for a, b in made_twice(ours.records["cards"], theirs.records["cards"]):
         tie(same, a, b)
+    yield
     out.same = {uid: root(same, uid) for uid in same}
     mine, its = ours, theirs
     if out.same != ours.same or out.same != theirs.same:
@@ -333,7 +351,9 @@ def join(ours: State, theirs: State, watch: Watch | None = None) -> State:
     for kind in mine.records.keys() | its.records.keys():
         a, b = mine.records.get(kind, {}), its.records.get(kind, {})
         joined = out.records[kind] = dict(a)
-        for key, record in b.items():
+        for n, (key, record) in enumerate(b.items()):
+            if n % STEP == 0:
+                yield
             have = a.get(key)
             if have is None:
                 joined[key] = record
@@ -342,7 +362,9 @@ def join(ours: State, theirs: State, watch: Watch | None = None) -> State:
                 if watch is not None:
                     watch.look(kind, key, have, record, joined[key])
     out.sched, out.answers = dict(mine.sched), dict(mine.answers)
-    for uid in its.sched.keys() | its.answers.keys():
+    for n, uid in enumerate(its.sched.keys() | its.answers.keys()):
+        if n % STEP == 0:
+            yield
         a, b = mine.sched.get(uid, {}), its.sched.get(uid, {})
         ours_, theirs_ = mine.answers.get(uid, {}), its.answers.get(uid, {})
         if a != b or theirs_ != ours_:
