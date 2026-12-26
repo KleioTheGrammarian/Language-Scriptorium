@@ -335,39 +335,28 @@ class BuildTest(Folder):
         with open(os.path.join(self.out, "app.js"), "rb") as f:
             self.assertNotIn(b"\r", f.read(), "GitHub would change the line ends, and then it doesn't add up")
 
-    def test_published_with_a_release(self):
-        """What's put in a file for a release comes out of it as it was, and nothing else is taken for it."""
-        with tempfile.TemporaryDirectory() as tmp:
-            its = os.path.join(tmp, "data.json")
-            with open(its, "w", encoding="utf-8") as f:
-                json.dump({"from": "https://example.com/v1/old.zip", "sum": "", "size": 0}, f)
-            with mock.patch.object(build_phone, "DATA", its), contextlib.redirect_stdout(io.StringIO()):
-                build_phone.pack(self.out, os.path.join(tmp, "new.zip"))
-                with open(os.path.join(tmp, "new.zip"), "rb") as f:
-                    data = f.read()
-                asked, out = [], os.path.join(tmp, "app")
-                build_phone.published(out, lambda url: asked.append(url) or data)
-                self.assertEqual(asked, ["https://example.com/v1/new.zip"])
-                self.assertEqual(build_phone.build(out, "", self.python), self.build)
-                for name in ("dictionaries", "texts"):
-                    self.assertEqual(filecmp.cmpfiles(os.path.join(self.out, name), os.path.join(out, name),
-                                                      os.listdir(os.path.join(self.out, name)), shallow=False)[1:], ([], []))
-                with self.assertRaisesRegex(SystemExit, "isn't the file"):
-                    build_phone.published(out, lambda url: data[:-1] + b"x")
-                with self.assertRaisesRegex(SystemExit, "can't be downloaded"):
-                    build_phone.published(out, mock.Mock(side_effect=OSError("404")))
+    def test_like_an_app_that_was_built_before(self):
+        """Its dictionaries and texts are taken from that one, if they're whole."""
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            out = os.path.join(tmp, "app")
+            build_phone.take(self.out, out)
+            self.assertEqual(build_phone.build(out, "", self.python), self.build)
+            for name in ("dictionaries", "texts"):
+                there = os.listdir(os.path.join(out, name))
+                self.assertGreater(len(there), 2)
+                self.assertEqual(filecmp.cmpfiles(os.path.join(self.out, name), os.path.join(out, name), there, shallow=False)[1:],
+                                 ([], []))
+            with open(os.path.join(out, "texts", next(n for n in there if n.endswith(".bin"))), "ab") as f:
+                f.write(b"x")
+            with self.assertRaisesRegex(SystemExit, "isn't what the list says"):
+                build_phone.take(out, os.path.join(tmp, "another"))
 
     def test_the_website_publishes_it(self):
-        with open(build_phone.DATA, encoding="utf-8") as f:
-            its = json.load(f)
-        self.assertRegex(its["from"], r"^https://github\.com/KleioTheGrammarian/Language-Scriptorium/releases/download/v[\d.]+/"
-                                      r"[\w.-]+\.zip$")
-        self.assertGreater(its["size"], 1e8)
-        self.assertRegex(its["sum"], r"^sha256-[\w+/]{43}=$")
         with open(os.path.join(build_phone.ROOT, ".github", "workflows", "website.yml"), encoding="utf-8") as f:
             text = f.read()
-        self.assertLess(text.index("maintenance.build_site website/_site"),
-                        text.index("maintenance.build_phone --published --to website/_site/app"))
+        self.assertRegex(text, r"repository: KleioTheGrammarian/Scriptorium-phone-test\n +ref: [0-9a-f]{40}\n +path: built-before\n")
+        self.assertLess(text.index("maintenance.build_site website/_site"),         # (which empties the folder)
+                        text.index("maintenance.build_phone --like built-before/app --to website/_site/app"))
 
     def test_a_folder_with_something_else_is_left_alone(self):
         with self.assertRaises(SystemExit):

@@ -1,7 +1,7 @@
 # Builds the website (languagescriptorium.org) from the folder `website` and the documents, with maintenance/build_site.py, and the
 # phone app in its folder /app, with maintenance/build_phone.py, and publishes both with GitHub Pages. It runs when something of them
-# changes on the main branch, or from the Actions tab. The app's dictionaries and texts come from the release that phone/data.json
-# names. If they can't be had, nothing is published, and the site stays as it is.
+# changes on the main branch, or from the Actions tab. If something of it can't be had, nothing is published, and the site stays as
+# it is.
 #
 # Once, before the first run: Settings > Pages > Source: GitHub Actions. docs/website.md has the rest, with the domain.
 name: website
@@ -46,7 +46,16 @@ jobs:
         with:
           python-version: "3.14"
       - run: python -m maintenance.build_site website/_site
-      - run: python -m maintenance.build_phone --published --to website/_site/app
+      # the app's dictionaries and texts, 200 MB, are in the repository where the app is tried first (docs/phone.md)
+      - uses: actions/checkout@v7
+        with:
+          repository: KleioTheGrammarian/Scriptorium-phone-test
+          ref: 79a3ba5590d33716f439ad7bab998d23cbbfee23
+          path: built-before
+          sparse-checkout: |
+            app/dictionaries
+            app/texts
+      - run: python -m maintenance.build_phone --like built-before/app --to website/_site/app
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

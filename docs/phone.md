@@ -15,16 +15,16 @@ Without `--data` the dictionaries and texts of the last time are used again. It 
 Only the English translations come from another site, the Perseus Digital Library's collections on GitHub.
 
 **Publishing.** It's at <https://www.languagescriptorium.org/app/>, a folder of [the website](website.md), and is published with it by
-`.github/workflows/website.yml` when something of it changes on the main branch. The dictionaries and texts, 200 MB, aren't in the
-repository. They're a file with one of the releases, and `phone/data.json` says which and what it must add up to. When they've
-changed, make a new one, with a new name:
+`.github/workflows/website.yml` when something of it changes on the main branch.
 
-    python -m maintenance.build_phone --data <folder>
-    python -m maintenance.build_phone --pack phone-app-data-2.zip
+The dictionaries and texts, 200 MB, aren't in this repository. They're in another one, `Scriptorium-phone-test`, with a whole app as it was
+last built. That one has an address of its own, <https://kleiothegrammarian.github.io/Scriptorium-phone-test/app/>, where a new version can
+be tried on a phone before everybody gets it. The website takes the two folders from there, as they were at one commit, and builds the
+rest anew. So **the other repository has to stay**. When the dictionaries or texts have changed:
 
-Add it to a release on GitHub first (**Edit**, and drop it among the files), and put that release's name in `phone/data.json`, if it's
-another. Only then push: the website isn't published without it. Add it to a release that's there already: a new one would take the program's place on the download
-page, and set off its builds for Mac and Linux.
+1. Build the app into the other repository's folder, `python -m maintenance.build_phone --data <folder> --to <its folder>/app`, commit and
+   push it there, and try it.
+2. Put that commit's number in `website.yml`, after `ref:`, and push here.
 
 A phone keeps an app's files by its address, so the address has to stay the same: at a new one everybody would begin anew. `www.`
 counts too: with it and without it are two addresses.
