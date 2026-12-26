@@ -4,6 +4,7 @@ needs no internet for.
     python -m maintenance.build_phone --data <folder>           into phone/_app, which git leaves out; the folder is one of
                                                                 Scriptorium's own, with lexicon.db, latin.db and morph.db in it
     python -m maintenance.build_phone                           the same with the dictionaries that are there from the last time
+    python -m maintenance.build_phone --published               or with those that were published (phone/data.json)
     python -m http.server -d phone/_app 8000                    and then look at it at http://localhost:8000
 
 It needs Python 3.14, as the core goes in compiled for the Python that runs on the phone (Pyodide's), and nothing else. That
@@ -22,6 +23,7 @@ import glob
 import gzip
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import py_compile
@@ -31,6 +33,7 @@ import sqlite3
 import sys
 import tempfile
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from scriptorium import net
@@ -47,6 +50,7 @@ from scriptorium.version import VERSION
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PHONE = os.path.join(ROOT, "phone")
 OUT = os.path.join(PHONE, "_app")
+DATA = os.path.join(PHONE, "data.json")                 # where the dictionaries and texts are published, and their sum
 MADE = "made-by-build_phone.txt"                        # what says that a folder can be emptied
 PYTHON = os.path.join(PHONE, "_python")                 # Pyodide's files, which git leaves out
 PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/"             # where they're from; phone/python.json says which
@@ -346,6 +350,44 @@ def core(to: str) -> int:
 
 # ---------------------------------------------------------------- the app
 
+def pack(out: str, to: str) -> None:
+    """Put an app's dictionaries and texts in one file, to be published with a release, and write down in phone/data.json what it
+    adds up to. They're the same whoever builds the app, and too large for the repository."""
+    with zipfile.ZipFile(to, "w", zipfile.ZIP_STORED) as z:             # (they're packed already)
+        for name in ("dictionaries", "texts"):
+            for f in sorted(os.listdir(os.path.join(out, name))):
+                with open(os.path.join(out, name, f), "rb") as x:
+                    z.writestr(zipfile.ZipInfo(f"{name}/{f}", (1980, 1, 1, 0, 0, 0)), x.read())
+    with open(DATA, encoding="utf-8") as f:
+        its = json.load(f)
+    its["from"] = f"{its['from'].rpartition('/')[0]}/{os.path.basename(to)}"
+    its["sum"], its["size"] = _sum(to)
+    with open(DATA, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(its, f, indent=1)
+        f.write("\n")
+    print(f"  {os.path.basename(to)}, {its['size'] / 1e6:.0f} MB")
+
+
+def published(out: str, fetch: Callable[[str], bytes] = net.fetch) -> None:
+    """Have the dictionaries and texts that were published (pack) in the folder of an app that's still to be built."""
+    with open(DATA, encoding="utf-8") as f:
+        its = json.load(f)
+    print(f"  downloading {its['from']}")
+    try:
+        data = fetch(its["from"])
+    except OSError as e:
+        sys.exit(f"The dictionaries and texts can't be downloaded: {e}. They have to be with the release that phone/data.json "
+                 "names.")
+    if ["sha256-" + base64.b64encode(hashlib.sha256(data).digest()).decode(), len(data)] != [its["sum"], its["size"]]:
+        sys.exit(f"{its['from']} isn't the file that phone/data.json means.")
+    _emptied(out)
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for name in z.namelist():
+            if not re.fullmatch(r"(dictionaries|texts)/[\w.-]+", name):
+                sys.exit(f"{name} isn't one of the dictionaries or texts")
+            z.extract(name, out)
+
+
 def python_files(folder: str = PYTHON) -> dict[str, str]:
     """{name: path} of the files that are Python in a browser. Those that aren't in the folder yet are downloaded into it.
     Each has to be just what phone/python.json says."""
@@ -385,9 +427,8 @@ def fonts() -> str:
     return "\n".join(out) + "\n"
 
 
-def build(out: str = OUT, data: str = "", python: str = PYTHON, dropbox: dict | None = None) -> str:
-    """The app in a folder. What it's called: a number that changes whenever anything in it does. dropbox: for the tests, what
-    to have in place of phone/dropbox.json."""
+def _emptied(out: str) -> None:
+    """The app's folder, with nothing in it but the dictionaries and texts of the last time."""
     if os.path.isdir(out) and os.listdir(out) and not os.path.exists(os.path.join(out, MADE)):
         sys.exit(f"{out} has something else in it")
     os.makedirs(out, exist_ok=True)
@@ -397,6 +438,12 @@ def build(out: str = OUT, data: str = "", python: str = PYTHON, dropbox: dict | 
             shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
     with open(os.path.join(out, MADE), "w", encoding="utf-8") as f:
         f.write("Everything in here is made by maintenance/build_phone.py, which empties this folder first.\n")
+
+
+def build(out: str = OUT, data: str = "", python: str = PYTHON, dropbox: dict | None = None) -> str:
+    """The app in a folder. What it's called: a number that changes whenever anything in it does. dropbox: for the tests, what
+    to have in place of phone/dropbox.json."""
+    _emptied(out)
     for name in sorted(os.listdir(PHONE)):
         path = os.path.join(PHONE, name)
         if name == "fonts":
@@ -450,7 +497,14 @@ def main():
     ask = argparse.ArgumentParser(prog="python -m maintenance.build_phone")
     ask.add_argument("--data", default="", help="a folder with lexicon.db, latin.db and morph.db, and library.db for the texts")
     ask.add_argument("--to", default=OUT, help="where to put it (phone/_app, otherwise)")
+    ask.add_argument("--published", action="store_true", help="take the dictionaries and texts that phone/data.json names")
+    ask.add_argument("--pack", default="", metavar="ZIP", help="only put those of the app that's there in a file, to publish")
     its = ask.parse_args()
+    if its.pack:
+        pack(its.to, its.pack)
+        return
+    if its.published:
+        published(its.to)
     build(its.to, its.data)
 
 

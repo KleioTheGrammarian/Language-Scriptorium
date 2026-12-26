@@ -1,5 +1,7 @@
-# Builds the website (languagescriptorium.org) from the folder `website` and the documents, with maintenance/build_site.py,
-# and publishes it with GitHub Pages. It runs when something of it changes on the main branch, or from the Actions tab.
+# Builds the website (languagescriptorium.org) from the folder `website` and the documents, with maintenance/build_site.py, and the
+# phone app in its folder /app, with maintenance/build_phone.py, and publishes both with GitHub Pages. It runs when something of them
+# changes on the main branch, or from the Actions tab. The app's dictionaries and texts come from the release that phone/data.json
+# names. If they can't be had, nothing is published, and the site stays as it is.
 #
 # Once, before the first run: Settings > Pages > Source: GitHub Actions. docs/website.md has the rest, with the domain.
 name: website
@@ -14,6 +16,10 @@ on:
       - "CREDITS.md"
       - "maintenance/build_site.py"
       - "scriptorium/notebook/markdown.py"
+      - "maintenance/build_phone.py"
+      - "phone/**"
+      - "scriptorium/**"
+      - "resources/**"
       - ".github/workflows/website.yml"
   workflow_dispatch:
 
@@ -30,7 +36,7 @@ concurrency:
 jobs:
   website:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     environment:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
@@ -40,6 +46,7 @@ jobs:
         with:
           python-version: "3.14"
       - run: python -m maintenance.build_site website/_site
+      - run: python -m maintenance.build_phone --published --to website/_site/app
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

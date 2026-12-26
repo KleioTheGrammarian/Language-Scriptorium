@@ -2,6 +2,7 @@
 what's built for the phone (maintenance/build_phone.py). The app itself is tried in a browser: tests/in_browser/test_app.js."""
 import base64
 import contextlib
+import filecmp
 import gzip
 import hashlib
 import io
@@ -333,6 +334,40 @@ class BuildTest(Folder):
         self.assertEqual({n for n in keep if n.startswith("python/")}, {f"python/{n}" for n in json.loads(read("python.json"))})
         with open(os.path.join(self.out, "app.js"), "rb") as f:
             self.assertNotIn(b"\r", f.read(), "GitHub would change the line ends, and then it doesn't add up")
+
+    def test_published_with_a_release(self):
+        """What's put in a file for a release comes out of it as it was, and nothing else is taken for it."""
+        with tempfile.TemporaryDirectory() as tmp:
+            its = os.path.join(tmp, "data.json")
+            with open(its, "w", encoding="utf-8") as f:
+                json.dump({"from": "https://example.com/v1/old.zip", "sum": "", "size": 0}, f)
+            with mock.patch.object(build_phone, "DATA", its), contextlib.redirect_stdout(io.StringIO()):
+                build_phone.pack(self.out, os.path.join(tmp, "new.zip"))
+                with open(os.path.join(tmp, "new.zip"), "rb") as f:
+                    data = f.read()
+                asked, out = [], os.path.join(tmp, "app")
+                build_phone.published(out, lambda url: asked.append(url) or data)
+                self.assertEqual(asked, ["https://example.com/v1/new.zip"])
+                self.assertEqual(build_phone.build(out, "", self.python), self.build)
+                for name in ("dictionaries", "texts"):
+                    self.assertEqual(filecmp.cmpfiles(os.path.join(self.out, name), os.path.join(out, name),
+                                                      os.listdir(os.path.join(self.out, name)), shallow=False)[1:], ([], []))
+                with self.assertRaisesRegex(SystemExit, "isn't the file"):
+                    build_phone.published(out, lambda url: data[:-1] + b"x")
+                with self.assertRaisesRegex(SystemExit, "can't be downloaded"):
+                    build_phone.published(out, mock.Mock(side_effect=OSError("404")))
+
+    def test_the_website_publishes_it(self):
+        with open(build_phone.DATA, encoding="utf-8") as f:
+            its = json.load(f)
+        self.assertRegex(its["from"], r"^https://github\.com/KleioTheGrammarian/Language-Scriptorium/releases/download/v[\d.]+/"
+                                      r"[\w.-]+\.zip$")
+        self.assertGreater(its["size"], 1e8)
+        self.assertRegex(its["sum"], r"^sha256-[\w+/]{43}=$")
+        with open(os.path.join(build_phone.ROOT, ".github", "workflows", "website.yml"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertLess(text.index("maintenance.build_site website/_site"),
+                        text.index("maintenance.build_phone --published --to website/_site/app"))
 
     def test_a_folder_with_something_else_is_left_alone(self):
         with self.assertRaises(SystemExit):

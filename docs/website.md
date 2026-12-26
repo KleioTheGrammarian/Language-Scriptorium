@@ -18,7 +18,8 @@ Then look at it at http://localhost:8000. It needs nothing but Python.
 | `docs/manual.md`, `docs/start.md`, `CREDITS.md` | made into pages as they are, so there's one text to keep up |
 | `tests/test_website.py` | builds it, and follows every link in it |
 
-**Publishing.** `.github/workflows/website.yml` builds and publishes it when something of it changes on the main branch.
+**Publishing.** `.github/workflows/website.yml` builds and publishes it when something of it changes on the main branch, with the phone app
+in its folder `/app` ([phone.md](phone.md#build-it-and-try-it)).
 
 ## Setting it up, once
 

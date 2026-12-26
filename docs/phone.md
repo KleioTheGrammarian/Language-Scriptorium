@@ -14,9 +14,20 @@ The folder is one of Scriptorium's own data folders, with `lexicon.db`, `latin.d
 Without `--data` the dictionaries and texts of the last time are used again. It takes Python 3.14, because the core goes in compiled.
 Only the English translations come from another site, the Perseus Digital Library's collections on GitHub.
 
-To publish it, put what's in `phone/_app` on any web server with an https address. A phone keeps an app's files by its address, so
-the address has to stay the same: at a new one everybody would begin anew. `www.` counts too: with it and without it are two
-addresses.
+**Publishing.** It's at <https://www.languagescriptorium.org/app/>, a folder of [the website](website.md), and is published with it by
+`.github/workflows/website.yml` when something of it changes on the main branch. The dictionaries and texts, 200 MB, aren't in the
+repository. They're a file with one of the releases, and `phone/data.json` says which and what it must add up to. When they've
+changed, make a new one, with a new name:
+
+    python -m maintenance.build_phone --data <folder>
+    python -m maintenance.build_phone --pack phone-app-data-2.zip
+
+Add it to a release on GitHub first (**Edit**, and drop it among the files), and put that release's name in `phone/data.json`, if it's
+another. Only then push: the website isn't published without it. Add it to a release that's there already: a new one would take the program's place on the download
+page, and set off its builds for Mac and Linux.
+
+A phone keeps an app's files by its address, so the address has to stay the same: at a new one everybody would begin anew. `www.`
+counts too: with it and without it are two addresses.
 
 ## What's where
 
