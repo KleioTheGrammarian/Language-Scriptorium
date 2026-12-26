@@ -125,7 +125,8 @@ export function beside(state) {
       const greek = field('grc', 'Greek word', its.words.grc), latin = field('la', 'Latin word', its.words.la), tables = el('div');
       const names = [...new Set(its.tables.map(t => t.name))], choose = name => {
         const t = its.tables.find(x => x.name === name);
-        fill(tables, names.length > 1 && pick('Which forms', Object.fromEntries(names.map(n => [n, n])), x => x === name, choose), t.note && el('p.small', {}, t.note),
+        fill(tables, names.length > 6 ? el('div.field', {}, el('select', { 'aria-label': 'Which forms', onchange: e => choose(e.target.value) }, names.map(n => el('option', { value: n, selected: n === name }, n))))
+          : names.length > 1 && pick('Which forms', Object.fromEntries(names.map(n => [n, n])), x => x === name, choose), t.note && el('p.small', {}, t.note),
           t.sides.map(s => el('section', {}, el('h2', {}, el('span.word', { lang: s.lang }, s.lemma)), s.table ? [el('p.small', {}, s.table.title), formTable(s.table, s.lang)] : el('p.small', {}, s.none))), t.why && el('p.small', {}, `Lit up: ${t.why}`));
       };
       if (names.length) choose(names[0]); else fill(tables, el('p.lead', {}, its.said));

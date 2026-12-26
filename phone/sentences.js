@@ -51,7 +51,7 @@ export function sentence(state) {
     box = el('textarea', { rows: 2, 'aria-label': 'Your translation', placeholder: 'Your translation, if you’d like to try', oninput: () => { own = box.value; clearTimeout(keeping); keeping = setTimeout(keep, 700); }, onchange: keep });
     box.value = own;
     return { where: what.source, body: [el('p.sentence', { lang: what.lang, 'data-verse': String(what.verse), 'data-by': 1 }, words(what)), box, answers],
-      bottom: el('div.two', {}, el('button', { disabled: !!english, onclick: e => doing(e.target, () => compare(e.target)) }, 'In English'), el('button.primary', { onclick: next }, 'Next')) };
+      bottom: el('div.two', {}, el('button', { disabled: !!english, onclick: e => doing(e.target, compare).then(() => { e.target.disabled = !!english; }) }, 'In English'), el('button.primary', { onclick: next }, 'Next')) };
   });
   const frame = its.page.page, card = frame.querySelector('.r-card'), answers = el('div.beneath');
   const back = el('button.plain', { hidden: true, onclick: e => doing(e.target, async () => { await keep(); await its.go('sentence_before'); }) }, 'Back'), at = el('button.plain', { hidden: true, onclick: e => doing(e.target, open) }, 'Open');
@@ -97,7 +97,7 @@ export function sentence(state) {
     if (now && !now.none && own !== now.mine) { now.mine = own; await ask('keep_sentence', { mine: own }); }
   }
 
-  async function compare(button) {
+  async function compare() {
     await keep();
     const wait = text => fill(answers, el('p.small', { role: 'status' }, text));
     wait('One moment…');
@@ -107,7 +107,6 @@ export function sentence(state) {
       try { await send('english', { urn: now.urn }); said = await asking('compare_sentence', {}, x => x?.say && wait(x.say)); } catch { said = { ...said, blocks: [], said: 'The translation has to be fetched once, and that needs the internet.', get: null, again: true }; }
     }
     english = said.again ? null : said;
-    button.disabled = !!english;
     fill(answers, told(said));
     (answers.querySelector('mark') ?? answers.firstChild).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
