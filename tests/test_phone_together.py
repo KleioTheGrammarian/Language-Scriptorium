@@ -183,7 +183,8 @@ class TogetherTest(unittest.TestCase):
         self.ask("step_round")
         self.assertEqual(self.cards(), {"ὁ λόγος": "account"})
         kept = self.ask("step_kept")
-        self.assertEqual([[k[x] for x in ("kind", "name", "text", "computer")] for k in kept], [["cards", "ὁ λόγος", "speech", "Phone"]])
+        said = [[k[x] for x in ("kind", "name", "text", "computer")] for k in kept]
+        self.assertEqual(said, [["cards", "ὁ λόγος", "speech", "Phone"]])
         self.assertEqual(self.ask("step_state")["kept"], 1)
         self.assertEqual(self.ask("step_forget", ids=[kept[0]["id"]]), [])
 

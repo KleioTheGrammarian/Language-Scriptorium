@@ -378,8 +378,8 @@ class Cards:
         for key, value in (ITS_OWN | {k: v for k, v in mine.items() if v}).items():     # (not the computer that it's from)
             store.set_setting(key, value)
         if name == CAME:
-            # (with a copy of the phone's own, it's asked what counts, as that's older than what the others know of this phone. This
-            # one is a computer's, so it's just the state from which this phone goes on.)
+            # (a copy of the phone's own is older than what the others know of this phone, so it's asked what counts. This one is a
+            # computer's, so it's just the state from which this phone goes on.)
             store.set_setting("sync_serial", str(max(serial, int(store.setting("sync_serial") or 0))))
             os.remove(copy)
         return self.today()
