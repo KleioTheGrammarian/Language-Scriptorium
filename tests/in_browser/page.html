@@ -9,12 +9,16 @@ async function app() {
   for (const [about, test] of Object.entries(tests)) { try { await test(); } catch (e) { bad.push([about, String(e?.stack || e)]); break; } }
   return tell({ name: 'test_app', ran: Object.keys(tests).length, skipped: [], bad, took: (performance.now() - began) / 1000 });
 }
-const run = name => name === 'test_app' ? app() : new Promise(done => {
+const run = (name, again = 2) => name === 'test_app' ? app() : new Promise(done => {
   const began = performance.now(), worker = new Worker('worker.js', { type: 'module' });
   const end = its => { clearTimeout(late); worker.terminate(); done(tell({ name, ran: 0, skipped: [], bad: [], took: (performance.now() - began) / 1000, ...its })); };
   const late = setTimeout(() => end({ bad: [['all of it', `not finished after ${longest} seconds`]] }), longest * 1000);
   worker.onmessage = ({ data }) => end(data);
-  worker.onerror = e => end({ bad: [['all of it', `the worker stopped: ${e.message}`]] });
+  worker.onerror = e => {
+    // (without a word its file couldn't be fetched, so nothing has been tried yet: a busy computer drops a connection now and then)
+    if (e.message === undefined && again) { clearTimeout(late); worker.terminate(); done(run(name, again - 1)); return; }
+    end({ bad: [['all of it', `the worker stopped: ${e.message}`]] });
+  };
   worker.postMessage({ name, pyodide, code, stored });
 });
 await Promise.all(Array.from({ length: atOnce }, async () => { while (names.length) await run(names.shift()); }));
