@@ -3,7 +3,7 @@
 One app for iPhones and Android: a website of plain files, which the phone keeps and then needs no internet for. Its pages are new
 (`phone/`). What they show comes from the same core as on the computer, which runs in the phone's browser, in
 [Pyodide](https://pyodide.org). It's being built in stages. So far it has the dictionaries,
-your cards, and a reader with the first texts.
+your cards, the Library and a reader.
 
 ## Build it and try it
 
@@ -25,7 +25,8 @@ addresses.
 | `index.html`, `style.css`, `theme.js` | The page, in the program's colours |
 | `app.js` | The five parts, going from page to page and back, new versions |
 | `words.js`, `packs.js`, `more.js` | The pages: looking up, the dictionaries, appearance and credits |
-| `texts.js`, `reader.js` | The texts, and what's been saved from them; a page of one |
+| `texts.js`, `reader.js` | The texts on the phone, and what's been saved from them; a page of one |
+| `library.js`, `search.js`, `own.js` | Every text there is, what to read next, reading sets, words to learn; searching; a text of your own |
 | `review.js`, `cards.js`, `copies.js` | Reviewing; the decks, a card, statistics, catching up and settings; copies of the cards |
 | `greek.js` | Accents, and Greek letters from Latin ones, under every field to write in |
 | `parts.js`, `python.js` | Small pieces, and the way to the worker |
@@ -66,7 +67,7 @@ The commonest thousand words have the short meanings of Scriptorium's own deck.
 
 ## Texts
 
-A phone doesn't import texts: finding each word's headword takes a computer minutes. It gets them ready-made. `build_phone.py` makes
+OdyCy and LatinCy don't run on a phone, so it gets most texts ready-made, read by them on a computer. `build_phone.py` makes
 a file of each text of the library that needn't be read again (`set_apart()` in `texts/taking_in.py`), and the phone puts it into a
 library of its own (`taking_in()`), where the headwords have other numbers. A text is on the list only when all of it is there. A new
 copy of a text takes the old one's place, and your place in it, your marks and the headwords you chose follow, as they do on a
@@ -79,6 +80,26 @@ and what's been finished are in `cards.db`, as on the computer.
 In verse, the letters are as large as they can be with most lines still on one line of the screen (`letters()` in `reader.js`).
 Scansion is drawn by the style sheet over pieces of the words, so that a line may wrap.
 
+**Every other text** of the catalogue, and those that somebody pastes, the phone reads by itself (`phone/by_itself.py`), with the
+tables a computer falls back on (`importing/by_tables.py`): some thousand words a second, a little less reliably. When there's a
+ready-made copy later, it takes the place of that one, and marks follow.
+
+`maintenance/make_texts.py` reads the texts that are to be ready-made. It takes the starters, the reading sets, and everything by the
+same authors that has a translation:
+
+    python -m maintenance.make_texts --data <folder> --to <folder>
+    python -m maintenance.build_phone --data <that folder>
+
+With five programs at once that took ten minutes for 542 texts, and it goes on where it was stopped. It needs the program's own OdyCy
+and LatinCy, and downloads the texts (70 MB).
+
+## The Library
+
+The list of a language's texts is a download too, `catalogue-grc.db` or `catalogue-la.db`, fetched when somebody opens the Library. It
+has the catalogue, how often each text has each word (`texts/profiles.py`), and for Greek how often each spelling is which word.
+What's recommended comes from `texts/recommend.py`, as on a computer. Searching is `texts/search.py`. What takes long tells the page
+what it has found so far: a generator yields it, and `Phone.said()` passes it on as `sofar`.
+
 A translation is one of Perseus's files. It's downloaded with its text, or when it's first wanted.
 
 ## Fonts
@@ -88,6 +109,9 @@ Phones show polytonic Greek in a font of their own. To have one come with the ap
 
 ## Tests
 
-    python -m unittest tests.test_phone tests.test_phone_cards tests.test_phone_reading      what the pages ask, and what's built
-    python -m tests.in_browser files app          the storage, and the whole app used in a browser
-    python -m tests.in_browser --stored           the core's tests, with their files in the phone's storage
+What the pages ask and what's built; the storage, and the whole app used in a browser; and the core's tests with their files in the
+phone's storage:
+
+    python -m unittest tests.test_phone tests.test_phone_cards tests.test_phone_reading tests.test_phone_library
+    python -m tests.in_browser files app
+    python -m tests.in_browser --stored

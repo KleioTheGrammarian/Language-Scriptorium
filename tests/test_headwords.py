@@ -13,7 +13,7 @@ from unittest import mock
 
 from scriptorium.core.carry import carry_over
 from scriptorium.core.store import Store
-from scriptorium.importing.lemmatizers import lemmatize_passages
+from scriptorium.importing.by_tables import lemmatize_passages
 from scriptorium.importing.writer import LibraryWriter
 from scriptorium.lang import tis
 from scriptorium.lang.greek import WORD_RE, bare, match_key

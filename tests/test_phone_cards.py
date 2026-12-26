@@ -65,7 +65,7 @@ class PhoneTest(unittest.TestCase):
         if isinstance(answer, dict) and "later" in answer:
             while self.phone.go_on() is not None:
                 pass
-            said, = json.loads(self.phone.said())
+            *_, said = json.loads(self.phone.said())     # (before it, there may be what it had found so far)
             self.assertNotIn("no", said, said)
             return said["ok"]
         return answer

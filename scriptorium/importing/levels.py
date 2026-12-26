@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 
 from scriptorium.importing.download import log
-from scriptorium.importing.lemmatizers import Lookup
+from scriptorium.importing.by_tables import Lookup
 from scriptorium.importing.sources import SAMPLE_BYTES, file_of
 from scriptorium.importing.tei import parse_tei
 from scriptorium.importing.writer import LibraryWriter

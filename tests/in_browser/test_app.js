@@ -26,6 +26,12 @@ async function type(text) {
   field.dispatchEvent(new Event('input'));
 }
 
+async function find(text) {
+  const field = await until('the search', () => $('input[type=search]'));
+  field.value = text;
+  field.dispatchEvent(new Event('input'));
+}
+
 const click = async (about, fn) => (await until(about, fn)).click();
 const button = text => all('button').find(b => b.innerText.includes(text));
 
@@ -97,9 +103,13 @@ export const tests = {
 
   async 'a text is downloaded, and read'() {
     await click('Read', () => $('[data-tab=read]'));
-    await click('the texts', () => button('Choose a text'));
-    await click('the Iliad', () => $('[data-pack="tlg0012.tlg001"] button'));
-    await click('read it', () => $('[data-pack="tlg0012.tlg001"] button.primary'));
+    await click('the Library', () => button('Choose a text'));
+    await until('its list, which comes by itself', () => /Reading sets/.test(said()) && /The war at Troy/.test(said()));
+    await find('iliad');
+    await click('the Iliad', () => $('.list .word')?.innerText === 'Iliad' && $('.list button'));
+    await until('what there is to say of it', () => /Homer Ὅμηρος/.test(said()) && $('h1').innerText === 'Iliad');
+    await click('download it', () => button('Download, '));
+    await click('read it', () => $('.actions button.primary')?.innerText === 'Read' && $('.actions button.primary'));
     await until('its first page', () => $('.r-title').innerText.startsWith('Iliad 1.1–45') && all('.w').length > 200);
     same([all('.r-l')[0].dataset.n, all('.r-l')[1].dataset.n, all('.r-l')[4].dataset.n], ['1', undefined, '5']);
     same(all('.r-l')[0].innerText, 'μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος');
@@ -142,11 +152,11 @@ export const tests = {
     $('.sheet [aria-label=Close]').click();
     await pause(200);
     its.back();
-    await until('the list of texts', () => $('[data-pack="tlg0012.tlg001"]'));
+    await until('the text', () => $('h1')?.innerText === 'Iliad' && button('Words to learn'));
   },
 
   async 'words are marked, and saved as a quote'() {
-    await click('read on', () => $('[data-pack="tlg0012.tlg001"] button.primary'));
+    await click('read on', () => $('.actions button.primary'));
     await until('where it was', () => /Iliad 2\.1–3/.test($('.r-title').innerText));
     const choose = async (a, b) => {
       const s = frame.contentWindow.getSelection(), r = frame.contentDocument.createRange(), its = all('.w');
@@ -168,7 +178,9 @@ export const tests = {
     button('Save').click();
     await until('it has a note', () => all('.w[data-note]').length === 6);
     await click('leave', () => $('[aria-label="Close the text"]'));
-    await click('Read', () => $('[data-tab=read]') && $('h1')?.innerText === 'Texts' && $('[aria-label=Back]'));
+    await click('back to the Library', () => $('h1')?.innerText === 'Iliad' && $('[aria-label=Back]'));
+    await until('what was typed there', () => $('input')?.value === 'iliad' && $('.list .good'));
+    $('[aria-label=Back]').click();
     await click('what is saved', () => button('Quotes and marks'));
     await until('both', () => all('.quote').length === 2 && /the son of Peleus/.test(said()));
   },
@@ -185,6 +197,56 @@ export const tests = {
     $('.sheet input[type=checkbox]').click();
     await until('no feet', () => !$('.ft'));
     await click('leave', () => $('.sheet [aria-label=Close]'));
+  },
+
+  async 'the words of a text are learnt'() {
+    await click('Read', () => $('[data-tab=read]'));
+    await click('about the Iliad', () => $('[aria-label="About Iliad"]'));
+    await click('its words', () => button('Words to learn'));
+    await until('the commonest', () => all('.tick').length > 5 && /You have cards for \d+ % of its words/.test(said()));
+    all('.tick input').forEach((x, i) => { if (i && x.checked) x.click(); });
+    await click('add one', () => button('Add 1 card'));
+    await until('it is there', () => /1 new card in Pre-read › Iliad/.test($('#status').innerText));
+    $('[aria-label=Back]').click();
+    await click('search in it', () => button('Search in it'));
+    await until('the field', () => $('.part input'));
+    $('.part input').value = 'menis';
+    $('.part input').dispatchEvent(new Event('input'));
+    $('form').requestSubmit();
+    await until('every place', () => /μῆνις: 10 times, in 1 text/.test(said()));
+    same(all('.list b').slice(0, 2).map(b => b.innerText), ['μῆνιν', 'μῆνιν']);
+    await click('all of them', () => button('All 10'));
+    await click('the last', () => all('.list button').length === 10 && all('.list button')[9]);
+    await until('it, in the text', () => /Iliad 2\.1–3/.test($('.r-title').innerText) && $('.on')?.innerText === 'μῆνιν');
+    $('.sheet [aria-label=Close]').click();
+    await pause(200);
+  },
+
+  async 'a text of my own is read by the phone'() {
+    await click('leave', () => $('[aria-label="Close the text"]'));
+    await until('the search again', () => $('.part'));
+    $('[data-tab=today]').click();
+    $('[data-tab=read]').click();
+    await click('add one', () => button('Add your own'));
+    (await until('the field', () => $('#o-text'))).value = 'μῆνιν ἄειδε θεά.\n\nλόγου ἀνδρῶν.';
+    $('#o-text').dispatchEvent(new Event('input'));
+    await until('what comes of it', () => /2 paragraphs, numbered from 1/.test(said()));
+    $('#o-title').value = 'Two lines';
+    await click('read it in', () => button('Read it in'));
+    await click('read it', () => $('h1')?.innerText === 'Two lines' && $('.actions button.primary')?.innerText === 'Read' && $('.actions button.primary'));
+    await until('its page', () => $('.w')?.innerText === 'μῆνιν' && all('.w').length === 5);
+    all('.w')[3].click();
+    await until('a word of it', () => /from λόγος/.test($('.sheet').innerText));
+    $('.sheet [aria-label=Close]').click();
+    await pause(200);
+    await click('leave', () => $('[aria-label="Close the text"]'));
+    await click('delete it', () => button('Delete it for good'));
+    await click('really', () => button('Really delete?'));
+    await click('Read', () => $('h1')?.innerText !== 'Two lines' && $('[data-tab=read]'));
+    await until('it is gone', () => $('[aria-label="About Iliad"]') && !/Two lines/.test(said()));
+    await click('the Iliad again', () => $('.mine .places'));
+    await click('and out of it', () => $('.w') && $('[aria-label="Close the text"]'));
+    await until('the texts', () => $('.mine'));
   },
 
   async 'by its meaning in English, and in a language that is not there'() {

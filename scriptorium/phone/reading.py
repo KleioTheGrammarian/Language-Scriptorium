@@ -136,9 +136,13 @@ class Reading:
         if self.library.db is None:
             self.library.begin()
         urn = yield from taking_in(self.library.db, path)
-        self.library.forget()
-        carry_over(self._store, self.library)           # (your marks in it, if it was here before)
+        self.taken_in()
         return urn
+
+    def taken_in(self) -> None:
+        """A text has been put into the library: what was known of it doesn't hold any more, and your marks in it follow."""
+        self.library.forget()
+        carry_over(self._store, self.library)
 
     def remove(self, urn: str) -> list[dict]:
         """Take a text off the phone. What you've marked in it stays, for when it comes back."""

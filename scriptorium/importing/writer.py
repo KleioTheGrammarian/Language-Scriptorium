@@ -2,24 +2,28 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import time
 from collections import Counter
+from collections.abc import Generator
 
-from scriptorium.importing.lemmatizers import Lookup
+from scriptorium.importing.by_tables import Lookup
 from scriptorium.importing.tei import PARSER
 from scriptorium.lang.greek import nfc
 from scriptorium.lang.languages import LANGUAGES, lang_of_urn, match_key, word_re
 from scriptorium.lang.tis import SOMEONE
 from scriptorium.texts import mend, schema
 from scriptorium.texts.moves import follow
+from scriptorium.turns import finish
 
 
 class LibraryWriter:
     """Writes to library.db for the import tool. Headwords and parses are kept once each in tables of their
     own, and a text's words point to them by number."""
 
-    def __init__(self, path: str):
-        self.db = schema.connect(path, wait=30)
+    def __init__(self, path: str, db: sqlite3.Connection | None = None):
+        """db: a connection to it that there is already, for a phone, where two of them don't know of each other."""
+        self.db = db or schema.connect(path, wait=30)
         self.lemma_ids = {k: i for i, k in self.db.execute("SELECT id, key FROM lemmas")}
         self.morph_ids = {(p, f): i for i, p, f in self.db.execute("SELECT id, pos, feats FROM morphs")}
 
@@ -58,22 +62,23 @@ class LibraryWriter:
                             [(k, SOMEONE if r[0] == nfc("τὶς") else r[0], r[1], r[3]) for k, r in lk.keyed.items()])
         self.db.commit()
 
-    def save_work(self, urn, meta, edition, source, passages, tokens, engine, sections=None):
+    def save_work(self, *its, **more) -> int:
+        """Save a text with its words: saving(), at once."""
+        return finish(self.saving(*its, **more))
+
+    def saving(self, urn, meta, edition, source, passages, tokens, engine, sections=None) -> Generator[None, None, int]:
         """Save a text with its words, in place of an earlier copy, and return how many words it has. Your
         place in it and your categories stay. Speaker names and headings are kept, but their words aren't
-        counted."""
+        counted. In small steps (turns.py): the last one puts all of the text there at once."""
         db = self.db
-        follow(db, urn, [(seq, *p, []) for seq, p in enumerate(passages)])
-        db.execute("DELETE FROM passages WHERE urn=?", (urn,))
-        db.execute("DELETE FROM sections WHERE urn=?", (urn,))
-        db.executemany("INSERT INTO sections VALUES (?, ?, ?, ?)",
-                       [(urn, seq, at, n) for seq, marks in (sections or {}).items() for at, n in marks])
-        db.execute("DELETE FROM work_forms WHERE urn=?", (urn,))
         forms: Counter = Counter()
         n_tokens = 0
         rows = []
         words = word_re(lang_of_urn(urn))
         for seq, ((cite, kind, text), toks) in enumerate(zip(passages, tokens)):
+            if seq % 200 == 199:
+                db.commit()                                 # (headwords and parses that no text has yet do no harm)
+                yield
             packed = []
             for start, end, form, lemma, pos, feats in toks:
                 if kind in ("sp", "h") or not words.fullmatch(form):
@@ -83,6 +88,13 @@ class LibraryWriter:
                 forms[(lid, match_key(form), pos)] += 1
                 n_tokens += 1
             rows.append((urn, seq, cite, kind, text, json.dumps(packed, separators=(",", ":"))))
+        db.commit()
+        yield
+        follow(db, urn, [(seq, *p, []) for seq, p in enumerate(passages)])
+        for table in ("passages", "sections", "work_forms"):
+            db.execute(f"DELETE FROM {table} WHERE urn=?", (urn,))
+        db.executemany("INSERT INTO sections VALUES (?, ?, ?, ?)",
+                       [(urn, seq, at, n) for seq, marks in (sections or {}).items() for at, n in marks])
         db.executemany("INSERT INTO passages (urn, seq, cite, kind, text, toks) "
                        "VALUES (?, ?, ?, ?, ?, ?)", rows)
         db.executemany("INSERT INTO work_forms VALUES (?, ?, ?, ?, ?)",

@@ -1,0 +1,171 @@
+"""Texts that the phone reads by itself: your own, and those of the catalogue that nobody has read for it. It finds each word's
+headword with the tables of forms (importing/by_tables.py), as a computer does that has neither OdyCy nor LatinCy. In small steps:
+each says how much of the text has been read."""
+from __future__ import annotations
+
+import contextlib
+import os
+import sqlite3
+from collections.abc import Generator
+
+from scriptorium.importing import plain
+from scriptorium.importing.by_tables import Lookup, lemmatizing
+from scriptorium.importing.levels import grade_work
+from scriptorium.importing.repositories import SOURCES
+from scriptorium.importing.tei import parse_tei
+from scriptorium.importing.writer import LibraryWriter
+from scriptorium.lang import grade
+from scriptorium.lang.languages import LANG_NAMES, lang_of_urn
+from scriptorium.lang.latin_morph import LatinLemmatizer
+from scriptorium.lang.lemmafix import Resolver
+from scriptorium.lang.parts import opened, there
+from scriptorium.phone.catalogue import Catalogue, catalogue_file
+from scriptorium.texts import own
+from scriptorium.texts.passages import with_section
+
+SHOWN = 5                                               # passages of a text of your own that are shown before it's read
+
+
+class GreekTables:
+    """What a phone reads Greek with: how often each spelling is which word, in the list of its texts, and the forms and the
+    dictionary beside it."""
+
+    def __init__(self, folder: str):
+        path, rows = catalogue_file(folder, "grc"), []
+        if os.path.exists(path):
+            with contextlib.closing(sqlite3.connect(path)) as db:
+                rows = db.execute("SELECT form, lemma, pos, feats, times FROM spellings").fetchall()
+        self.engine = Lookup(rows)
+        by_key = {key: (lemma, pos, times) for key, (lemma, pos, _, times) in self.engine.keyed.items()}
+        self.resolver = Resolver(os.path.join(folder, "lexicon.db"), os.path.join(folder, "morph.db"), by_key)
+        self.core: set[str] = set()                     # (the list that levels go by isn't on the phone)
+
+
+class LatinTables:
+    """What a phone reads Latin with: Whitaker's Words, with the dictionaries."""
+    resolver = None
+
+    def __init__(self, folder: str):
+        path = os.path.join(folder, "latin.db")
+        self.engine = LatinLemmatizer(path)
+        self.core = set()
+        if there(path):
+            with contextlib.closing(opened(path)) as db:
+                self.core = grade.core_keys(db)
+
+
+TABLES = {"grc": GreekTables, "la": LatinTables}
+
+
+class ByItself:
+    """Reads texts, and keeps your own."""
+
+    def __init__(self, folder: str, catalogue: Catalogue):
+        self.folder, self.catalogue, self.reading = folder, catalogue, catalogue.reading
+        self._tables: tuple | None = None               # the ones used last, by language: they take a moment to get ready
+
+    @property
+    def _own(self) -> own.OwnTexts:
+        return own.OwnTexts(self.reading.cards.store)
+
+    def tables_changed(self) -> None:
+        """There are other dictionaries now, or another list: get them ready again."""
+        self._tables = None
+
+    # ------------------------------------------------------------ reading
+    def _read(self, urn: str, meta: dict, edition: str, source: str, passages: list, marks: dict) -> Generator:
+        lang = lang_of_urn(urn)
+        if not passages:
+            raise ValueError(f"There’s no {LANG_NAMES[lang]} in it.")
+        if self._tables is None or self._tables[0] != lang:
+            yield {"far": 0}
+            self._tables = lang, TABLES[lang](self.folder)
+        tables = self._tables[1]
+        steps, words = lemmatizing(tables.engine, passages, tables.resolver), []
+        while True:
+            try:
+                yield {"far": round(next(steps)[1], 3)}
+            except StopIteration as e:
+                words = e.value
+                break
+        if tables.core:
+            meta["grade_info"] = grade.dump(grade_work(passages, words, tables.core, lang))
+            yield
+        library = self.reading.library
+        library.begin()
+        writer = LibraryWriter(library.path, library.db)
+        yield from writer.saving(urn, meta, edition, source, passages, words, tables.engine.name, marks)
+        self.reading.taken_in()
+        return urn
+
+    def where(self, urn: str) -> dict:
+        """Where a text of the catalogue is, for the page to download it, and what to call the file."""
+        r = self.catalogue._row(urn)
+        if r is None or r["source"] not in SOURCES:
+            raise LookupError("There’s no such text in the catalogue.")
+        group, work = urn.split(":")[-1].split(".")[:2]
+        return {"get": f"{SOURCES[r['source']]}/{group}/{work}/{r['edition']}.xml", "to": "coming.xml", "size": r["size"] or 0,
+                "title": r["title"]}
+
+    def read_in(self, urn: str, file: str) -> Generator:
+        """Read a text of the catalogue, from the file that was downloaded."""
+        r, marks = self.catalogue._row(urn), {}
+        with open(os.path.join(self.folder, os.path.basename(file)), "rb") as f:
+            xml = f.read()
+        yield {"far": 0}
+        passages = parse_tei(xml, lang=lang_of_urn(urn), sections=marks)
+        yield
+        meta = {k: r[k] or "" for k in ("author", "title", "author_grc", "title_grc")} | {"grade_info": r["grade_info"]}
+        return (yield from self._read(urn, meta, f"{urn}.{r['edition'].split('.')[-1]}", r["source"], passages, marks))
+
+    # ------------------------------------------------------------ your own
+    def look_at(self, text: str, lang: str = "", verse: bool | None = None) -> dict:
+        """What will come of a text of your own: its language and whether it's verse, unless that's said, how it's divided, and
+        its beginning."""
+        lang = lang or plain.guess_lang(text)
+        verse = plain.guess_verse(text) if verse is None else verse
+        its = plain.read_plain(text, lang, verse)
+        lines = [p for p in its.passages if p[1] in ("p", "l")]
+        begin = [{"cite": cite, "kind": kind, "text": words[:160] + ("…" if len(words) > 160 else "")}
+                 for cite, kind, words in its.passages[:SHOWN]]
+        last = lines[-1][0] if lines else ""
+        if lines and (marks := its.sections.get(its.passages.index(lines[-1]))):
+            last = with_section(last, marks[-1][1])
+        return {"lang": lang, "verse": verse, "numbered": its.numbered, "passages": len(lines), "last": last, "begin": begin}
+
+    def own(self, urn: str) -> dict:
+        """A text of your own, to change it."""
+        its = self._own.get(urn)
+        if its is None:
+            raise LookupError("This text isn’t on the phone any more.")
+        return {"urn": its.urn, "author": its.author, "title": its.title, "text": its.text, "verse": its.verse, "lang": its.lang}
+
+    def keep_own(self, text: str, title: str, author: str, lang: str, verse: bool, urn: str = "") -> str:
+        """Keep a text of your own, new or changed: its urn. It isn't among the texts until it's been read (read_own)."""
+        if not plain.read_plain(text, lang, verse).passages:
+            raise ValueError(f"There’s no {LANG_NAMES[lang]} in it.")
+        its = self._own.save(lang, author, title.strip() or text.strip().split("\n")[0][:40], text, verse, urn or None)
+        if urn and its.urn != urn and self.reading.library.work(urn):
+            self.reading.remove(urn)                    # (it's in another language now, and has another name)
+        return its.urn
+
+    def read_own(self, urn: str) -> Generator:
+        """Read a text of your own."""
+        its = self._own.get(urn)
+        if its is None:
+            raise LookupError("This text isn’t on the phone any more.")
+        yield {"far": 0}
+        passages, marks, _ = plain.read_plain(its.text, its.lang, its.verse)
+        return (yield from self._read(urn, {"author": its.author, "title": its.title}, "", own.SOURCE, passages, marks))
+
+    def unread(self) -> list[dict]:
+        """Your own texts that aren't among the texts yet: the app was closed before they were read, or your cards came from a
+        computer, with these."""
+        have = {w["urn"]: w["imported"] or 0 for w in self.reading.library.works()}
+        changed = self._own.changed()
+        return [{"urn": t.urn, "title": t.title} for t in self._own.all() if have.get(t.urn, 0) < changed[t.urn]]
+
+    def forget_own(self, urn: str) -> None:
+        """Delete a text of your own, for good."""
+        self._own.remove(urn)
+        self.reading.remove(urn)

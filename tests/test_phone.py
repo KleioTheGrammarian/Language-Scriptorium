@@ -269,17 +269,27 @@ class BuildTest(Folder):
         """Each comes in parts too, and is as the library has it (tests/test_phone_reading.py takes them in)."""
         with open(os.path.join(self.out, "texts", "all.json"), encoding="utf-8") as f:
             its = json.load(f)
-        self.assertEqual([(t["title"], t["about"], t["kind"], t["urn"], t["english"]) for t in its],
-                         [("Iliad", "Homer", "text", phone_data.ILIAD, True),
-                          ("Gallic War", "Caesar", "text", phone_data.GALLIC, True)])
-        for t in its:
+        self.assertEqual([(urn, title, about, english) for urn, title, about, _, _, _, _, english, _ in its["texts"]],
+                         [(phone_data.ILIAD, "Iliad", "Homer", 1), (phone_data.GALLIC, "Gallic War", "Caesar", 1)])
+        for urn, _, _, same, version, size, words, _, parts in its["texts"]:
             data = b""
-            for part in t["parts"]:
-                with open(os.path.join(self.out, "texts", part["name"]), "rb") as f:
-                    data += gzip.decompress(f.read())
-            self.assertEqual((len(data), data[:15], hashlib.sha256(data).hexdigest().startswith(t["version"])),
-                             (t["size"], b"SQLite format 3", True), t["title"])
-            self.assertTrue(t["credit"] and t["license"] and t["link"].startswith("https://"))
+            for k, (packed, its_sum) in enumerate(parts, 1):
+                with open(os.path.join(self.out, "texts", f"{urn.split(':')[-1]}-{version}-{k:02}.bin"), "rb") as f:
+                    part = f.read()
+                self.assertEqual((len(part), hashlib.sha256(part).hexdigest()), (packed, its_sum))
+                data += gzip.decompress(part)
+            self.assertEqual((len(data), data[:15], hashlib.sha256(data).hexdigest().startswith(version)),
+                             (size, b"SQLite format 3", True), urn)
+            self.assertGreater(words, 10)
+            credit, license, link = its["same"][same]
+            self.assertTrue(credit and license and link.startswith("https://"))
+
+    def test_the_lists_of_texts(self):
+        for lang, there in (("grc", True), ("la", False)):
+            with contextlib.closing(sqlite3.connect(os.path.join(self.packs, f"catalogue-{lang}.db"))) as db:
+                self.assertTrue(db.execute("SELECT COUNT(*) FROM catalog JOIN texts USING (urn)").fetchone()[0])
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM catalog WHERE source = 'elsewhere'").fetchone()[0], 0)
+                self.assertEqual(bool(db.execute("SELECT 1 FROM sqlite_master WHERE name = 'spellings'").fetchone()), there)
 
     def test_your_own_texts_stay_on_your_computer(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):

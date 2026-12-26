@@ -10,9 +10,11 @@ import sqlite3
 import zlib
 
 from scriptorium.importing.writer import LibraryWriter
-from scriptorium.lang.languages import bare, match_key
+from scriptorium.lang import grade
+from scriptorium.lang.languages import LANG_NAMES, bare, lang_of_urn, match_key
 from scriptorium.lang.latin_morph import SCHEMA as LATIN_FORMS
 from scriptorium.lang.lemmafix import MORPH_VERSION
+from scriptorium.texts import profiles
 from scriptorium.texts.dictionaries import LATIN_ID_BASE
 from scriptorium.tools.build_lexicon import SCHEMA
 
@@ -58,6 +60,24 @@ WORDS = {"μῆνιν": ("μῆνις", "NOUN", "Case=Acc|Gender=Fem|Number=Sing
          "ἀνδρῶν": ("ἀνήρ", "NOUN", "Case=Gen|Gender=Masc|Number=Plur"),
          "ἄειδε": ("ἀείδω", "VERB", "Mood=Imp|Number=Sing|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act"),
          "Regem": ("rex", "NOUN", "Case=Acc|Gender=Masc|Number=Sing"), "rex": ("rex", "NOUN", "Case=Nom|Gender=Masc|Number=Sing")}
+MEDEA, HANNIBAL = "urn:cts:greekLit:tlg0006.tlg003", "urn:cts:latinLit:phi0588.abo023"
+# every text there is: (urn, author, title, source, the author's own name, new words in 100, how often each word comes)
+LISTED = (
+    (ILIAD, "Homer", "Iliad", "greekLit", "Ὅμηρος", 40, {"L:μῆνις": 100, "L:ἀείδω": 200}),
+    (MEDEA, "Euripides", "Medea", "greekLit", "Εὐριπίδης", 30, {"L:λόγος": 200, "L:ἀνήρ": 90, "L:ἵππος": 10}),
+    ("urn:cts:greekLit:tlg0085.tlg004", "Aeschylus", "Seven Against Thebes", "greekLit", "Αἰσχύλος", 60,
+     {"L:λόγος": 30, "L:ὁδός": 270}),
+    ("urn:cts:greekLit:tlg9999.tlg001", "Aeschylus", "Scholia", "elsewhere", "Αἰσχύλος", 60, {"L:λόγος": 300}),
+    (GALLIC, "Caesar", "Gallic War", "latinLit", "", 20, {"L:rex": 300}),
+    (HANNIBAL, "Nepos", "Hannibal", "latinLit", "", 10, {"L:rex": 300}),
+)
+SPELLINGS = (("λόγου", "λόγος", "NOUN", 50, {"Case": "Gen", "Gender": "Masc", "Number": "Sing"}),
+             ("ἀνδρῶν", "ἀνήρ", "NOUN", 20, {}), ("ἵππος", "ἵππος", "NOUN", 5, {"Case": "Nom"}), ("τοῦ", "ὁ", "DET", 900, {}))
+# a play as its collection has it
+PLAY = """<TEI xmlns="http://www.tei-c.org/ns/1.0"><teiHeader><encodingDesc><refsDecl n="CTS"><cRefPattern n="line" matchPattern="(.+)"
+replacementPattern="#xpath(/tei:TEI/tei:text/tei:body/tei:div//tei:l[@n='$1'])"/></refsDecl></encodingDesc></teiHeader>
+<text><body><div type="edition"><sp><speaker>Τροφός</speaker><l n="1">τοῦ λόγου ἀνδρῶν</l><l n="2">ἵππος λόγου, βρεκεκεκέξ</l></sp>
+<sp><speaker>Μήδεια</speaker><l n="3">τοῦ λόγου ἵππος</l></sp></div></body></text></TEI>"""
 # a translation as its collection has it, of a part of that
 ENGLISH = """<TEI xmlns="http://www.tei-c.org/ns/1.0"><text><body><div type="edition"><div type="textpart" subtype="book" n="1">
 <p><milestone unit="line" n="1"/>The wrath sing, goddess. <milestone unit="line" n="5"/>The plan of Zeus came to pass.
@@ -80,7 +100,8 @@ def parsed(form: str, lang: str) -> tuple[str, str, str]:
     return WORDS.get(form) or (form, "PROPN" if form[0].isupper() and lang == "grc" else "NOUN", "")
 
 
-def text(folder: str, urn: str, passages: list[tuple[str, str, str]] | None = None, sections: dict | None = None, source: str = ""):
+def text(folder: str, urn: str, passages: list[tuple[str, str, str]] | None = None, sections: dict | None = None,
+         source: str = ""):
     """Import a text into the folder's library.db, as a computer does."""
     lang, author, title, its = TEXTS[urn]
     if passages is None:
@@ -94,10 +115,32 @@ def text(folder: str, urn: str, passages: list[tuple[str, str, str]] | None = No
                          words, "lookup", sections)
 
 
+def catalogue(folder: str):
+    """The library's list of texts, how often each has which word, and OdyCy's table of spellings."""
+    with contextlib.closing(sqlite3.connect(os.path.join(folder, "library.db"))) as db, db:
+        db.executemany("INSERT INTO catalog (urn, author, title, source, edition, size, author_grc, title_grc, grade_info) "
+                       "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+                           (urn, author, title, source, f"{urn.split(':')[-1]}.perseus-{'grc2' if 'greekLit' in urn else 'lat2'}",
+                            1000, own, "", grade.dump({"v": grade.VERSION, "new": new, "core": 70.0, "sent": 12.0, "verse": 0.0,
+                                                       "words": 500, "prt": 2.0, "lang": lang_of_urn(urn)}))
+                           for urn, author, title, source, own, new, _ in LISTED])
+    os.makedirs(os.path.join(folder, "profiles"))
+    for lang, name in LANG_NAMES.items():
+        profiles.write(os.path.join(folder, "profiles", f"{name.lower()}.db"), [
+            (profiles.Listed(urn, author, title, own, "", source, 300, 300, None), counts)
+            for urn, author, title, source, own, _, counts in LISTED if lang_of_urn(urn) == lang])
+    os.makedirs(os.path.join(folder, "sources"))
+    with open(os.path.join(folder, "sources", "odycy_table.json"), "w", encoding="utf-8") as f:
+        json.dump({form: [{"form": form, "lemma": lemma, "upos": pos, "frequency": n, **more}]
+                   for form, lemma, pos, n, more in SPELLINGS}, f)
+
+
 def make(folder: str, texts: bool = True):
-    """The three files, and library.db with two texts."""
+    """The three files, library.db with two texts, and what there is to say of others."""
     for urn in TEXTS if texts else ():
         text(folder, urn)
+    if texts:
+        catalogue(folder)
     with contextlib.closing(sqlite3.connect(os.path.join(folder, "lexicon.db"))) as db, db:
         db.executescript(SCHEMA)
         _entries(db, GREEK, 1)

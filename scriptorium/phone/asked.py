@@ -6,8 +6,11 @@ import json
 import os
 from collections.abc import Callable, Generator
 
+from scriptorium.phone.by_itself import ByItself
 from scriptorium.phone.cards import Cards
+from scriptorium.phone.catalogue import Catalogue
 from scriptorium.phone.reading import Reading
+from scriptorium.phone.searching import Searching
 from scriptorium.phone.words import Words
 from scriptorium.texts.dictionaries import Lexicon
 from scriptorium.texts.library import Library
@@ -24,6 +27,12 @@ TEXTS = ("shelf", "take_in", "remove", "known", "page", "stay", "colors", "word"
          "choose_form", "mark", "change_mark", "unmark", "quote", "saved", "forget_saved", "place_of", "contents", "go", "find_in",
          "leave", "finish", "translation", "pick_translation")
 
+# about all the texts there are, of Catalogue; about those the phone reads by itself, of ByItself; and about words in them
+LIBRARY = ("authors", "browse", "bands", "text", "recommended", "hide", "bring_back", "sets", "to_learn",
+           "learn")
+READING = ("where", "read_in", "look_at", "own", "keep_own", "read_own", "unread", "forget_own")
+SEARCH = ("can_ask", "search", "places")
+
 
 class Phone:
     """All that the pages can ask for, over the files in a folder."""
@@ -34,14 +43,19 @@ class Phone:
         library = Library(os.path.join(folder, "library.db"))
         self.words, self.cards = Words(lex), Cards(folder, lex, library)
         self.reading = Reading(folder, library, self.cards, lex)
+        self.catalogue = Catalogue(folder, self.reading)
+        self.by_itself, self.searching = ByItself(folder, self.catalogue), Searching(self.reading, self.words)
         self._later, self._said = 0, []                 # answers that take a while: how many there were, and those that are ready
         self.questions: dict[str, Callable] = {
             "start": self.start,
             "came": self.came,
+            "catalogue_came": self.catalogue_came,
             "typed": self.words.typed,
             "english": self.words.english,
             "entry": self.words.entry,
-        } | {name: getattr(self.cards, name) for name in CARDS} | {name: getattr(self.reading, name) for name in TEXTS}
+        } | {name: getattr(self.cards, name) for name in CARDS} | {name: getattr(self.reading, name) for name in TEXTS} | {
+            name: getattr(whose, name) for whose, names in (
+                (self.catalogue, LIBRARY), (self.by_itself, READING), (self.searching, SEARCH)) for name in names}
 
     def start(self) -> dict:
         """What the pages need to know at the beginning."""
@@ -51,16 +65,23 @@ class Phone:
         """A dictionary of a language has come, or gone: open them again."""
         self.words.came(lang)
         self.cards.dictionaries_changed()
+        self.by_itself.tables_changed()
         return self.start()
+
+    def catalogue_came(self, lang: str) -> None:
+        """The list of a language's texts has come, or a newer one, or it's gone."""
+        self.catalogue.catalogue_came(lang)
+        self.by_itself.tables_changed()
 
     def ask(self, what: str, its: str = "{}") -> str:
         """Answer a question, given its name and what it's about, by name: ask("entry", '{"word": "μῆνις"}'). One that's
-        answered in small steps gets {"later": its number}, and said() has the answer when it's there."""
+        answered in small steps gets {"later": its number}, and said() has the answer when it's there, and before that what's been
+        found so far, if it's one that tells."""
         answer = self.questions[what](**json.loads(its))
         if isinstance(answer, Generator):
             self._later += 1
             n = self._later
-            TURNS.begin(answer, what, done=lambda job: self._said.append(
+            TURNS.begin(answer, what, lambda its: self._said.append({"n": n, "sofar": its}), lambda job: self._said.append(
                 {"n": n, "ok": job.answer} if job.error is None else {"n": n, "no": f"{type(job.error).__name__}: {job.error}"}))
             answer = {"later": n}
         return json.dumps(answer, ensure_ascii=False)

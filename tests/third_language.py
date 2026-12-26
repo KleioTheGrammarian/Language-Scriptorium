@@ -53,7 +53,7 @@ languages._LETTERS.append((CODE, runic.LETTER.search))
 from scriptorium.core import mnemotype, store as store_module, vocab                                      # noqa: E402
 from scriptorium.grammar import books, links, rules as grammar_rules                                      # noqa: E402
 from scriptorium.importing import importers, names, sources                                               # noqa: E402
-from scriptorium.importing.lemmatizers import lemmatize_passages                                          # noqa: E402
+from scriptorium.importing.by_tables import lemmatize_passages                                          # noqa: E402
 from scriptorium.jobs import setup, tools                                                                 # noqa: E402
 from scriptorium.lang import grade                                                                        # noqa: E402
 from scriptorium.production import checker, gloss, reading                                                # noqa: E402

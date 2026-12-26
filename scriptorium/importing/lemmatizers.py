@@ -1,15 +1,12 @@
 """What finds each word's headword: OdyCy and LatinCy, or the tables that do without them."""
 from __future__ import annotations
 
-import json
 import os
 import re
 
+from scriptorium.importing.by_tables import Lookup
 from scriptorium.importing.download import fetch, log
-from scriptorium.lang.greek import WORD_RE
-from scriptorium.lang.languages import match_key
-from scriptorium.lang.lemmafix import MORPHEUS_URL, Resolver, build_morph_db, morph_ready
-from scriptorium.lang.tis import settle
+from scriptorium.lang.lemmafix import MORPHEUS_URL, build_morph_db, morph_ready
 from scriptorium.toolrun import tool_command
 from scriptorium.upstream import ODYCY_MODEL
 
@@ -30,49 +27,6 @@ class OdyCy:
         for doc in self.nlp.pipe(chunks, batch_size=32):
             yield [(t.idx, t.idx + len(t.text), t.text, t.lemma_ or t.text, t.pos_, str(t.morph))
                    for t in doc]
-
-
-class Lookup:
-    """Context-free fallback: most frequent headword for each spelling."""
-    name = "lookup"
-
-    def __init__(self, table_path: str):
-        with open(table_path, encoding="utf-8") as f:
-            raw = json.load(f)
-        self.exact: dict[str, tuple] = {}
-        self.keyed: dict[str, tuple] = {}
-        for form, entries in raw.items():
-            best = max(entries, key=lambda e: e["frequency"])
-            feats = "|".join(f"{k}={v}" for k, v in sorted(best.items())
-                             if k not in ("form", "lemma", "upos", "frequency") and v)
-            rec = (best["lemma"], best["upos"], feats, sum(e["frequency"] for e in entries))
-            self.exact[form] = rec
-            k = match_key(form)
-            if k not in self.keyed or self.keyed[k][3] < rec[3]:
-                self.keyed[k] = rec
-
-    def find(self, w: str):
-        """(lemma, pos, feats, frequency) for a spelling, or None."""
-        return self.exact.get(w) or self.exact.get(w.lower()) or self.keyed.get(match_key(w))
-
-    def guess(self, w: str):
-        """(headword, part of speech, features) for a spelling. One that isn't in the table is its own
-        headword: a name if it has a capital, or else X, unknown."""
-        rec = self.find(w)
-        if rec:
-            return rec[0], rec[1], rec[2]
-        if w[:1].isupper():
-            return w, "PROPN", ""
-        return w, "X", ""
-
-    def lemmatize(self, chunks: list[str]):
-        """For each chunk of text, its words: [(start, end, word, headword, part of speech, features)]."""
-        for text in chunks:
-            row = []
-            for m in WORD_RE.finditer(text):
-                lemma, pos, feats = self.guess(m.group())
-                row.append((m.start(), m.end(), m.group(), lemma, pos, feats))
-            yield row
 
 
 def latin_engine(data: str, latincy: str | None = None):
@@ -219,43 +173,3 @@ def pick_engine(want: str, sources_dir: str):
             log(f"OdyCy not available ({type(e).__name__}); using the lookup table instead")
     log("Lemmatizer: lookup table (context-free)")
     return Lookup(ensure_table(sources_dir))
-
-
-def chunk(passages, limit=900):
-    """Group passages into chunks of about `limit` characters (so verse lines
-    get some sentence context) and remember where each passage starts."""
-    chunks, spans, buf, starts, size = [], [], [], [], 0
-    for i, (_, kind, text) in enumerate(passages):
-        if kind in ("sp", "h"):                 # speaker names and headings aren't read
-            continue
-        if buf and size + len(text) > limit:
-            chunks.append("\n".join(buf))
-            spans.append(starts)
-            buf, starts, size = [], [], 0
-        starts.append((i, size))
-        buf.append(text)
-        size += len(text) + 1
-    if buf:
-        chunks.append("\n".join(buf))
-        spans.append(starts)
-    return chunks, spans
-
-
-def lemmatize_passages(engine, passages, resolver: Resolver | None = None):
-    """The words of each passage, with their places counted from its start. Passages are read in chunks, so a
-    line of verse has its neighbours round it, and the words are then dealt back out. With a resolver,
-    headwords no dictionary has are repaired."""
-    chunks, spans = chunk(passages)
-    per_passage = [[] for _ in passages]
-    for n, (toks, starts) in enumerate(zip(engine.lemmatize(chunks), spans)):
-        if resolver is not None and resolver.available:
-            toks = resolver.repair(toks, chunks[n])
-        else:
-            toks = settle(toks, chunks[n])          # (τις and τίς need no dictionary)
-        bounds = [(i, off, off + len(passages[i][2])) for i, off in starts]
-        for start, end, form, lemma, pos, feats in toks:
-            for i, lo, hi in bounds:
-                if lo <= start < hi:
-                    per_passage[i].append((start - lo, min(end, hi) - lo, form, lemma, pos, feats))
-                    break
-    return per_passage

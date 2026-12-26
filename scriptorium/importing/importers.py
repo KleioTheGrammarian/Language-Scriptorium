@@ -12,9 +12,9 @@ from contextlib import closing
 from functools import cached_property
 
 from scriptorium import paths
+from scriptorium.importing.by_tables import Lookup, lemmatize_passages
 from scriptorium.importing.download import log
-from scriptorium.importing.lemmatizers import (Lookup, ensure_morph, ensure_table, latin_engine, lemmatize_passages,
-                                               pick_engine)
+from scriptorium.importing.lemmatizers import ensure_morph, ensure_table, latin_engine, pick_engine
 from scriptorium.importing.levels import grade_keys, grade_keys_latin
 from scriptorium.importing.names import KNOWN_TITLES, LATIN_AUTHORS, ensure_names, tei_greek_title, tei_title
 from scriptorium.importing.writer import LibraryWriter

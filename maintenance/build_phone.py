@@ -35,8 +35,9 @@ from dataclasses import dataclass
 
 from scriptorium import net
 from scriptorium.lang.greek import nfc
+from scriptorium.importing.by_tables import Lookup
 from scriptorium.importing.repositories import SOURCES
-from scriptorium.lang.languages import bare, lang_of_urn, match_key
+from scriptorium.lang.languages import LANG_NAMES, bare, lang_of_urn, match_key
 from scriptorium.texts import translations
 from scriptorium.texts.library import Library
 from scriptorium.texts.looking_up import DICT_INFO
@@ -53,12 +54,13 @@ MAGIC = 3627                                            # what files compiled by
 PART = 4 * 1024 * 1024                                  # bytes of a dictionary downloaded at a time, before they're packed
 NOT_THESE = ("tools", "ui")                             # what only a computer does
 # what the core reads of resources/
-RESOURCES = ("lengths", "other_headwords.tsv", "decks", "principal_parts", "names", "translations")
+RESOURCES = ("lengths", "other_headwords.tsv", "decks", "principal_parts", "names", "translations", "reading_sets.json")
 WORDS_LICENSE = "Creative Commons Attribution-NonCommercial 4.0"
 # whose the texts are, and whose their headwords, by language
 TEXT_CREDIT = {"first1k": "First Thousand Years of Greek, Harvard and Leipzig", "": "Perseus Digital Library, Tufts University"}
 WORDS_CREDIT = {"grc": ("OdyCy and Morpheus", WORDS_LICENSE),
                 "la": ("LatinCy and Whitaker’s Words", "Creative Commons Attribution-NonCommercial-ShareAlike 3.0")}
+COUNTED = {"grc": "odycy_table.json"}                    # which of a computer's sources say how often a spelling is which word
 ONE_WORD = re.compile(r"([^\W\d_]+)(?=,|$| \()")         # ποτε, of "ποτε (enclitic)"
 NOT_MEANINGS = re.compile(r"[A-Z][\w.]*\.?[\w.]*|\W*|[a-z]'?\"?|\d.*")        # Smp, Il.Parv, h', 2
 SHARE_ALIKE = "Creative Commons Attribution-ShareAlike 4.0"
@@ -75,6 +77,7 @@ class Pack:
     credit: str
     license: str
     link: str
+    kind: str = "dictionary"
 
 
 def _of(d: str) -> tuple[str, str, str]:
@@ -97,6 +100,14 @@ PACKS = (
          "William Whitaker’s Words; Latin Core Vocabulary, Dickinson College Commentaries",
          "Free for any use; the vocabulary CC BY-SA",
          "https://github.com/mk270/whitakers-words"),
+    Pack("catalogue-grc", "grc", "catalogue-grc.db", "List of Greek texts",
+         "Every text there is, with how often each word comes in it, to say how much of it you’d know; and how often each spelling "
+         "is which word, to read texts with that nobody has read for the phone.",
+         "Perseus Digital Library; First Thousand Years of Greek; the spellings from OdyCy, Center for Humanities Computing, "
+         "Aarhus University (MIT)", SHARE_ALIKE, "https://github.com/PerseusDL", "catalogue"),
+    Pack("catalogue-la", "la", "catalogue-la.db", "List of Latin texts",
+         "Every text there is, with how often each word comes in it, to say how much of it you’d know.",
+         "Perseus Digital Library, Tufts University", SHARE_ALIKE, "https://github.com/PerseusDL", "catalogue"),
 )
 
 
@@ -147,6 +158,9 @@ def meanings(head: str, gloss: str) -> str:
 
 def make(pack: Pack, data: str, to: str):
     """A pack's file, from the dictionaries that a computer has built."""
+    if pack.kind == "catalogue":
+        _catalogue(pack, data, to)
+        return
     source = os.path.join(data, {"morph.db": "morph.db"}.get(pack.file, "lexicon.db" if pack.lang == "grc" else "latin.db"))
     with _made_from(source, to) as db:
         if pack.name in DICT_INFO:
@@ -188,6 +202,27 @@ def _forms(db: sqlite3.Connection):
     """)
 
 
+def _catalogue(pack: Pack, data: str, to: str):
+    """The list of a language's texts: what the program ships of them (texts/profiles.py), the library's catalogue, which says
+    where each is, and for a language whose spellings OdyCy has counted, these."""
+    name = os.path.join("profiles", f"{LANG_NAMES[pack.lang].lower()}.db")
+    shipped = os.path.join(data, name)                  # (the tests have one of their own)
+    with _made_from(shipped if os.path.exists(shipped) else os.path.join(ROOT, "resources", name), to) as db:
+        for table in ("words", "texts"):
+            _copied(db, table)
+        db.execute("CREATE TABLE catalog (urn TEXT PRIMARY KEY, author TEXT, title TEXT, source TEXT, edition TEXT, "
+                   "size INTEGER, author_grc TEXT, title_grc TEXT, grade_info TEXT)")
+        with contextlib.closing(sqlite3.connect(os.path.join(data, "library.db"))) as library:
+            rows = library.execute("SELECT urn, author, title, source, edition, size, author_grc, title_grc, grade_info "
+                                   "FROM catalog ORDER BY urn").fetchall()
+        db.executemany("INSERT INTO catalog VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+            r for r in rows if r[3] in SOURCES and lang_of_urn(r[0]) == pack.lang])
+        table = os.path.join(data, "sources", COUNTED.get(pack.lang, ""))
+        if os.path.isfile(table):
+            db.execute("CREATE TABLE spellings (form TEXT, lemma TEXT, pos TEXT, feats TEXT, times INTEGER)")
+            db.executemany("INSERT INTO spellings VALUES (?, ?, ?, ?, ?)", Lookup.rows(table))
+
+
 def packed(pack: Pack, path: str, to: str) -> dict:
     """Put a pack's file into parts, each packed by itself, so that a download can go on with the next one after a break. What
     the app needs to know of it: how large it is, and what its parts are called and must add up to."""
@@ -200,7 +235,7 @@ def packed(pack: Pack, path: str, to: str) -> dict:
         with open(os.path.join(to, name), "wb") as f:
             f.write(data)
         parts.append({"name": name, "packed": len(data), "sum": hashlib.sha256(data).hexdigest()})
-    return {"name": pack.name, "lang": pack.lang, "file": pack.file, "title": pack.title, "about": pack.about,
+    return {"name": pack.name, "kind": pack.kind, "lang": pack.lang, "file": pack.file, "title": pack.title, "about": pack.about,
             "credit": pack.credit, "license": pack.license, "link": pack.link, "version": version, "size": len(whole), "part": PART,
             "packed": sum(p["packed"] for p in parts), "parts": parts}
 
@@ -248,12 +283,16 @@ def texts(library: str, to: str) -> list[dict]:
             by, license = WORDS_CREDIT[lang]
             pack = Pack(name, lang, f"text-{name}.db", w["title"], w["author"],
                         f"{TEXT_CREDIT.get(w['source'], TEXT_CREDIT[''])}; each word’s headword and form found with {by}",
-                        f"{SHARE_ALIKE}; its headwords {license}", "https://github.com/PerseusDL")
-            its = packed(pack, path, to) | {"kind": "text", "urn": w["urn"], "words": w["n_tokens"],
-                                            "english": bool(translations.shared().of(w["urn"]))}
-            out.append(its)
+                        f"{SHARE_ALIKE}; its headwords {license}", "https://github.com/PerseusDL", "text")
+            out.append(packed(pack, path, to) | {"urn": w["urn"], "words": w["n_tokens"],
+                                                 "english": bool(translations.shared().of(w["urn"]))})
+    # (there are hundreds, so what many have the same is written once, and the rest without its names)
+    same = list(dict.fromkeys((t["credit"], t["license"], t["link"]) for t in out))
+    its = [[t["urn"], t["title"], t["about"], same.index((t["credit"], t["license"], t["link"])), t["version"], t["size"],
+            t["words"], int(t["english"]), [[p["packed"], p["sum"]] for p in t["parts"]]] for t in out]
     with open(os.path.join(to, "all.json"), "w", encoding="utf-8", newline="\n") as f:
-        json.dump(out, f, ensure_ascii=False, indent=1)
+        f.write(json.dumps({"part": PART, "same": same, "texts": []}, ensure_ascii=False)[:-2]
+                + ",\n".join(json.dumps(t, ensure_ascii=False, separators=(",", ":")) for t in its) + "]}\n")
     print(f"  {len(out)} texts, to download {sum(t['packed'] for t in out) / 1e6:.1f} MB")
     return out
 
@@ -383,7 +422,7 @@ def build(out: str = OUT, data: str = "", python: str = PYTHON) -> str:
     elif not os.path.exists(os.path.join(out, "texts", "all.json")):
         os.makedirs(os.path.join(out, "texts"), exist_ok=True)
         with open(os.path.join(out, "texts", "all.json"), "w", encoding="utf-8") as f:
-            f.write("[]")
+            json.dump({"part": PART, "same": [], "texts": []}, f)
     # what the phone keeps from the start, with what each must add up to
     ours = {os.path.relpath(os.path.join(d, f), out).replace(os.sep, "/"): _sum(os.path.join(d, f)) for d, _, fs in os.walk(out)
             for f in sorted(fs) if f not in (MADE, ".gitattributes") and os.path.basename(d) not in ("dictionaries", "texts")}
