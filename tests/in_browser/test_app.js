@@ -554,6 +554,42 @@ export const tests = {
     await until('it is gone', () => $('h1')?.innerText !== 'Of a horse');
   },
 
+  async 'greek and latin together'() {
+    await click('Train', () => $('[data-tab=train]'));
+    await click('the two together', () => button('Greek and Latin'));
+    await click('pairs', () => button('Match pairs'));
+    await click('download the words of both', () => button('Download Greek and Latin'));
+    await until('seven pairs', () => all('.tile').length === 14, 40);
+    const [left, right] = [0, 1].map(k => () => [...all('.board > div')[k].children]);
+    for (let tries = 0; $('.board'); tries++) {
+      if (tries > 60) throw new Error('it never ends');
+      const a = left().find(b => !b.disabled), free = right().filter(b => !b.disabled), before = $('main [role=status]').innerText;
+      a.click();
+      await until('it is chosen', () => left().some(b => b.getAttribute('aria-pressed') === 'true'));
+      right().filter(b => !b.disabled)[tries % free.length].click();
+      await until('what it is', () => !$('.board') || $('main [role=status]').innerText !== before);
+      await until('it goes on', () => !$('.tile.not'));
+    }
+    same(all('.pairs li').length, 7);
+    $('[aria-label=Back]').click();
+    await click('texts', () => button('Texts side by side'));
+    await click('the Bible', () => button('Open'));
+    await until('John', () => /^ΕΝ ΑΡΧΗ ἦν ὁ λόγος/.test($('.verse [lang=grc]')?.innerText));
+    all('.verse .w')[4].click();
+    await until('its partner', () => all('.verse .on').map(w => w.innerText).join() === 'λόγος,Verbum' && /^λόγος .* and verbum/.test($('[role=status].stuck').innerText));
+    await click('Train', () => $('[data-tab=train]'));
+  },
+
+  async 'the first weeks'() {
+    await click('Train', () => $('[data-tab=train]'));
+    await click('First weeks', () => button('First weeks'));
+    await until('the steps', () => all('.step').length === 5 && $('.step[open] summary').innerText.includes('words'));      // (the letters were done above)
+    same($('.step .good')?.innerText, '✓');
+    await click('I know these', () => all('.step[open] button').find(b => b.innerText === 'I know these'));
+    await until('the next one', () => $('.step[open] summary').innerText.includes('The first forms') && all('.step[open] td').length > 30);
+    await click('Train', () => $('[data-tab=train]'));
+  },
+
   async 'a form is named, and shown'() {
     await click('Train', () => $('[data-tab=train]'));
     await click('Forms', () => button('Forms'));

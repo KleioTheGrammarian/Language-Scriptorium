@@ -7,6 +7,7 @@ import sqlite3
 from scriptorium.lang.languages import LANGUAGES, lang_of, match_key
 from scriptorium.phone.senses import senses
 from scriptorium.texts import looking_up
+from scriptorium.texts.across import SIDES
 from scriptorium.texts.dictionaries import Lexicon
 from scriptorium.texts.looking_up import DICT_INFO, short_title
 
@@ -83,6 +84,13 @@ class Words:
                 out.append({"lang": lang, "dict": d, "name": short_title(d), "heads": heads[:MOST]})
         return out
 
+    def _across(self, lang: str, word: str) -> dict | None:
+        """The words of the other language for one, if the file with both is here."""
+        across = self.lex.across[lang].across
+        found = across.word(word)
+        said = across.said_of(found) if found else []
+        return {"name": SIDES[lang].name, "words": said} if said else None
+
     def entry(self, word: str, d: str = "", ids: list[int] | None = None) -> dict:
         """A word's entries, in the dictionary named or in the first of its language that has it."""
         word = looking_up.clean_word(word)
@@ -90,7 +98,7 @@ class Words:
         part = self.lex.part(lang)
         names = part.here()
         out = {"word": word, "lang": lang, "dict": d, "name": "", "entries": [], "gloss": "", "forms": [], "of": [], "near": [],
-               "also": []}
+               "also": [], "across": None}
         if not names:
             return out
         if d not in names:
@@ -104,5 +112,5 @@ class Words:
                    entries=[{"id": i, "head": heads[i], "senses": senses(d, self.lex.runs(i))} for i in found.ids if i in heads],
                    forms=[head for head, _ in found.forms_of],
                    of=[] if found.ids else list(dict.fromkeys(lemma for lemma, _, _ in self.lex.candidates(word)))[:3],
-                   also=[{"dict": x, "name": short_title(x)} for x in names if x != d and self.lex.entries(shown, x)])
+                   across=self._across(lang, shown), also=[{"dict": x, "name": short_title(x)} for x in names if x != d and self.lex.entries(shown, x)])
         return out

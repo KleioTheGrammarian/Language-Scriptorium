@@ -185,7 +185,7 @@ class HalfKnownTest(Base):
         its.table.choose(words.index("philosophia"))
         its.open_word()
         self.assertEqual(self.looked_up, [("philosophia", "lg")])
-        offered = half_known.to_learn(self.app, "la", ["philosophia", "pater", "pater"])
+        offered = half_known.to_learn(self.app.forms, "la", ["philosophia", "pater", "pater"])
         self.assertEqual([u for u, _ in offered.words], ["L:philosophia", "L:pater"])
         with mock.patch.object(both_page, "offer_cards") as offer:
             its.make_cards()

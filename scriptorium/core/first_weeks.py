@@ -9,10 +9,31 @@ import json
 from typing import NamedTuple
 
 from scriptorium.lang.languages import lang_of_urn
+from scriptorium.texts import reading_sets
 
 LETTERS, WORDS, FORMS, SENTENCES, PAGE = STEPS = ("letters", "words", "forms", "sentences", "page")
 WANTED = {WORDS: 50, SENTENCES: 10}         # how many words to know, and sentences to read
 LEARNER = 300                               # with fewer words than this, you're new to a language
+DECKS = {"grc": "Greek Top 1000", "la": "Latin Top 1000"}
+NAMES = {LETTERS: {"grc": "The letters", "la": "The sounds"}, WORDS: f"The first {WANTED[WORDS]} words", FORMS: "The first forms",
+         SENTENCES: f"{WANTED[SENTENCES]} real sentences", PAGE: "A page of a real text"}
+
+
+def said(what: str | dict[str, str], lang: str) -> str:
+    """A name or a text for one language."""
+    return what if isinstance(what, str) else what[lang]
+
+
+def first_text(lang: str) -> tuple[str, str]:
+    """The text to begin with, the first of the first reading set, and what it's called; or nothing, twice."""
+    its = next(iter(reading_sets.sets_in(lang)), None)
+    return (its.texts[0].urn, {"grc": "the Gospel of John", "la": "Nepos' Hannibal"}[lang]) if its else ("", "")
+
+
+def deck_on(store, lang: str) -> bool:
+    """Whether the deck of the commonest words is being learned: it's there, and not turned off."""
+    deck, off = DECKS[lang], store.paused()
+    return any(d not in off for d in store.decks() if d == deck or d.startswith(deck + "::"))
 
 
 class Step(NamedTuple):

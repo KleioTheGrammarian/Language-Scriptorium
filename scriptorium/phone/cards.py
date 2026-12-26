@@ -11,6 +11,7 @@ from collections.abc import Generator
 from datetime import datetime, timedelta
 
 from scriptorium.core import answers, backups, scheduler, shipped_decks, typed
+from scriptorium.core.first_weeks import FirstWeeks
 from scriptorium.core.scheduler import DAY, day_start_after, format_gap
 from scriptorium.core.store import ACTIVE, Card, Store, pretty_deck, short_deck, struggling
 from scriptorium.core.vocab import Vocab, lemma_unit, parse_unit
@@ -33,7 +34,7 @@ MINE = re.compile(r"cards-(\d{8}-\d{6})\.db")           # copies you made yourse
 MINE_KEPT = 3                                           # and how many of them stay on the phone
 CAME = "came.db"                                        # one from elsewhere, while it's looked at
 SETTINGS = {"new_per_day": (0, 500), "retention": (70, 97), "popup_minutes": (1, 240), "type_answers": (0, 1),
-            "type_accents": (0, 1), "new_by_language": (0, 1)}          # those that the phone shows, with the least and the most
+            "type_accents": (0, 1), "new_by_language": (0, 1), "first_weeks": (0, 1)}          # those that the phone shows, with the least and the most
 # what belongs to the one computer that a copy is from
 ITS_OWN = {"sync_on": "0", "sync_folder": "", "sync_mine": "0", "sync_me": "", "sync_seen": "{}", "sync_library": "",
            "sync_texts": "{}"}
@@ -400,7 +401,8 @@ class Cards:
     def settings(self) -> dict:
         """Those that are about cards, as numbers."""
         store = self.store
-        return {k: store.setting_int(k) for k in SETTINGS} | {"limits": [
+        weeks = "first_weeks"                           # (without a choice it goes by how much somebody knows)
+        return {k: store.setting_int(k) for k in SETTINGS if k != weeks} | {weeks: int(FirstWeeks(store).shown(self.vocab)), "limits": [
             {"lang": lang, "name": LANG_NAMES[lang], "new": n} for lang, n in store.new_limits().items()]}
 
     def set(self, name: str, value: int, lang: str = "") -> dict:

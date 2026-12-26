@@ -3,7 +3,7 @@ import { app } from './app.js';
 import { el, fill, size } from './parts.js';
 import { send } from './python.js';
 
-const LANGS = { grc: 'Greek', la: 'Latin' };
+const LANGS = { grc: 'Greek', la: 'Latin', both: 'Greek and Latin' };
 
 export function packs() {
   const room = el('p.small');

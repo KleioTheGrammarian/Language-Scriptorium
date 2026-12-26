@@ -6,11 +6,12 @@ import json
 import os
 from collections.abc import Callable, Generator
 
+from scriptorium.phone.both import Both
 from scriptorium.phone.by_itself import ByItself
 from scriptorium.phone.cards import Cards
 from scriptorium.phone.catalogue import Catalogue
 from scriptorium.phone.form_questions import FormQuestions
-from scriptorium.phone.practice import Letters
+from scriptorium.phone.practice import Letters, Weeks
 from scriptorium.phone.reading import Reading
 from scriptorium.phone.reading_sentences import ReadingSentences
 from scriptorium.phone.scanning import Scanning
@@ -46,6 +47,8 @@ TOGETHER = ("step_state", "step_name", "step_look", "step_begin", "step_off", "s
 
 # the exercises: the letters (of Letters)
 LETTERS = ("letters", "quiz_letters", "say_letter", "next_letter")
+# and the first weeks (of Weeks)
+WEEKS = ("exercises", "first_weeks", "tick_step")
 # and forms (of FormQuestions)
 FORMS = ("sentences_there", "forms_choices", "begin_forms", "say_form", "next_form", "card_of_form", "stop_forms")
 
@@ -55,6 +58,10 @@ SENTENCES = ("sentences_choices", "choose_sentences", "sentences_on", "next_sent
 
 # and verse to scan (of Scanning)
 SCANSION = ("scan_choices", "begin_scan", "say_scan", "next_scan", "scan_place", "stop_scan")
+
+# and the two languages together (of Both)
+BOTH = ("both", "begin_pairs", "match_pair", "cards_of_pairs", "a_verse", "compare_verse", "half_known", "learn_half", "beside", "models",
+        "bible", "bible_word", "lookalikes")
 
 
 class Phone:
@@ -72,7 +79,8 @@ class Phone:
         self.uses, self.together = Uses(folder, self.reading), Together(folder, self.reading)
         self.letters, self.forms = Letters(self.cards), FormQuestions(self.cards, self.sentences)
         self.reading_sentences = ReadingSentences(self.reading, self.sentences)
-        self.scanning = Scanning(self.reading)
+        self.weeks = Weeks(self.reading)
+        self.scanning, self.both = Scanning(self.reading), Both(self.reading, self.forms)
         self._later, self._said = 0, []                 # answers that take a while: how many there were, and those that are ready
         self.questions: dict[str, Callable] = {
             "start": self.start,
@@ -86,7 +94,7 @@ class Phone:
                 (self.catalogue, LIBRARY), (self.by_itself, READING), (self.searching, SEARCH), (self.uses, USES),
                 (self.together, TOGETHER), (self.letters, LETTERS),
                 (self.forms, FORMS), (self.reading_sentences, SENTENCES),
-                (self.scanning, SCANSION))
+                (self.scanning, SCANSION), (self.both, BOTH), (self.weeks, WEEKS))
             for name in names}
 
     def start(self) -> dict:
@@ -94,7 +102,10 @@ class Phone:
         return {"version": VERSION, "here": self.words.here()}
 
     def came(self, lang: str) -> dict:
-        """A dictionary of a language has come, or gone: open them again."""
+        """A dictionary of a language has come, or gone: open them again. lang: "both" for the words of both."""
+        if lang == "both":
+            self.words.lex.reload_across()
+            return self.start()
         self.words.came(lang)
         self.cards.dictionaries_changed()
         self.by_itself.tables_changed()

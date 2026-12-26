@@ -11,13 +11,13 @@ import unittest
 from types import SimpleNamespace as NS
 from unittest import mock
 
-from scriptorium.core.first_weeks import LETTERS, FirstWeeks
+from scriptorium.core.first_weeks import LETTERS, STEPS, FirstWeeks
 from scriptorium.core.vocab import lemma_unit
 from scriptorium.forms.model import MOOD
 from scriptorium.lang.languages import match_key
 from scriptorium.importing import translation_tei
 from scriptorium.phone.asked import Phone
-from scriptorium.texts import scansion_drill, sentences, translations
+from scriptorium.texts import greek_and_latin, scansion_drill, sentences, translations
 from scriptorium.turns import TURNS
 from tests.tables import make_forms
 from tests.test_concordance import make_library
@@ -25,6 +25,8 @@ from tests.test_form_drill import TEXTS, WORDS
 from tests.test_scansion_drill import ILIAD, OVID
 from tests.test_scansion_drill import TEXTS as VERSE
 from tests.test_sentences import FIN, HOMER, PLATO
+
+real = greek_and_latin.half_known
 
 
 class PracticeTest(unittest.TestCase):
@@ -183,6 +185,86 @@ class FormsTest(PracticeTest):
         while TURNS.go_on(0) is not None:
             self.assertLess(time.monotonic(), until, "it goes on")
         self.assertIsNone(self.phone.forms.round)
+
+
+class WeeksTest(PracticeTest):
+    def test_the_five_steps(self):
+        self.assertEqual(self.ask("exercises"), {"weeks": True, "both": True})
+        its = self.ask("first_weeks")
+        self.assertEqual((its["lang"], [s["key"] for s in its["steps"]], [s["done"] for s in its["steps"]]), ("grc", list(STEPS), [False] * 5))
+        self.assertEqual((its["steps"][0]["name"], its["steps"][1]["want"], its["deck"], its["text"]["title"], its["texts"]),
+                         ("The letters", 50, {"name": "Greek Top 1000", "on": False}, "the Gospel of John", True))
+        self.ask("tick_step", lang="grc", step="letters", on=True)
+        self.ask("begin", deck="Greek Top 1000")
+        its = self.ask("first_weeks", lang="grc")
+        self.assertEqual((its["steps"][0]["ticked"], its["steps"][0]["done"], its["deck"]["on"]), (True, True, True))
+        self.assertEqual(self.ask("first_weeks", lang="la")["steps"][0]["name"], "The sounds")
+        self.assertEqual(self.ask("first_weeks")["lang"], "la", "the language is remembered")
+
+    def test_it_can_be_hidden_and_brought_back(self):
+        self.assertEqual(self.ask("settings")["first_weeks"], 1)
+        self.ask("set", name="first_weeks", value=0)
+        self.assertFalse(self.ask("exercises")["weeks"])
+        self.assertEqual(self.ask("set", name="first_weeks", value=1)["first_weeks"], 1)
+        self.assertTrue(self.ask("exercises")["weeks"])
+
+
+class BothTest(PracticeTest):
+    """Greek and Latin together, with the file that comes with the program."""
+    def test_pairs_and_cards_of_them(self):
+        self.assertEqual(self.ask("both"), {"wanted": True, "here": True})
+        its = self.ask("begin_pairs")
+        self.assertEqual((len(its["greek"]), len(its["latin"]), its["over"]), (7, 7, False))
+        pairs = {p.greek: p.latin for p in self.phone.both.round.pairs}
+        a, b, *rest = pairs
+        its = self.ask("match_pair", greek=a, latin=pairs[b])
+        self.assertEqual((its["right"], its["wrong"]), (False, 1))
+        for greek in pairs:
+            its = self.ask("match_pair", greek=greek, latin=pairs[greek])
+            self.assertTrue(its["right"])
+        self.assertTrue(its["over"])
+        self.assertEqual({p["greek"] for p in its["pairs"] if p["missed"]}, {a, b})
+        self.assertEqual(self.ask("cards_of_pairs", front="grc"), {"made": 2, "deck": "Greek and Latin"})
+        self.assertEqual(self.ask("cards_of_pairs", front="grc")["made"], 0, "they're there already")
+        self.assertEqual(self.ask("begin_pairs", mine=True)["greek"][0]["done"], False)
+
+    def test_a_verse(self):
+        its = self.ask("a_verse", to="la", book="JOH")
+        self.assertTrue(its["name"].startswith("John "))
+        self.assertIn(["PSA", "Psalms"], its["books"])
+        latin = self.phone.both.verse.latin
+        got = self.ask("compare_verse", typed=latin.lower())
+        self.assertEqual((got["right"], {how for *_, how in got["yours"][1]}), (got["of"], {"same"}))
+        self.assertEqual(self.ask("compare_verse", typed="")["right"], 0)
+
+    def test_words_half_known(self):
+        with mock.patch.object(greek_and_latin, "half_known", lambda across, lang, level, folder: real(across, lang, level)):
+            self.assertEqual(self.ask("half_known", lang="la")["total"], 0)
+            self.know("πατήρ", "φιλοσοφία", "λόγος")
+            its = self.ask("half_known", lang="la")
+        self.assertIn(("pater", "πατήρ", "of one origin"), [(w["word"], w["by"], w["how"]) for w in its["words"]])
+        self.assertEqual(self.ask("learn_half", lang="la", words=["pater", "nothing"]), {"made": 1, "deck": "Pre-read::Latin from Greek"})
+
+    def test_forms_beside_each_other(self):
+        its = self.ask("beside", greek="χώρα", latin="stella")
+        self.assertEqual((its["words"], its["said"]), ({"grc": "χώρα", "la": "stella"}, ""))
+        greek, latin = its["tables"][0]["sides"]
+        self.assertEqual((greek["lemma"], latin["lemma"]), ("χώρα", "stella"))
+        self.assertTrue(any(lit for _, row in greek["table"]["rows"] for _, lit in row))
+        self.assertIn("verb", self.ask("beside", greek="λύω", latin="stella")["said"])
+        self.assertEqual(self.ask("beside", greek="ζζζ", latin="stella")["said"], "There’s no table of the forms of ζζζ here.")
+
+    def test_the_bible_and_the_texts(self):
+        its = self.ask("bible", book="JOH", chapter="1")
+        self.assertEqual((its["chapters"][-1], its["verses"][0]["cite"]), ("21", "1"))
+        greek = its["verses"][0]["greek"]
+        k = next(k for k, (_, word, _) in enumerate(greek) if word == "λόγος")
+        said = self.ask("bible_word", book="JOH", chapter="1", verse=0, side=0, start=greek[k][2])
+        self.assertIn("λόγος", said["said"])
+        self.assertEqual(next(w for _, w, at in its["verses"][0]["latin"] if at == said["other"]).lower(), "verbum")
+        models = self.ask("models")
+        self.assertEqual([s["lang"] for s in models[0]["sides"]], ["la", "grc"])
+        self.assertGreater(len(self.ask("lookalikes")), 20)
 
 
 class ScansionTest(PracticeTest):

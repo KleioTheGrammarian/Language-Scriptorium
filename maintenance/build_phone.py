@@ -56,7 +56,7 @@ PART = 4 * 1024 * 1024                                  # bytes of a dictionary 
 NOT_THESE = ("tools", "ui")                             # what only a computer does
 # what the core reads of resources/
 RESOURCES = ("lengths", "other_headwords.tsv", "decks", "principal_parts", "names", "translations", "families",
-             "reading_sets.json")
+             "reading_sets.json", "greek_latin/models.tsv", "greek_latin/lookalikes.tsv", "editions/vulgate.tsv")
 WORDS_LICENSE = "Creative Commons Attribution-NonCommercial 4.0"
 # whose the texts are, and whose their headwords, by language
 TEXT_CREDIT = {"first1k": "First Thousand Years of Greek, Harvard and Leipzig", "": "Perseus Digital Library, Tufts University"}
@@ -111,6 +111,14 @@ PACKS = (
          "Every text there is, with how often each word comes in it, to say how much of it you’d know.",
          "Perseus Digital Library, Tufts University", SHARE_ALIKE, "https://github.com/PerseusDL", "catalogue"),
 )
+
+
+# those that the program comes with, made from a file of resources/ as it is
+SHIPPED = {"greek_latin/across.db": Pack(
+    "greek-latin", "both", "across.db", "Greek and Latin",
+    "Greek words in Latin and Latin words in Greek, and the Bible in both, for those who study both. The exercises with Greek and Latin "
+    "together go by it.", "Made for Scriptorium from LSJ, Lewis & Short and the Greek and Latin Bibles", SHARE_ALIKE,
+    "https://github.com/PerseusDL/lexica")}
 
 
 # ---------------------------------------------------------------- the dictionaries
@@ -240,6 +248,19 @@ def packed(pack: Pack, path: str, to: str) -> dict:
     return {"name": pack.name, "kind": pack.kind, "lang": pack.lang, "file": pack.file, "title": pack.title, "about": pack.about,
             "credit": pack.credit, "license": pack.license, "link": pack.link, "version": version, "size": len(whole), "part": PART,
             "packed": sum(p["packed"] for p in parts), "parts": parts}
+
+
+def shipped(to: str) -> None:
+    """Put those that the program comes with among the others, in place of what was there of them."""
+    with open(os.path.join(to, "all.json"), encoding="utf-8") as f:
+        its = json.load(f)
+    names = {pack.name for pack in SHIPPED.values()}
+    for old in (p for pack in its if pack["name"] in names for p in pack["parts"]):
+        os.remove(os.path.join(to, old["name"]))
+    its = [pack for pack in its if pack["name"] not in names]
+    its += [packed(pack, os.path.join(ROOT, "resources", name), to) for name, pack in SHIPPED.items()]
+    with open(os.path.join(to, "all.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(its, f, ensure_ascii=False, indent=1)
 
 
 def dictionaries(data: str, to: str) -> list[dict]:
@@ -451,6 +472,7 @@ def build(out: str = OUT, data: str = "", python: str = PYTHON, dropbox: dict | 
         dictionaries(data, os.path.join(out, "dictionaries"))
     elif not os.path.exists(os.path.join(out, "dictionaries", "all.json")):
         sys.exit("There are no dictionaries here from the last time: say where they are with --data")
+    shipped(os.path.join(out, "dictionaries"))
     library = os.path.join(data, "library.db")
     if data and os.path.exists(library):
         texts(library, os.path.join(out, "texts"))

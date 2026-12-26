@@ -9,6 +9,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import font as tkfont, ttk
 
+from scriptorium.core.both import DECK, headwords, make_card
 from scriptorium.forms.beside import SUGGESTED, Beside, beside
 from scriptorium.importing import vulgate
 from scriptorium.lang.greek import nfc
@@ -34,7 +35,6 @@ from scriptorium.ui.theme import (ACCENT, ACCENT_HI, BG, F_SMALL, F_UI, GOLD, GO
                                   greek_family, text_box, ui_font, ui_semibold)
 
 TITLE = "Greek and Latin"
-DECK = "Greek and Latin"
 ANY = "Any book"
 
 
@@ -235,15 +235,7 @@ class MatchPairs:
 def cross_card(app, word: str) -> bool:
     """Make a card with a word on the front and its translation on the back, in the deck for that. False if there is one."""
     its = to_other(app, lang_of(word))
-    found = its.across.word(word) if its is not None else None
-    said = its.across.said_of(found, 4) if found else []
-    if not said:
-        return False
-    back = f"{SIDES[found.lang].name}: {', '.join(said)}" + (f"\n{found.gloss}" if found.gloss else "")
-    if app.store.db.execute("SELECT 1 FROM cards WHERE deck=? AND front=?", (DECK, found.head)).fetchone():
-        return False
-    app.store.add(found.head, back, DECK)
-    return True
+    return its is not None and make_card(app.store, its.across, word)
 
 
 class PutVerse:
@@ -320,7 +312,7 @@ class PutVerse:
         if verse is None:
             self.shown.write("There's no verse of a good length here. Choose another book.", "s_")
         else:
-            self.shown.write(name_of(verse) + "\n", "s_b")
+            self.shown.write(vulgate.place(verse.book, verse.cite) + "\n", "s_b")
             style, text = {"la": ("g", verse.greek), "grc": ("la", verse.latin)}[self.to]
             self.shown.runs([[text, style]])
         self.shown.done()
@@ -343,12 +335,7 @@ class PutVerse:
             return
         typed = nfc(self.box.get("1.0", "end").strip())
         typed = {"grc": to_greek, "la": str}[self.to](typed)
-        lex = self.app.lexicon
-
-        def heads(form: str) -> set[str]:
-            return {match_key(lemma) for lemma,
-                    _ in lex.of(form).morph.headwords(form)} if lex.of(form).morph.available else set()
-        its = compare(typed, self.verse, self.to, heads, self.page.across)
+        its = compare(typed, self.verse, self.to, lambda form: headwords(self.app.lexicon, form), self.page.across)
         self.about.grid_remove()                        # (it has been read by now, and the answer needs the room)
         lt = self.answer
         lt.clear()
@@ -375,12 +362,6 @@ class PutVerse:
         """Open the chapter in both languages, at this verse."""
         if self.verse is not None:
             BothBibles.show(self.app, self.verse.book, self.verse.cite, self.page.mgr.top)
-
-
-def name_of(verse) -> str:
-    """"John 1:1"."""
-    title = next((b.title for b in vulgate.books().values() if b.code == verse.book), verse.book)
-    return f"{title} {verse.cite.replace('.', ':')}"
 
 
 class HalfKnownWords:

@@ -150,11 +150,12 @@ class FormQuestions(Rounds):
         self.round.answer(marked.right)
         self._answered = q
         return {**self.about(), **out, "right": marked.right, "heading": marked.heading, "said": marked.said, "kind": kind_of(p),
-                "table": self._table(p, table, lit) if table else None, "card": q.drill != TABLE,
+                "table": self.table_of(p, table, lit) if table else None, "card": q.drill != TABLE,
                 "section": f"{BOOK_SHORT[GRAMMAR[p.lang]]} {p.section}" if p.section else ""}
 
     @staticmethod
-    def _table(p: Paradigm, table: Table, lit: set[str]) -> dict:
+    def table_of(p: Paradigm, table: Table, lit: set[str]) -> dict:
+        """A table of a word's forms, with those to stand out."""
         return {"title": table.title, "head": table.head, "rows": [
             [name, [[in_a_table(p.forms.get(t or "", ())), t in lit] for t in cells]] for name, cells in rows_of(p, table)]}
 

@@ -3,13 +3,13 @@ in the other language; click one to see how the two are known to go together. Bo
 (texts/across.py)."""
 from __future__ import annotations
 
-import re
 import tkinter as tk
 from tkinter import ttk
 
+from scriptorium.core.both import matched, partner
 from scriptorium.importing import vulgate
-
-from scriptorium.texts.across import SIDES, Across, Verse, evidence, meaning
+from scriptorium.texts.across import SIDES, Across, Verse
+from scriptorium.texts.pair_drill import WORD
 from scriptorium.ui import keys
 from scriptorium.ui.bookview import HIT_BG
 from scriptorium.ui.dialogs import bring_forward, place_center, style_window
@@ -17,7 +17,6 @@ from scriptorium.ui.scroller import Scroller, wrapped
 from scriptorium.ui.theme import (BG, F_SMALL, F_UI, MUTED, SELECT_BG, SURFACE, TEXT, TEXT_DIM, FlatButton,
                                   greek_family)
 
-WORD = re.compile(r"[῾᾿ʼ]?[^\W\d_]+(?:[’'᾽ʼ](?!\w))?")
 FIRST = ("JOH", "1.1")                                  # where it opens
 
 
@@ -157,15 +156,7 @@ class BothBibles:
 
     def partner(self, n: int, col: int, start: int) -> int | None:
         """Where the word starts that goes with this one, or None."""
-        for pair in self.verses[n].pairs:
-            its = self._start(n, col, pair[col])
-            if its == start:
-                return pair[1 - col]
-        return None
-
-    def _start(self, n: int, col: int, at: int) -> int:
-        """Where the word begins that a place is in: -que is matched by itself."""
-        return next((m.start() for m in WORD.finditer(self._text(n, col)) if m.start() <= at < m.end()), at)
+        return partner(self.verses[n], col, start)
 
     def _point(self, e, n: int, col: int):
         start = self._word_at(e, n, col)
@@ -204,46 +195,19 @@ class BothBibles:
         self._mark("on", self.chosen, False)
         self.chosen = (n, col, start)
         self._mark("on", self.chosen, True)
-        self._say(self.verses[n], col, start, self.partner(n, col, start))
+        self._say(self.verses[n], col, start)
 
-    def _heads(self, form: str) -> list:
-        """The words of the dictionaries that a form can be, the likeliest first."""
-        form = form.strip("῾᾿ʼ’'᾽")
-        its, lex = [self.across.word(form)], self.app.lexicon.of(form)
-        if lex.morph.available:
-            its += [self.across.word(lemma) for lemma, _ in lex.morph.headwords(form)]
-        return [w for w in its if w is not None]
-
-    def _say(self, v: Verse | None, col: int = 0, start: int = 0, other: int | None = None):
+    def _say(self, v: Verse | None, col: int = 0, start: int = 0):
         self.pair = None
-        self.entry_btn.grid_remove()
         if v is None:
             self.said.config(text="Point at a word to light up its partner, or click it to see what's known of the two.")
-            return
-        form = WORD.match((v.greek, v.latin)[col], start).group()
-        if other is None:
-            self.said.config(text=f"{form}: nothing in the other verse was matched to it.")
-            found = self._heads(form)
-            self.pair = found[0] if found else None
         else:
-            its = WORD.match((v.latin, v.greek)[col], other)
-            partner = its.group() if its else ""
-            best = None
-            for mine in self._heads(form):
-                keys = {w.key for w in self._heads(partner)}
-                best = next(((mine, x) for x in self.across.links(mine, unsure=True) if x.word.key in keys), None)
-                if best:
-                    break
-            if best:
-                mine, link = best
-                why = evidence(mine, link) or "matched in these verses"
-                a, b = named(mine.head, mine.gloss), named(link.spelled, meaning(link) or link.word.gloss)
-                self.said.config(text=f"{a} and {b}: {why}.")
-                self.pair = mine
-            else:
-                self.said.config(text=f"{form} and {partner} were matched, as they keep turning up in the same verses.")
+            said, self.pair = matched(self.across, self.app.lexicon, v, col, start)
+            self.said.config(text=said)
         if self.pair is not None:
             self.entry_btn.grid()
+        else:
+            self.entry_btn.grid_remove()
 
     def look_up(self):
         """Open the entry of the word that was clicked, in the dictionary to the other language."""
@@ -277,8 +241,3 @@ class BothBibles:
         type(self)._open = None
         self.top.destroy()
 
-
-def named(word: str, gloss: str) -> str:
-    """A word with the first of its meanings: "λόγος (word)"."""
-    first = re.split(r"[;,]", gloss)[0].strip()
-    return f"{word} ({first})" if first else word

@@ -6,16 +6,24 @@ import { ask, asking } from './python.js';
 
 // { its page: [its picture, its name, what it's about] }
 const ALL = {
+  weeks: ['today', 'First weeks', 'New to Greek or Latin? Five steps to a page of a real text'],
   sentences: ['read', 'Sentences', 'Whole ones from your texts, with words you know'],
   forms: ['forms', 'Forms', 'Name them, give them, or fill in a table'],
   scansion: ['scan', 'Scansion', 'Lines of verse to mark long and short'],
   letters: ['letters', 'Letters', 'How each is said, and a quiz'],
+  both: ['both', 'Greek and Latin', 'The two together: words, forms and texts'],
 };
 
+let some = {};                                         // of those that aren't for everybody, which are shown
+
 /** The list, for the Train page. */
-export const exercises = () => el('section', {}, el('h2', {}, 'Practice'), el('ul.list', {}, Object.entries(ALL).map(([at, [picture, name, about]]) =>
-  el('li', {}, el('button.places', { onclick: () => app.go({ at }) }, icon(picture), el('span', {}, el('div', {}, name), el('div.small', {}, about)), icon('on'))))),
-el('p.small', {}, 'Nothing here changes when your cards are due.'));
+export function exercises() {
+  const list = el('ul.list'), draw = () => fill(list, Object.entries(ALL).filter(([at]) => some[at] ?? !['weeks', 'both'].includes(at)).map(([at, [picture, name, about]]) =>
+    el('li', {}, el('button.places', { onclick: () => app.go({ at }) }, icon(picture), el('span', {}, el('div', {}, name), el('div.small', {}, about)), icon('on')))));
+  draw();
+  if (app.ready) ask('exercises').then(its => { if (JSON.stringify(its) !== JSON.stringify(some)) { some = its; draw(); } }).catch(() => { /* (then those aren't shown) */ });
+  return el('section', {}, el('h2', {}, 'Practice'), list, el('p.small', {}, 'Nothing here changes when your cards are due.'));
+}
 
 /** The languages to choose from, if there's more than one: { code: name }. */
 export const languages = (its, lang, choose) => Object.keys(its).length > 1 && el('div.choice', { role: 'group', 'aria-label': 'Language' },

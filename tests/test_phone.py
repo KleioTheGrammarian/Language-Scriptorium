@@ -261,7 +261,9 @@ class BuildTest(Folder):
                     data = f.read()
                 self.assertEqual((len(data), hashlib.sha256(data).hexdigest()), (part["packed"], part["sum"]))
                 its += gzip.decompress(data)
-            with open(os.path.join(self.packs, pack["file"]), "rb") as f:
+            shipped = [os.path.join(build_phone.ROOT, "resources", name) for name, x in build_phone.SHIPPED.items()
+                       if x.name == pack["name"]]
+            with open(shipped[0] if shipped else os.path.join(self.packs, pack["file"]), "rb") as f:
                 self.assertEqual(its, f.read(), pack["name"])
             self.assertEqual((len(its), its[:15]), (pack["size"], b"SQLite format 3"))
             self.assertNotEqual(its[18:20], b"\2\2", "a phone can't open a database with a write-ahead log")

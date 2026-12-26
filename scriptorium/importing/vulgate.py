@@ -50,6 +50,11 @@ class Book(NamedTuple):
         return f"{GROUP}.{self.code.lower()}.ebible-lat1"
 
 
+def place(code: str, cite: str) -> str:
+    """A verse as it's named in English: "John 1:1", for JOH 1.1."""
+    return f"{next((b.title for b in books().values() if b.code == code), code)} {cite.replace('.', ':')}"
+
+
 @lru_cache(maxsize=1)
 def books() -> dict[str, Book]:
     """{urn: book} of the Vulgate, in its order."""

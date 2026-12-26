@@ -7,20 +7,17 @@ import time
 import tkinter as tk
 from tkinter import messagebox
 
-from scriptorium.core.first_weeks import FORMS, LEARNER, LETTERS, PAGE, SENTENCES, WANTED, WORDS, FirstWeeks, Step
+from scriptorium.core.first_weeks import (DECKS, FORMS, LEARNER, LETTERS, NAMES, PAGE, SENTENCES, WORDS, FirstWeeks, Step, deck_on,
+                                         first_text, said)
 from scriptorium.lang.first_forms import FIRST_FORMS, Table
 from scriptorium.lang.languages import LANG_NAMES, lang_of_urn
-from scriptorium.texts import reading_sets
 from scriptorium.ui.scroller import Scroller, wrapped
 from scriptorium.ui.theme import (BG, F_LABEL, F_SMALL, F_SMALL_BOLD, F_UI, GOOD, MUTED, SURFACE, TEXT, TEXT_DIM, Chip,
                                   Clickable, FlatButton, Flow, by_key, greek_family)
 
 TITLE = "First weeks"
-DECKS = {"grc": "Greek Top 1000", "la": "Latin Top 1000"}
 
-# what each step is called, and what to say of it, by language where they differ
-NAMES = {LETTERS: {"grc": "The letters", "la": "The sounds"}, WORDS: f"The first {WANTED[WORDS]} words", FORMS: "The first forms",
-         SENTENCES: f"{WANTED[SENTENCES]} real sentences", PAGE: "A page of a real text"}
+# what to say of each step, by language where they differ
 CARDS = ("They come as cards, a few new ones a day: they pop up while you do other things, and come back just before you'd "
          "forget them.")
 ABOUT = {
@@ -37,11 +34,6 @@ ABOUT = {
     PAGE: "Slowly, a word at a time: click any word you don't know. When you've read it, mark the page as finished at the end "
           "of it.",
 }
-
-
-def said(what: str | dict[str, str], lang: str) -> str:
-    """A name or a text for one language."""
-    return what if isinstance(what, str) else what[lang]
 
 
 class FirstWeeksPage:
@@ -223,10 +215,8 @@ class FirstWeeksPage:
             page.choose_lang(self.lang)
 
     def _deck_on(self) -> bool:
-        """Whether the deck of the commonest words is being learned: it's there, and not turned off."""
-        store, deck = self.app.store, DECKS[self.lang]
-        off = store.paused()
-        return any(d not in off for d in store.decks() if d == deck or d.startswith(deck + "::"))
+        """Whether the deck of the commonest words is being learned."""
+        return deck_on(self.app.store, self.lang)
 
     def start_deck(self):
         """Turn the deck of the commonest words on."""
@@ -244,19 +234,16 @@ class FirstWeeksPage:
 
     def _first_text(self) -> tuple[bool, str]:
         """(whether the text to begin with is in the library, its name): the first of the first reading set."""
-        its = next(iter(reading_sets.sets_in(self.lang)), None)
-        if its is None:
-            return False, ""
-        w = self.app.library.work(its.texts[0].urn)
-        return w is not None, {"grc": "the Gospel of John", "la": "Nepos' Hannibal"}[self.lang]
+        urn, title = first_text(self.lang)
+        return bool(urn) and self.app.library.work(urn) is not None, title
 
     def get_text(self):
         """Download the text to begin with."""
-        self.mgr.pages["library"].open_import(urns=[reading_sets.sets_in(self.lang)[0].texts[0].urn], at_once=True)
+        self.mgr.pages["library"].open_import(urns=[first_text(self.lang)[0]], at_once=True)
 
     def read_text(self):
         """Open the text to begin with."""
-        self.app.open_reader(reading_sets.sets_in(self.lang)[0].texts[0].urn)
+        self.app.open_reader(first_text(self.lang)[0])
 
     def open_grammar(self, section: str):
         """Open the grammar at a section, by its number."""

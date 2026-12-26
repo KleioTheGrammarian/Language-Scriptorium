@@ -320,7 +320,8 @@ class Lexicon:
         """The dictionaries from one language to the other, by the language of their headwords (texts/across.py). They're not
         among the rest, which all say things in English."""
         from scriptorium.texts.across import SIDES, Across, AcrossDictionary
-        file = Across()
+        beside = os.path.join(os.path.dirname(self.path), "across.db")      # (on a phone it's one of those to download)
+        file = Across(beside) if os.path.exists(beside) else Across()
         return {lang: AcrossDictionary(file, lang) for lang in SIDES}
 
     # which dictionaries -------------------------------------------------
@@ -377,6 +378,11 @@ class Lexicon:
     def reload(self, lang: str):
         """A language's dictionaries were just built: open them."""
         self.parts[lang] = self.part(lang).reopened()
+
+    def reload_across(self):
+        """The file from one language to the other was just downloaded, or deleted: open it when it's next wanted."""
+        for its in self.__dict__.pop("across", {}).values():
+            its.across.close()
 
     # words ------------------------------------------------------------------
     def core(self, lang: str = "grc") -> set[str]:

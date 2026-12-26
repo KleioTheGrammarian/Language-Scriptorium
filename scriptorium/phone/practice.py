@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Generator, Iterator
 
-from scriptorium.core.first_weeks import LETTERS, FirstWeeks
+from scriptorium.core.first_weeks import DECKS, LEARNER, LETTERS, NAMES, FirstWeeks, deck_on, first_text, said
 from scriptorium.core.form_drill import Round
-from scriptorium.lang.languages import LANG_NAMES
+from scriptorium.core.reading import ReadingLog
+from scriptorium.lang.first_forms import FIRST_FORMS
+from scriptorium.lang.languages import LANG_NAMES, LANGUAGES, lang_of_urn
 from scriptorium.phone.cards import Cards
+from scriptorium.phone.reading import Reading
 from scriptorium.speech.letters import ALPHABETS, Letter, Quiz
+from scriptorium.texts.finished import Finished
 from scriptorium.turns import TURNS, Job
 
 
@@ -70,6 +74,40 @@ class Rounds:
                 self.round.add(q)
             return
         self.round.add(None)                            # (there are no more)
+
+
+class Weeks:
+    """The first weeks of a language, in five steps, and which of the exercises there's somebody for."""
+
+    def __init__(self, reading: Reading):
+        self.reading, self.cards = reading, reading.cards
+
+    def exercises(self) -> dict:
+        """Whether to show those that aren't for everybody: the first weeks, and Greek and Latin together."""
+        store = self.cards.store
+        return {"weeks": FirstWeeks(store).shown(self.cards.vocab), "both": set(LANGUAGES) <= set(store.languages())}
+
+    def first_weeks(self, lang: str = "") -> dict:
+        """The steps of a language, how far somebody is, and what each has to be done with."""
+        store, vocab, library = self.cards.store, self.cards.vocab, self.reading.library
+        its = FirstWeeks(store)
+        if store.setting("first_weeks") == "":          # (it's been seen now, so it doesn't go away by itself)
+            its.show(True)
+        langs = [x for x in store.languages() if x in FIRST_FORMS] or list(FIRST_FORMS)
+        chosen, kept = lang, store.setting("first_weeks_lang")
+        lang = next((x for x in (chosen, kept) if x in langs), "") or next((x for x in langs if vocab.words_known(x) < LEARNER), langs[0])
+        if chosen and lang != kept:
+            store.set_setting("first_weeks_lang", lang)
+        urn, title = first_text(lang)
+        steps = its.steps(lang, vocab, ReadingLog(store).texts() | Finished(store).texts())
+        return {"lang": lang, "name": LANG_NAMES[lang], "langs": {x: LANG_NAMES[x] for x in langs},
+                "steps": [{**s._asdict(), "name": said(NAMES[s.key], lang)} for s in steps], "tables": [t._asdict() for t in FIRST_FORMS[lang]],
+                "deck": {"name": DECKS[lang], "on": deck_on(store, lang)}, "text": {"urn": urn, "title": title, "here": library.work(urn) is not None},
+                "texts": any(lang_of_urn(w["urn"]) == lang for w in library.works())}
+
+    def tick_step(self, lang: str, step: str, on: bool) -> None:
+        """Somebody can do a step already, or can't after all."""
+        FirstWeeks(self.cards.store).tick(lang, step, on)
 
 
 class Letters:

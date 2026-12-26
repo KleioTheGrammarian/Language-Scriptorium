@@ -283,6 +283,7 @@ export function rules() {
       steps('A forgotten card is back in', 'Minutes', 5, 'popup_minutes'),
       ticked('Type the answers', 'What you type is checked, and a rating suggested.', 'type_answers'),
       !!its.type_answers && ticked('Accents and breathings count', '', 'type_accents'),
+      ticked('First weeks', 'Five steps for somebody new to a language, on the Train page.', 'first_weeks'),
       tick('Rate from 1 to 10', 'As on the computer, in place of the four buttons. (Each of the four can be held for its numbers, too.)',
         kept.get('numbers', false), e => kept.set('numbers', e.target.checked)));
   });

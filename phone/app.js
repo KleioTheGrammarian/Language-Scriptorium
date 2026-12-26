@@ -13,6 +13,8 @@ import { search, places } from './search.js';
 import { forming, forms } from './forms.js';
 import { sentence, sentences, translated } from './sentences.js';
 import { scanning, scansion } from './scan.js';
+import { weeks } from './weeks.js';
+import { alike, beside, bible, both, half, models, pairs, verse } from './both.js';
 import { letters, quiz } from './letters.js';
 import { reminders, tellAhead } from './reminders.js';
 import { goOn, read, saved } from './texts.js';
@@ -22,7 +24,7 @@ import { entry, find, lately } from './words.js';
 
 const TABS = { today: 'Today', read: 'Read', train: 'Train', notes: 'Notes', more: 'More' };
 const PAGES = {
-  today, read, reader, saved, library, texts: library, authors, works, set, text, learn, search, places, uses, rare, own, together, twice, reminders, letters, quiz, forms, forming, sentences, sentence, translated, scansion, scanning, train, notes: () => soon('notes'), more, find, entry, packs, looks, about, review, deck, card, stats, catchup, rules, copies,
+  today, read, reader, saved, library, texts: library, authors, works, set, text, learn, search, places, uses, rare, own, together, twice, reminders, letters, quiz, forms, forming, sentences, sentence, translated, scansion, scanning, both, pairs, verse, half, beside, models, bible, alike, weeks, train, notes: () => soon('notes'), more, find, entry, packs, looks, about, review, deck, card, stats, catchup, rules, copies,
 };
 const SOON = {
   notes: ['Notes', 'Your notes and graphs will be here.'],
@@ -176,6 +178,7 @@ function soon(name) {
 }
 
 // ---------------------------------------------------------------- the beginning
+let broken = false, takeNew = null;                    // whether this version couldn't start: then a new one is taken as soon as it's there
 /** Keep the app on the phone (sw.js). It's done when all of it is there; a new build waits until it's asked for. */
 async function keepApp() {
   const its = navigator.serviceWorker;
@@ -192,9 +195,10 @@ async function keepApp() {
   const newer = () => {
     if (!reg.waiting || !reg.active) return;
     const go = () => { going = true; reg.waiting.postMessage('go on'); };
-    if (!touched && performance.now() < 4000) go();    // (nobody has done anything yet)
+    if (broken || !touched && performance.now() < 4000) go();          // (nobody has done anything yet)
     else app.say('There’s a new version of the app.', el('button', { onclick: go }, 'Use it'));
   };
+  takeNew = newer;
   newer();
   reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', newer));
   let looked = Date.now();
@@ -241,6 +245,8 @@ async function start(take = false) {
     else {
       app.say(navigator.onLine ? `The app couldn’t start: ${e.message}` : 'The app needs the internet the first time.',
         el('button', { onclick: () => location.reload() }, 'Try again'));
+      broken = true;
+      takeNew?.();
     }
   }
 }
