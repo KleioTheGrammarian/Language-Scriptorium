@@ -37,8 +37,9 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="scriptorium" android:host="remind" />
-                <data android:scheme="scriptorium" android:host="settings" />
+                <data android:scheme="scriptorium" />
+                <data android:host="remind" />
+                <data android:host="settings" />
             </intent-filter>
         </activity>
 

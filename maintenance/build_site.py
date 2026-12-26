@@ -10,6 +10,8 @@ how the site is put together and how its address is set up.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 import html
 import json
 import os
@@ -38,6 +40,8 @@ GROUPS = (
     ("The program and your data", ("The manager window", "New versions", "Your reading log, and your week", "Two computers in step",
                                    "Class packs", "Where data lives")),
 )
+ANDROID = "org.languagescriptorium.app"                 # the Android app (android/README.md), and the public part of its key
+ANDROID_KEY = os.path.join(ROOT, "android", "scriptorium-public.pem")
 STYLES = {"b": "b", "i": "i", "s": "s", "h": "mark", "c": "code"}
 
 
@@ -240,6 +244,19 @@ def filled(text: str) -> str:
     return text.replace("{{repo}}", REPO).replace("{{site}}", SITE)
 
 
+def asset_links(key: str) -> str:
+    """What says that the Android app is ours, for Chrome: it then shows the phone app in it without its own bars, and lets the two talk
+    to each other. key: the public part of the key that the app is signed with, as keytool writes it."""
+    its = re.search(r"-----BEGIN CERTIFICATE-----(.+?)-----END CERTIFICATE-----", key, re.S)
+    if its is None:
+        raise SystemExit("That isn't the public part of a key.")
+    fingerprint = hashlib.sha256(base64.b64decode("".join(its[1].split()))).hexdigest().upper()
+    return json.dumps([{
+        "relation": ["delegate_permission/common.handle_all_urls", "delegate_permission/common.use_as_origin"],
+        "target": {"namespace": "android_app", "package_name": ANDROID,
+                   "sha256_cert_fingerprints": [":".join(re.findall("..", fingerprint))]}}], indent=1) + "\n"
+
+
 def build(out: str) -> list[str]:
     """Make the site in this folder, afresh. The pages there are."""
     if os.path.isdir(out) and os.listdir(out) and not os.path.exists(os.path.join(out, MADE)):
@@ -304,6 +321,8 @@ def build(out: str) -> list[str]:
     write("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n")
     write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(
         f"<url><loc>{SITE}/{p.removesuffix('index.html')}</loc></url>\n" for p in sorted(pages) if p != "404.html") + "</urlset>\n")
+    if os.path.exists(ANDROID_KEY):
+        write(".well-known/assetlinks.json", asset_links(read("android", os.path.basename(ANDROID_KEY))))
     return pages
 
 

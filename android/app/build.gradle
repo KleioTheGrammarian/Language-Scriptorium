@@ -6,6 +6,7 @@ def key = System.getenv('SCRIPTORIUM_KEY')
 android {
     namespace = 'org.languagescriptorium.app'
     compileSdk = 36
+    buildToolsVersion = '36.0.0'
     defaultConfig {
         applicationId = 'org.languagescriptorium.app'
         minSdk = 26
@@ -34,6 +35,8 @@ android {
         }
     }
     lint { abortOnError = true }
+    packaging { resources.excludes += ['kotlin/**', 'DebugProbesKt.bin', 'META-INF/*.version'] }        // (the libraries' leftovers)
+    dependenciesInfo { includeInApk = false }           // (a list of them that only Google could read)
 }
 
 dependencies { implementation 'androidx.browser:browser:1.10.0' }

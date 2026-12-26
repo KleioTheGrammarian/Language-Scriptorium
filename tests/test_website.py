@@ -196,6 +196,23 @@ class GitHubTest(unittest.TestCase):
             self.assertIn(f"`Scriptorium-2.0.0-{system}-{ending}`", notes)
             self.assertIn(ending.partition(".")[0], read(".github", "workflows", f"{system}.yml"))
 
+    def test_it_says_that_the_android_app_is_ours(self):
+        """With the fingerprint of the key that it's signed with, as keytool shows it."""
+        key = "-----BEGIN CERTIFICATE-----\r\naGVsbG8g\r\nd29ybGQ=\r\n-----END CERTIFICATE-----\r\n"       # (b"hello world")
+        its, = json.loads(build_site.asset_links(key))
+        self.assertEqual(its["target"]["sha256_cert_fingerprints"], [
+            "B9:4D:27:B9:93:4D:3E:08:A5:2E:52:D7:DA:7D:AB:FA:C4:84:EF:E3:7A:53:80:EE:90:88:F7:AC:E2:EF:CD:E9"])
+        self.assertIn(f"applicationId = '{its['target']['package_name']}'", read("android", "app", "build.gradle"))
+        self.assertIn("RELATION_USE_AS_ORIGIN", read("android", "app", "src", "main", "java", *its["target"]["package_name"].split("."),
+                                                     "Page.java"))
+        with self.assertRaises(SystemExit):
+            build_site.asset_links("-----BEGIN PRIVATE KEY-----")
+        with tempfile.TemporaryDirectory() as tmp:
+            build_site.build(tmp)
+            there = os.path.exists(os.path.join(tmp, ".well-known", "assetlinks.json"))
+        self.assertEqual(there, os.path.exists(build_site.ANDROID_KEY))
+        self.assertIn("include-hidden-files: true", read(".github", "workflows", "website.yml"))
+
     def test_it_publishes_what_is_built(self):
         workflow = read(".github", "workflows", "website.yml")
         self.assertIn("python -m maintenance.build_site website/_site", workflow)

@@ -106,7 +106,7 @@ class ShellTest(unittest.TestCase):
         self.assertIn(f"const PACKAGE = '{package}';", page)
         for name, text in self.code.items():
             self.assertTrue(text.startswith(f"package {package};"), name)
-        hosts = {d.get(A + "host") for d in self.manifest.iter("data") if d.get(A + "scheme") == "scriptorium"}
+        hosts = {d.get(A + "host") for d in self.manifest.iter("data")} - {None}
         self.assertEqual(hosts, set(re.findall(r"link\('(\w+)'", page)))
         go = set(re.findall(r"(\w+): \{ at", re.search(r"const GO = \{(.+)\};", app)[1]))
         asked = {e.get(A + "value") for e in ET.parse(os.path.join(MAIN, "res", "xml", "shortcuts.xml")).iter("extra")}
@@ -119,8 +119,8 @@ class ShellTest(unittest.TestCase):
     def test_it_asks_for_little(self):
         asked = {p.get(A + "name").rpartition(".")[2] for p in self.manifest.iter("uses-permission")}
         self.assertEqual(asked, {"POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED"})
-        links = [d.get(A + "scheme") for d in self.manifest.iter("data")]
-        self.assertNotIn("https", links, "Android would open it when Dropbox comes back to the page")
+        links = {d.get(A + "scheme") for d in self.manifest.iter("data")} - {None}
+        self.assertEqual(links, {"scriptorium"}, "with https Android would open it when Dropbox comes back to the page")
 
     def test_its_colours_are_the_program_s(self):
         dark = dict(re.findall(r"--([\w-]+): (#\w{6});", read("phone", "style.css").split(":root[data-theme=light]")[0]))

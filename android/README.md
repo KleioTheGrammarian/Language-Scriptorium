@@ -34,13 +34,16 @@ It takes Java 17, Gradle 8.13 or later, and Android's SDK 36:
     cd android
     gradle assembleRelease
 
-The app has to be signed, always with the same key. Android takes a new version only if it's signed as the last one was, and the site's
-`/.well-known/assetlinks.json` names the key too: without that Chrome shows its bars, and there are no reminders. The key was made with
+The app has to be signed, always with the same key. Android takes a new version only if it's signed as the last one was. On Windows
 
-    keytool -genkeypair -keystore scriptorium.jks -alias scriptorium -keyalg RSA -keysize 4096 -validity 20000
+    powershell -ExecutionPolicy Bypass -File android\sign.ps1
 
-It isn't in the repository, and mustn't be. **If it's lost, the app can never be brought up to date again.** To sign with it, say where it is
-in `SCRIPTORIUM_KEY` and its password in `SCRIPTORIUM_KEY_PASSWORD` before building.
+signs what was built, and asks for the key's password. The first time it makes the key. The key isn't in the repository, and mustn't be.
+**If it's lost, the app can never be brought up to date again.** (Or say where it is in `SCRIPTORIUM_KEY` and its password in
+`SCRIPTORIUM_KEY_PASSWORD` before building, and Gradle signs it.)
+
+The key's public part is here, `scriptorium-public.pem`. The website says with it that the app is ours, in `/.well-known/assetlinks.json`
+(`maintenance/build_site.py`). Without that Chrome shows its bars above the page, and there are no reminders.
 
 `versionCode` in `app/build.gradle` goes up by one with every version that's given to anybody. The page needs no new version of the app: it
 comes from the site.
