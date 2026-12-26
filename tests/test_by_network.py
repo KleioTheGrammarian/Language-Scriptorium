@@ -1,9 +1,8 @@
-"""Reading with OdyCy's and LatinCy's networks without spaCy (scriptorium/importing/by_network.py), on a small model with numbers made
-up by chance (tests/small_model.py). The hashes are spaCy's own. That the real models say the same as spaCy with them can only be
-tried where those are installed: maintenance/build_models.py says how.
+"""Reading with OdyCy's and LatinCy's networks without spaCy (scriptorium/importing/by_network.py), on a small model with
+numbers made up by chance (tests/small_model.py). The hashes are spaCy's own. That the real models say the same as spaCy with
+them can only be tried where those are installed: maintenance/build_models.py says how.
 
-Run with:  python -m unittest tests.test_by_network -v
-"""
+Run with:  python -m unittest tests.test_by_network -v """
 import os
 import tempfile
 import unittest

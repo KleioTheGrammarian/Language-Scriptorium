@@ -36,8 +36,8 @@ TRIES = 60
 
 
 class Checked(NamedTuple):
-    """What's said of an answer: whether it's right, that in a few words, which syllables or feet are wrong, and which syllables to
-    say something of, after what `about` has to say, if it has."""
+    """What's said of an answer: whether it's right, that in a few words, which syllables or feet are wrong, and which
+    syllables to say something of, after what `about` has to say, if it has."""
     right: bool
     heading: str
     wrong: list[int]

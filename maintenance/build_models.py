@@ -1,13 +1,15 @@
-"""Make the phone's model of a language (scriptorium/importing/by_network.py) from the real one. It's run with the Python that has it:
+"""Make the phone's model of a language (scriptorium/importing/by_network.py) from the real one. It's run with the Python that
+has it:
 
     <the Python with OdyCy>   -m maintenance.build_models grc_odycy_joint_sm <folder>        makes odycy.db
     <the Python with LatinCy> -m maintenance.build_models la_core_web_md <folder>            makes latincy.db
 
-With --compare <a data folder> after that, it says how often the small one reads the words of the texts there as the real one does. The
-folder is one of Scriptorium's own, with library.db and latin.db in it, and is only read.
+With --compare <a data folder> after that, it says how often the small one reads the words of the texts there as the real one
+does. The folder is one of Scriptorium's own, with library.db and latin.db in it, and is only read.
 
-What it leaves out is what Scriptorium has no use for: the parser, LatinCy's names of people and places, and OdyCy's fine-grained
-tags. LatinCy's vectors are multiplied out beforehand, so that there are 96 numbers for each piece of a word and not 300."""
+What it leaves out is what Scriptorium has no use for: the parser, LatinCy's names of people and places, and OdyCy's
+fine-grained tags. LatinCy's vectors are multiplied out beforehand, so that there are 96 numbers for each piece of a word and
+not 300."""
 from __future__ import annotations
 
 import contextlib
@@ -195,13 +197,14 @@ def compare(nlp, path: str, data: str, some: int = 10) -> None:
         from scriptorium.tools.read_sentences import tokens
         words = LatinInContext(os.path.join(data, "latin.db"))
         asked = [as_read(x, "la") for x in pieces]
-        real = [[(s, w, *its) for s, _, w, *its, _ in words.words(x, tokens(doc, a))] for x, a, doc in zip(pieces, asked, nlp.pipe(asked))]
+        real = [[(s, w, *its) for s, _, w, *its, _ in words.words(x, tokens(doc, a))]
+                for x, a, doc in zip(pieces, asked, nlp.pipe(asked))]
         small = LatinCy(path, words, Numpy())
     mine = [{s: its for s, _, *its in x} for x in small.lemmatize(pieces) if x is not None]
     both = [(its, m[s]) for r, m in zip(real, mine) for s, *its in r if any(c.isalpha() for c in its[0]) and s in m]
     total = sum(any(c.isalpha() for c in its[1]) for r in real for its in r)
-    print(f"{total} words, {len(both) / total:.2%} cut the same; the same headword {sum(a[1] == b[1] for a, b in both) / len(both):.2%}, part of "
-          f"speech {sum(a[2] == b[2] for a, b in both) / len(both):.2%}, form {sum(a[3] == b[3] for a, b in both) / len(both):.2%}")
+    word, pos, form = (sum(a[k] == b[k] for a, b in both) / len(both) for k in (1, 2, 3))
+    print(f"{total} words, {len(both) / total:.2%} cut the same; the same headword {word:.2%}, part of speech {pos:.2%}, form {form:.2%}")
 
 
 def main() -> None:
@@ -216,8 +219,8 @@ def main() -> None:
     about |= {"name": NAMES[nlp.lang], "lang": nlp.lang, "of": f"{name} {nlp.meta['version']}"}
     cut = cutting(nlp)
     its, chosen = trees(nlp)
-    parts = {"about": about, "cutting": cut, "norms": norms(nlp), "symbols": symbols(), "labels": labels(nlp), "trees": its, "chosen": chosen,
-             "heads": heads(nlp)}
+    parts = {"about": about, "cutting": cut, "norms": norms(nlp), "symbols": symbols(), "labels": labels(nlp),
+             "trees": its, "chosen": chosen, "heads": heads(nlp)}
     path = os.path.join(folder, f"{about['name']}.db")
     if os.path.exists(path):
         os.remove(path)

@@ -1,5 +1,6 @@
-"""The phone's exercises that need little: the letters, with a quiz, and the first weeks of a language. The others have modules of their
-own (form_questions.py, reading_sentences.py, scanning.py, both.py). They're the computer's exercises, with the same rounds."""
+"""The phone's exercises that need little: the letters, with a quiz, and the first weeks of a language. The others have
+modules of their own (form_questions.py, reading_sentences.py, scanning.py, both.py). They're the computer's exercises, with
+the same rounds."""
 from __future__ import annotations
 
 from collections.abc import Generator, Iterator
@@ -21,8 +22,9 @@ def _letter(its: Letter) -> dict:
 
 
 class Rounds:
-    """A round of questions (core/form_drill.py: Round) that take a while to think up. The first is asked as soon as it's there, and
-    the others are thought up while somebody answers. What's made of this says with _asked() what the page is told of a question."""
+    """A round of questions (core/form_drill.py: Round) that take a while to think up. The first is asked as soon as it's
+    there, and the others are thought up while somebody answers. What's made of this says with _asked() what the page is told
+    of a question."""
     WHAT = "practice"                                   # what thinking them up is called in turns.TURNS
 
     def __init__(self):
@@ -95,14 +97,16 @@ class Weeks:
             its.show(True)
         langs = [x for x in store.languages() if x in FIRST_FORMS] or list(FIRST_FORMS)
         chosen, kept = lang, store.setting("first_weeks_lang")
-        lang = next((x for x in (chosen, kept) if x in langs), "") or next((x for x in langs if vocab.words_known(x) < LEARNER), langs[0])
+        lang = next((x for x in (chosen, kept) if x in langs), "") or next(
+            (x for x in langs if vocab.words_known(x) < LEARNER), langs[0])
         if chosen and lang != kept:
             store.set_setting("first_weeks_lang", lang)
         urn, title = first_text(lang)
         steps = its.steps(lang, vocab, ReadingLog(store).texts() | Finished(store).texts())
         return {"lang": lang, "name": LANG_NAMES[lang], "langs": {x: LANG_NAMES[x] for x in langs},
-                "steps": [{**s._asdict(), "name": said(NAMES[s.key], lang)} for s in steps], "tables": [t._asdict() for t in FIRST_FORMS[lang]],
-                "deck": {"name": DECKS[lang], "on": deck_on(store, lang)}, "text": {"urn": urn, "title": title, "here": library.work(urn) is not None},
+                "steps": [{**s._asdict(), "name": said(NAMES[s.key], lang)} for s in steps],
+                "tables": [t._asdict() for t in FIRST_FORMS[lang]], "deck": {"name": DECKS[lang], "on": deck_on(store, lang)},
+                "text": {"urn": urn, "title": title, "here": library.work(urn) is not None},
                 "texts": any(lang_of_urn(w["urn"]) == lang for w in library.works())}
 
     def tick_step(self, lang: str, step: str, on: bool) -> None:

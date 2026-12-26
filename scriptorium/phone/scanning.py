@@ -1,5 +1,5 @@
-"""The phone's exercise with verse: lines of its texts to scan (texts/scansion_drill.py, as on a computer). Somebody marks each syllable
-long or short, or says what the feet are, and is told why each is as long as it is."""
+"""The phone's exercise with verse: lines of its texts to scan (texts/scansion_drill.py, as on a computer). Somebody marks
+each syllable long or short, or says what the feet are, and is told why each is as long as it is."""
 from __future__ import annotations
 
 from collections.abc import Generator
@@ -61,7 +61,8 @@ class Scanning(Rounds):
                 "rest": sum(len(line.foot(i)) for i in range(last + 1, len(sc.metre.slots)))}
 
     def say_scan(self, given: list[str] | None) -> dict:
-        """Check an answer: a mark for each syllable, or a foot for each that's asked. With nothing, it's just shown how it scans."""
+        """Check an answer: a mark for each syllable, or a foot for each that's asked. With nothing, it's just shown how it
+        scans."""
         line, way = self.round.question, self.round.drill
         its, sc = line.check(way, given or []), line.scansion
         self.round.answer(its.right)

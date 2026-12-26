@@ -1,6 +1,6 @@
-"""The phone's exercise with sentences: whole ones from its texts in which somebody knows every word, or all but one, two or three
-(texts/sentences.py, as on a computer). They come one at a time, with room for a translation, and can be compared with the published
-one."""
+"""The phone's exercise with sentences: whole ones from its texts in which somebody knows every word, or all but one, two or
+three (texts/sentences.py, as on a computer). They come one at a time, with room for a translation, and can be compared with
+the published one."""
 from __future__ import annotations
 
 import os
@@ -64,7 +64,8 @@ class ReadingSentences:
             vocab = sentences.snapshot(self.reading.cards.vocab)
             yield
             found = yield from sentences.reading_through(its.path, vocab, lang)
-            line = sentences.LinedUp(library, lambda: self._mine.places(), max(0, min(sentences.MOST_NEW, store.setting_int("sentences_new"))),
+            line = sentences.LinedUp(library, lambda: self._mine.places(),
+                                     max(0, min(sentences.MOST_NEW, store.setting_int("sentences_new"))),
                                      store.setting("sentences_kind") if store.setting("sentences_kind") in KINDS else "",
                                      store.setting("sentences_from") or "")
             if self._line is not None:
@@ -160,8 +161,8 @@ class ReadingSentences:
         quote = self._quote
         got, mine = self._words(), self._mine.of(quote.urn, quote.text, quote.cite)
         words, first = (got[0], got[1]) if got else ([], 0)
-        return {"text": quote.text, "verse": quote.verse, "lang": quote.lang, "urn": quote.urn, "source": f"{quote.source} {quote.cite}".rstrip(),
-                "words": [{"a": a, "b": b, "p": first + w["pidx"], "s": w["start"], "unit": w["unit"], "level": w["level"],
+        return {"text": quote.text, "verse": quote.verse, "lang": quote.lang, "urn": quote.urn,
+                "source": f"{quote.source} {quote.cite}".rstrip(), "words": [{"a": a, "b": b, "p": first + w["pidx"], "s": w["start"], "unit": w["unit"], "level": w["level"],
                            "new": bool(w["unit"]) and w["level"] < KNOWN_FROM} for a, b, w in words],
                 "mine": mine.mine if mine else "", "when": on_day(mine.changed) if mine else "", "past": bool(self._past),
                 "translated": bool(translations.shared().of(quote.urn))}
@@ -178,8 +179,8 @@ class ReadingSentences:
         return self._mine.count()
 
     def compare_sentence(self) -> Generator:
-        """What the published translation has for the sentence, and what each of its words means, in small steps. If the translation isn't
-        here yet: where to get it, and where it goes (as Reading.translation)."""
+        """What the published translation has for the sentence, and what each of its words means, in small steps. If the
+        translation isn't here yet: where to get it, and where it goes (as Reading.translation)."""
         quote, reading = self._quote, self.reading
         got = self._words()
         if got is None:
@@ -217,8 +218,8 @@ class ReadingSentences:
     # ------------------------------------------------------------ those that were translated
     def my_sentences(self) -> list[dict]:
         """The sentences somebody has translated, the latest first."""
-        return [{"id": m.id, "text": m.quote.line, "lang": m.quote.lang, "mine": m.mine, "source": f"{m.quote.source} {m.quote.cite}".rstrip(),
-                 "when": on_day(m.changed)} for m in self._mine.all()]
+        return [{"id": m.id, "text": m.quote.line, "lang": m.quote.lang, "mine": m.mine,
+                 "source": f"{m.quote.source} {m.quote.cite}".rstrip(), "when": on_day(m.changed)} for m in self._mine.all()]
 
     def open_sentence(self, number: int) -> dict:
         """Show one of those."""

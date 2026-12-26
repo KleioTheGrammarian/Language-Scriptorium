@@ -54,15 +54,15 @@ WEEKS = ("exercises", "first_weeks", "tick_step")
 FORMS = ("sentences_there", "forms_choices", "begin_forms", "say_form", "next_form", "card_of_form", "stop_forms")
 
 # and sentences to read (of ReadingSentences)
-SENTENCES = ("sentences_choices", "choose_sentences", "sentences_on", "next_sentence", "sentence_before", "sentence_now", "sentence_place",
-             "keep_sentence", "compare_sentence", "my_sentences", "forget_sentence")
+SENTENCES = ("sentences_choices", "choose_sentences", "sentences_on", "next_sentence", "sentence_before", "sentence_now",
+             "sentence_place", "keep_sentence", "compare_sentence", "my_sentences", "forget_sentence")
 
 # and verse to scan (of Scanning)
 SCANSION = ("scan_choices", "begin_scan", "say_scan", "next_scan", "scan_place", "stop_scan")
 
 # and the two languages together (of Both)
-BOTH = ("both", "begin_pairs", "match_pair", "cards_of_pairs", "a_verse", "compare_verse", "half_known", "learn_half", "beside", "models",
-        "bible", "bible_word", "lookalikes")
+BOTH = ("both", "begin_pairs", "match_pair", "cards_of_pairs", "a_verse", "compare_verse", "half_known", "learn_half", "beside",
+        "models", "bible", "bible_word", "lookalikes")
 
 # and in writing (of Writing)
 WRITING = ("writing_choices", "begin_writing", "next_writing", "say_writing")

@@ -1,5 +1,5 @@
-"""A model like OdyCy's and LatinCy's for the phone (scriptorium/importing/by_network.py), with numbers made up by chance and a table
-of a few headwords: what it says a word is means nothing, but it's always the same.
+"""A model like OdyCy's and LatinCy's for the phone (scriptorium/importing/by_network.py), with numbers made up by chance and
+a table of a few headwords: what it says a word is means nothing, but it's always the same.
 
     python -m tests.small_model         writes tests/in_browser/network_case.js, which has what the network makes of some words, for
                                         the browser's own to be compared with (test_network.js)"""

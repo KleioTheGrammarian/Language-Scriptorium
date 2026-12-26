@@ -1,5 +1,6 @@
-"""The phone's exercise in writing: change a sentence, join two, or translate one (production/exercises.py, as on a computer's Production
-tab). An answer is compared with the ones given, and never called wrong: there's often more than one way to say a thing."""
+"""The phone's exercise in writing: change a sentence, join two, or translate one (production/exercises.py, as on a computer's
+Production tab). An answer is compared with the ones given, and never called wrong: there's often more than one way to say a
+thing."""
 from __future__ import annotations
 
 import json
@@ -32,7 +33,8 @@ class Writing:
         """(the kinds asked for, none for all; the level, 0 for any)"""
         store = self.cards.store
         level = store.setting("exercise_level")
-        return {k for k in store.setting("exercise_kinds").split(",") if k in KINDS}, int(level) if level.isdigit() and int(level) in LEVELS else 0
+        return ({k for k in store.setting("exercise_kinds").split(",") if k in KINDS},
+                int(level) if level.isdigit() and int(level) in LEVELS else 0)
 
     def writing_choices(self, lang: str = "") -> dict:
         """What there is to choose from, and how many of those are done."""
@@ -43,14 +45,14 @@ class Writing:
             store.set_setting("production_lang", lang)
         kinds, level = self._wanted()
         done = set(self._done().get(lang, ()))
-        return {"lang": lang, "langs": {x: LANG_NAMES[x] for x in langs}, "kinds": KINDS, "levels": LEVELS, "chosen": [k for k in KINDS if k in kinds],
-                "level": level, "all": [[x.kind, x.level, x.id in done] for x in exercises(lang)]}
+        return {"lang": lang, "langs": {x: LANG_NAMES[x] for x in langs}, "kinds": KINDS, "levels": LEVELS,
+                "chosen": [k for k in KINDS if k in kinds], "level": level, "all": [[x.kind, x.level, x.id in done] for x in exercises(lang)]}
 
     def begin_writing(self, lang: str, kinds: list[str], level: int) -> dict:
         """The first one of these kinds and this level."""
         store = self.cards.store
-        for key, value in (("production_lang", lang), ("exercise_kinds", ",".join(k for k in KINDS if k in kinds) if len(kinds) < len(KINDS) else ""),
-                           ("exercise_level", str(level))):
+        wanted = ",".join(k for k in KINDS if k in kinds) if len(kinds) < len(KINDS) else ""
+        for key, value in (("production_lang", lang), ("exercise_kinds", wanted), ("exercise_level", str(level))):
             if store.setting(key) != value:
                 store.set_setting(key, value)
         self.lang, self.now = lang, None
@@ -65,12 +67,12 @@ class Writing:
         about = {"done": sum(e.id in done for e in those), "of": len(those), "lang": self.lang}
         return {**about, "none": True} if x is None else {
             **about, "what": KINDS[x.kind] if x.task else f"{KINDS[x.kind]} into {LANG_NAMES[self.lang]}", "level": LEVELS[x.level],
-            "section": f"{BOOK_SHORT[GRAMMAR[self.lang]]} {x.ref}", "task": x.task, "given": x.given, "words": x.words, "english": x.kind == "t",
-            "greek": LANGUAGES[self.lang].beta_code}
+            "section": f"{BOOK_SHORT[GRAMMAR[self.lang]]} {x.ref}", "task": x.task, "given": x.given, "words": x.words,
+            "english": x.kind == "t", "greek": LANGUAGES[self.lang].beta_code}
 
     def say_writing(self, typed: str) -> dict:
-        """The model answer beside what somebody has written: whether it's one of those given, and where it's different. With nothing
-        written it's just shown."""
+        """The model answer beside what somebody has written: whether it's one of those given, and where it's different. With
+        nothing written it's just shown."""
         x, typed = self.now, nfc(typed.strip())
         typed = to_greek(typed) if LANGUAGES[self.lang].beta_code else typed
         its = self._done()

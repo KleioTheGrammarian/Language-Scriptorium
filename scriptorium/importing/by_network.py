@@ -1,11 +1,13 @@
-"""Reading words in their sentence as OdyCy and LatinCy do, without what those two need on a computer (spaCy, numpy). A phone reads
-with it. The same steps, one after another: a text is cut into words and signs by the model's own rules; each is looked at as spaCy
-looks at it (its letters, its beginning, its end, its shape); a small network says from that and from the words around it what part
-of speech and which form it is; and its headword comes from the model's table, or from the rules the network chooses among.
+"""Reading words in their sentence as OdyCy and LatinCy do, without what those two need on a computer (spaCy, numpy). A phone
+reads with it. The same steps, one after another: a text is cut into words and signs by the model's own rules; each is looked
+at as spaCy looks at it (its letters, its beginning, its end, its shape); a small network says from that and from the words
+around it what part of speech and which form it is; and its headword comes from the model's table, or from the rules the
+network chooses among.
 
-A model is one file, which maintenance/build_models.py makes from the real one. Nearly all its numbers are kept in a byte each, which
-makes it a tenth as large and changes the reading of about one word in five hundred. The network itself is a few hundred thousand
-multiplications for each word. A phone's browser does those (phone/network.js); InPython here does the same, slowly, for the tests."""
+A model is one file, which maintenance/build_models.py makes from the real one. Nearly all its numbers are kept in a byte
+each, which makes it a tenth as large and changes the reading of about one word in five hundred. The network itself is a few
+hundred thousand multiplications for each word. A phone's browser does those (phone/network.js); InPython here does the same,
+slowly, for the tests."""
 from __future__ import annotations
 
 import json
@@ -208,7 +210,8 @@ class Trees:
 
 class InPython:
     """The network, in plain Python: right, and hundreds of times slower than a phone's browser does it. (`load` is given a
-    model's numbers: for each table its name, rows, columns, how many bytes a number has, the numbers, and what a row's are to be multiplied by.)"""
+    model's numbers: for each table its name, rows, columns, how many bytes a number has, the numbers, and what a row's are to
+    be multiplied by.)"""
 
     def __init__(self):
         self.tables: dict[str, list[list[float]]] = {}
@@ -220,7 +223,8 @@ class InPython:
         self.tables[name] = [[x * by[r] for x in its[r * columns:(r + 1) * columns]] for r in range(rows)]
 
     def ready(self, layers: int, tables: int, vectors: bool) -> None:
-        """That was all: how many layers there are after the first one, how many tables of letters, and whether there are vectors."""
+        """That was all: how many layers there are after the first one, how many tables of letters, and whether there are
+        vectors."""
         self.layers, self.kinds, self.vectors = layers, tables, vectors
 
     def _layer(self, x: list[float], n: int) -> list[float]:
@@ -237,8 +241,8 @@ class InPython:
         self.first.clear()
 
     def words(self, rows: bytes, more: bytes, ends: bytes) -> None:
-        """Take words that weren't known: for each, four rows of each table of letters; and its rows of the vectors, those of all of
-        them one after another, with where each word's end."""
+        """Take words that weren't known: for each, four rows of each table of letters; and its rows of the vectors, those of
+        all of them one after another, with where each word's end."""
         rows, more, ends = array("I", rows), array("I", more), array("I", ends)
         each, start = 4 * self.kinds, 0
         for k in range(len(rows) // each):
@@ -253,8 +257,8 @@ class InPython:
             self.first.append(self._layer(x, 0))
 
     def read(self, ids: bytes, start: int, end: int, wants: bytes) -> bytes:
-        """Read the words from one to another of some, each by its number. For each, which form it is, and if it's wanted, the rules
-        for its headword, FIRST of them."""
+        """Read the words from one to another of some, each by its number. For each, which form it is, and if it's wanted, the
+        rules for its headword, FIRST of them."""
         wide = len(self.tables["n0"][0])
         x = [self.first[i] for i in array("I", ids)]
         no = [0.0] * wide
@@ -389,8 +393,8 @@ class OdyCy:
 
 
 class LatinCy:
-    """Latin, as it's read on a computer with LatinCy: that says what a word is in its sentence, and Whitaker's tables what it can be
-    (latin_morph.LatinInContext). words: those tables."""
+    """Latin, as it's read on a computer with LatinCy: that says what a word is in its sentence, and Whitaker's tables what it
+    can be (latin_morph.LatinInContext). words: those tables."""
     name = "latincy"
 
     def __init__(self, path: str, words, network=None):
@@ -436,8 +440,8 @@ utraque utrarumque utrasque utrimque utrique utrisque utriusque utrobique utroqu
 
 
 def as_read(text: str) -> tuple[str, list[int]]:
-    """Latin as LatinCy reads it: without marks, with u for v and i for j, æ in two letters, and one space where there are more or a new
-    line. And where in the text each letter of that is, with the end of the text."""
+    """Latin as LatinCy reads it: without marks, with u for v and i for j, æ in two letters, and one space where there are
+    more or a new line. And where in the text each letter of that is, with the end of the text."""
     out, places = [], []
     for k, ch in enumerate(text):
         if ch.isspace():

@@ -1,5 +1,5 @@
-"""What's done with Greek and Latin together, on the Practice page's Greek and Latin tab and on a phone: cards that ask one of them
-for the other, and what's known of two words of the Bible that stand for each other."""
+"""What's done with Greek and Latin together, on the Practice page's Greek and Latin tab and on a phone: cards that ask one of
+them for the other, and what's known of two words of the Bible that stand for each other."""
 from __future__ import annotations
 
 import re

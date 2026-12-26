@@ -1,7 +1,7 @@
-"""The phone's exercises for those who study both Greek and Latin (core/both.py and the modules under texts/, as on a computer): pairs of
-words to match, a verse of the Bible to put into the other language, the words that one of them gives you in the other, two words' forms
-beside each other, the texts that go together, with the Bible in both, and the words that only look alike. All but the last and the
-forms need a file with the words of both, which is downloaded like a dictionary."""
+"""The phone's exercises for those who study both Greek and Latin (core/both.py and the modules under texts/, as on a
+computer): pairs of words to match, a verse of the Bible to put into the other language, the words that one of them gives you
+in the other, two words' forms beside each other, the texts that go together, with the Bible in both, and the words that only
+look alike. All but the last and the forms need a file with the words of both, which is downloaded like a dictionary."""
 from __future__ import annotations
 
 import random
@@ -160,7 +160,8 @@ class Both:
         chapters = across.chapters(book)
         chapter = chapter if chapter in chapters else FIRST[1] if FIRST[1] in chapters else chapters[0]
         return {"book": book, "books": [[b.code, b.title] for b in there], "chapter": chapter, "chapters": chapters, "verses": [
-            {"cite": v.cite.partition(".")[2], "greek": self._cut(v.greek), "latin": self._cut(v.latin)} for v in across.chapter(book, chapter)]}
+            {"cite": v.cite.partition(".")[2], "greek": self._cut(v.greek), "latin": self._cut(v.latin)}
+            for v in across.chapter(book, chapter)]}
 
     @staticmethod
     def _cut(text: str) -> list[list]:
@@ -176,7 +177,8 @@ class Both:
         v = self.across.chapter(book, chapter)[verse]
         said, word = both.matched(self.across, self.cards.lex, v, side, start)
         other = both.partner(v, side, start)
-        return {"said": said, "word": word.head if word else "", "other": None if other is None else both.begins((v.greek, v.latin)[1 - side], other)}
+        return {"said": said, "word": word.head if word else "",
+                "other": None if other is None else both.begins((v.greek, v.latin)[1 - side], other)}
 
     # ------------------------------------------------------------ and those that don't
     def lookalikes(self) -> list[list[str]]:

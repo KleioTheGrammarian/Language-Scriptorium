@@ -34,7 +34,8 @@ MINE = re.compile(r"cards-(\d{8}-\d{6})\.db")           # copies you made yourse
 MINE_KEPT = 3                                           # and how many of them stay on the phone
 CAME = "came.db"                                        # one from elsewhere, while it's looked at
 SETTINGS = {"new_per_day": (0, 500), "retention": (70, 97), "popup_minutes": (1, 240), "type_answers": (0, 1),
-            "type_accents": (0, 1), "new_by_language": (0, 1), "first_weeks": (0, 1)}          # those that the phone shows, with the least and the most
+            "type_accents": (0, 1), "new_by_language": (0, 1), "first_weeks": (0, 1)}
+# (those that the phone shows, with the least and the most)
 # what belongs to the one computer that a copy is from
 ITS_OWN = {"sync_on": "0", "sync_folder": "", "sync_mine": "0", "sync_me": "", "sync_seen": "{}", "sync_library": "",
            "sync_texts": "{}"}
@@ -154,8 +155,8 @@ class Cards:
         return CARD.join(out[:POPS])
 
     def popped(self, answers: list[list]) -> dict:
-        """The answers given in the Android app's pop-ups, [[the card's id, the rating, when], …], the oldest first: they count from
-        when they were given. What there's to do now."""
+        """The answers given in the Android app's pop-ups, [[the card's id, the rating, when], …], the oldest first: they
+        count from when they were given. What there's to do now."""
         store, now = self.store, time.time()
         for uid, rating, at in answers:
             if 1 <= rating <= 10 and (done := store.save_late(uid, rating, min(at, now))) is not None:
@@ -204,7 +205,8 @@ class Cards:
     def _in_sentence(self, card: Card) -> dict | None:
         """The same, for the pages."""
         gap, means = self._sentence(card)
-        return gap and {"asked": gap.text, "whole": gap.quote.text, "spans": gap.spans, "word": gap.word, "place": gap.place, "means": means}
+        return gap and {"asked": gap.text, "whole": gap.quote.text, "spans": gap.spans, "word": gap.word, "place": gap.place,
+                        "means": means}
 
     def _shown(self, card: Card, now: float, again: bool = False) -> dict:
         """A card as the review screen has it, with when it'd come back after each rating."""

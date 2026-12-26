@@ -125,8 +125,8 @@ class FormQuestions(Rounds):
 
     # ------------------------------------------------------------ an answer
     def say_form(self, answer: dict | str) -> dict:
-        """Check an answer: {which letter of a tag: what was chosen}, what was typed, or {a cell of the table: what was typed there}.
-        With nothing in it, it's just shown what's right."""
+        """Check an answer: {which letter of a tag: what was chosen}, what was typed, or {a cell of the table: what was typed
+        there}. With nothing in it, it's just shown what's right."""
         q, store = self.round.question, self.cards.store
         p, accents, out = q.paradigm, store.setting("type_accents") == "1", {}
         if q.drill == NAME:

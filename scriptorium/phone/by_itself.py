@@ -65,8 +65,8 @@ def network():
 
 
 class GreekTables:
-    """What a phone reads Greek with: OdyCy, if somebody has it there; and without it, how often each spelling is which word, in the
-    list of its texts. And the forms and the dictionary beside it."""
+    """What a phone reads Greek with: OdyCy, if somebody has it there; and without it, how often each spelling is which word,
+    in the list of its texts. And the forms and the dictionary beside it."""
 
     def __init__(self):
         self.core: set[str] = set()                     # (the list that levels go by isn't on the phone)
