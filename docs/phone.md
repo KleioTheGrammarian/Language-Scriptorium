@@ -3,7 +3,7 @@
 One app for iPhones and Android: a website of plain files, which the phone keeps and then needs no internet for. Its pages are new
 (`phone/`). What they show comes from the same core as on the computer, which runs in the phone's browser, in
 [Pyodide](https://pyodide.org). It's being built in stages. So far it has the dictionaries,
-your cards, the Library and a reader, and it can be kept in step with a computer.
+your cards, the Library and a reader, and the exercises, and it can be kept in step with a computer. Notes are still to come.
 
 ## Build it and try it
 
@@ -22,6 +22,9 @@ last built. That one has an address of its own, <https://kleiothegrammarian.gith
 be tried on a phone before everybody gets it. The website takes the two folders from there, as they were at one commit, and builds the
 rest anew. So **the other repository has to stay**. When the dictionaries or texts have changed:
 
+The file with the words and the Bible in both languages (`resources/greek_latin/across.db`) is in this repository, so it's put among the
+dictionaries at every build (`SHIPPED` in `build_phone.py`).
+
 1. Build the app into the other repository's folder, `python -m maintenance.build_phone --data <folder> --to <its folder>/app`, commit and
    push it there, and try it.
 2. Put that commit's number in `website.yml`, after `ref:`, and push here.
@@ -36,9 +39,11 @@ counts too: with it and without it are two addresses.
 | `index.html`, `style.css`, `theme.js` | The page, in the program's colours |
 | `app.js` | The five parts, going from page to page and back, new versions |
 | `words.js`, `packs.js`, `more.js` | The pages: looking up, the dictionaries, appearance and credits |
-| `texts.js`, `reader.js` | The texts on the phone, and what's been saved from them; a page of one |
+| `texts.js`, `reader.js`, `panel.js` | The texts on the phone, and what's been saved from them; a page of one; the panel of a word that's been tapped |
 | `library.js`, `search.js`, `own.js` | Every text there is, what to read next, reading sets, words to learn; searching; a text of your own |
 | `uses.js` | A word's family, how your texts use it, and a text's rare words |
+| `practice.js` | The list of the exercises, and what they share: a round of questions on the whole screen |
+| `weeks.js`, `sentences.js`, `forms.js`, `scan.js`, `letters.js`, `both.js` | Each of them: the first weeks, whole sentences, forms, scansion, the letters, Greek and Latin together |
 | `review.js`, `cards.js`, `copies.js` | Reviewing; the decks, a card, statistics, catching up and settings; copies of the cards |
 | `reminders.js` | What the page says to the [Android app](../android/README.md) around it, and the page about reminders |
 | `together.js` | The page about keeping in step with a computer |
@@ -47,6 +52,7 @@ counts too: with it and without it are two addresses.
 | `greek.js` | Accents, and Greek letters from Latin ones, under every field to write in |
 | `parts.js`, `python.js` | Small pieces, and the way to the worker |
 | `worker.js` | Runs Python, downloads dictionaries and texts, has the files |
+| `network.js` | The network of OdyCy and LatinCy |
 | `files.js`, `mount.js` | The phone's storage, and how Python sees it as a folder |
 | `sw.js` | Keeps the app on the phone |
 | `python.json` | Which files of Pyodide it needs, and what they must add up to. They're downloaded once, into `phone/_python` |
@@ -84,7 +90,7 @@ The commonest thousand words have the short meanings of Scriptorium's own deck.
 
 ## Texts
 
-OdyCy and LatinCy don't run on a phone, so it gets most texts ready-made, read by them on a computer. `build_phone.py` makes
+The phone gets most texts ready-made, read by OdyCy and LatinCy on a computer. `build_phone.py` makes
 a file of each text of the library that needn't be read again (`set_apart()` in `texts/taking_in.py`), and the phone puts it into a
 library of its own (`taking_in()`), where the headwords have other numbers. A text is on the list only when all of it is there. A new
 copy of a text takes the old one's place, and your place in it, your marks and the headwords you chose follow, as they do on a
@@ -97,9 +103,27 @@ and what's been finished are in `cards.db`, as on the computer.
 In verse, the letters are as large as they can be with most lines still on one line of the screen (`letters()` in `reader.js`).
 Scansion is drawn by the style sheet over pieces of the words, so that a line may wrap.
 
-**Every other text** of the catalogue, and those that somebody pastes, the phone reads by itself (`phone/by_itself.py`), with the
-tables a computer falls back on (`importing/by_tables.py`): some thousand words a second, a little less reliably. When there's a
-ready-made copy later, it takes the place of that one, and marks follow.
+**Every other text** of the catalogue, and those that somebody pastes, the phone reads by itself (`phone/by_itself.py`): with OdyCy or
+LatinCy, if somebody has downloaded them, or else with the tables a computer falls back on (`importing/by_tables.py`), a little less
+reliably. Both read some thousand words a second. When there's a ready-made copy later, it takes the place of that one, and marks
+follow.
+
+### OdyCy and LatinCy
+
+On a computer they need spaCy and numpy, and 57 and 82 MB of their own. A phone has neither, and `importing/by_network.py` does the same
+steps without them: the cutting into words by spaCy's rules, its hashes, the network, and the headword from OdyCy's table or the rules
+the network chooses. `maintenance/build_models.py` makes each model's file, 5 and 8 MB to download, from the real one. Nearly all of its
+numbers are kept in one byte each, and LatinCy's vectors are multiplied out beforehand.
+
+The multiplications are done by `phone/network.js`, in a little WebAssembly that it makes itself, ten times as fast as in JavaScript; a
+browser that has no such thing does it in JavaScript. The same network is there in plain Python too, for the tests.
+
+    <the Python with OdyCy>   -m maintenance.build_models grc_odycy_joint_sm <folder>
+    <the Python with LatinCy> -m maintenance.build_models la_core_web_md <folder>
+    <either> -m maintenance.build_models <the same> <folder> --compare <a data folder>        how often both say the same
+
+On 15 Greek texts the two gave the same headword for 99.9 words in 100 and the same form for 99.8; on 10 Latin ones 99.5 and 99.8 (the
+tables alone: 95 and 26). For `build_phone --data`, the two files go into the data folder.
 
 `maintenance/make_texts.py` reads the texts that are to be ready-made. It takes the starters, the reading sets, and everything by the
 same authors that has a translation:
@@ -118,6 +142,20 @@ What's recommended comes from `texts/recommend.py`, as on a computer. Searching 
 what it has found so far: a generator yields it, and `Phone.said()` passes it on as `sofar`.
 
 A translation is one of Perseus's files. It's downloaded with its text, or when it's first wanted.
+
+## Practice
+
+The exercises are the computer's own, with the same rounds, tables and wording in the core (`core/form_drill.py`, `speech/letters.py`,
+`texts/sentences.py`, `texts/scansion_drill.py`, `texts/pair_drill.py`, `core/both.py`, `core/first_weeks.py`). `scriptorium/phone/` has
+a module for each, which only says in JSON what a page is to show: `practice.py` (the letters, the first weeks, and `Rounds`),
+`form_questions.py`, `reading_sentences.py`, `scanning.py`, `both.py`.
+
+- What a round asks takes a while to think up, so the first question is shown as soon as it's there, and the others are thought up while
+  somebody answers (`Rounds`).
+- The sentences come from the texts on the phone, which are gone through once each (`texts/sentences.py`). A published translation is
+  fetched when it's first wanted, and the part of it that is the sentence is marked (`texts/in_translation.py`).
+- A card can be asked for in a sentence with its word missing, as on a computer (`texts/gaps.py`), in the Android app's pop-ups too.
+- Greek and Latin together is only shown to somebody who studies both, and the first weeks to somebody who's new to a language.
 
 ## In step with a computer
 
@@ -172,5 +210,6 @@ What the pages ask and what's built; the storage, and the whole app used in a br
 phone's storage:
 
     python -m unittest tests.test_phone tests.test_phone_cards tests.test_phone_reading tests.test_phone_library tests.test_phone_together
-    python -m tests.in_browser files app dropbox folder
+    python -m unittest tests.test_phone_practice tests.test_by_network
+    python -m tests.in_browser files app dropbox folder network
     python -m tests.in_browser --stored

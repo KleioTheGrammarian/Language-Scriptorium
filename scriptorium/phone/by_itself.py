@@ -1,6 +1,6 @@
 """Texts that the phone reads by itself: your own, and those of the catalogue that nobody has read for it. It finds each word's
-headword with the tables of forms (importing/by_tables.py), as a computer does that has neither OdyCy nor LatinCy. In small steps:
-each says how much of the text has been read."""
+headword with OdyCy or LatinCy, made small enough for a phone (importing/by_network.py), or without them with the tables of forms
+(by_tables.py), as a computer does. In small steps: each says how much of the text has been read."""
 from __future__ import annotations
 
 import contextlib

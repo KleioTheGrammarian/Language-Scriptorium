@@ -168,7 +168,7 @@ function today() {
     out.push(el('div.card', {}, el('h2', {}, 'Learn words with cards'), el('p', {}, 'Start with the commonest ones, or bring your cards from the computer.'),
       el('button', { onclick: () => tab('train') }, 'Begin')));
   }
-  if (app.ready && !none) out.push(el('p.small', {}, 'The phone app is still being built. Practice comes next, and then notes.'));
+  if (app.ready && !none) out.push(el('p.small', {}, 'The phone app is still being built. Notes come next.'));
   return { title: 'Scriptorium', page: out };
 }
 

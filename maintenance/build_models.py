@@ -3,10 +3,14 @@
     <the Python with OdyCy>   -m maintenance.build_models grc_odycy_joint_sm <folder>        makes odycy.db
     <the Python with LatinCy> -m maintenance.build_models la_core_web_md <folder>            makes latincy.db
 
+With --compare <a data folder> after that, it says how often the small one reads the words of the texts there as the real one does. The
+folder is one of Scriptorium's own, with library.db and latin.db in it, and is only read.
+
 What it leaves out is what Scriptorium has no use for: the parser, LatinCy's names of people and places, and OdyCy's fine-grained
 tags. LatinCy's vectors are multiplied out beforehand, so that there are 96 numbers for each piece of a word and not 300."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import sqlite3
@@ -14,6 +18,10 @@ import sys
 import zlib
 
 import numpy as np
+
+from scriptorium.importing.by_network import FIRST, LatinCy, OdyCy
+from scriptorium.importing.by_tables import chunk
+from scriptorium.lang.languages import LANGUAGES
 
 NAMES = {"grc": "odycy", "la": "latincy"}
 MATCHED = ("upos", "Tense", "VerbForm", "Voice", "Case", "Gender", "Number", "Degree", "Mood", "Person", "Aspect", "Definite",
@@ -127,11 +135,83 @@ def heads(nlp) -> dict:
     return {**pipe.lookup, **out}
 
 
+class Numpy:
+    """The network with numpy, for comparing: as by_network.InPython, and quick."""
+
+    def __init__(self):
+        self.t, self.first = {}, []
+
+    def load(self, name, rows, columns, size, data, scale):
+        """Take one table."""
+        self.t[name] = np.frombuffer(data, f"<i{size}").reshape(rows, columns) * np.frombuffer(scale, np.float32)[:, None]
+
+    def ready(self, layers, kinds, vectors):
+        """That was all."""
+        self.layers, self.kinds, self.vectors = layers, kinds, vectors
+
+    def _layer(self, x, n):
+        y = (x @ self.t[f"w{n}"].T + self.t[f"b{n}"][0]).reshape(len(x), self.t[f"n{n}"].shape[1], -1).max(-1)
+        return (y - y.mean(1, keepdims=True)) / np.sqrt(y.var(1, keepdims=True) + 1e-8) * self.t[f"n{n}"][0] + self.t[f"n{n}"][1]
+
+    def forget(self):
+        """Forget the words that are known."""
+        self.first.clear()
+
+    def words(self, rows, more, ends):
+        """Take words that weren't known."""
+        rows, more, ends = (np.frombuffer(x, np.uint32) for x in (rows, more, ends))
+        x = [self.t[f"e{k}"][its].sum(1) for k, its in enumerate(rows.reshape(-1, self.kinds, 4).swapaxes(0, 1))]
+        if self.vectors:
+            x.append(np.stack([self.t["v"][more[a:z]].mean(0) for a, z in zip([0, *ends], ends)]))
+        self.first.extend(self._layer(np.concatenate(x, 1), 0))
+
+    def read(self, ids, start, end, wants):
+        """Read the words from one to another."""
+        x = np.pad(np.stack([self.first[i] for i in np.frombuffer(ids, np.uint32)]), ((self.layers,) * 2, (0, 0)))
+        for n in range(1, self.layers + 1):
+            y = np.pad(x, ((1, 1), (0, 0)))
+            x = x + self._layer(np.concatenate([y[:-2], y[1:-1], y[2:]], 1), n)
+        x, out = x[self.layers + start:self.layers + end], np.zeros((end - start, 1 + FIRST), np.uint32)
+        out[:, 0] = (x @ self.t["m"].T + self.t["bm"]).argmax(1)
+        if len(k := np.flatnonzero(np.frombuffer(wants, np.uint8))):
+            out[k, 1:] = np.argsort(-(x[k] @ self.t["l"].T + self.t["bl"]), 1, kind="stable")[:, :FIRST]
+        return out.tobytes()
+
+
+def compare(nlp, path: str, data: str, some: int = 10) -> None:
+    """Read `some` pieces of each text in the language with both, and print how often they say the same of a word."""
+    space, pieces = LANGUAGES[nlp.lang].namespace, []
+    with contextlib.closing(sqlite3.connect(f"file:{os.path.join(data, 'library.db')}?mode=ro", uri=True)) as db:
+        for urn, in db.execute("SELECT urn FROM works ORDER BY urn").fetchall():
+            if space in urn:
+                its = chunk(db.execute("SELECT cite, kind, text FROM passages WHERE urn = ? ORDER BY seq", (urn,)).fetchall())[0]
+                pieces += its[::max(1, len(its) // some)][:some]
+    if nlp.lang == "grc":
+        real = [[(t.idx, t.text, t.lemma_ or t.text, t.pos_, str(t.morph)) for t in doc] for doc in nlp.pipe(pieces)]
+        small = OdyCy(path, Numpy())
+    else:
+        from scriptorium.lang.latin_morph import LatinInContext
+        from scriptorium.production.reading import as_read
+        from scriptorium.tools.read_sentences import tokens
+        words = LatinInContext(os.path.join(data, "latin.db"))
+        asked = [as_read(x, "la") for x in pieces]
+        real = [[(s, w, *its) for s, _, w, *its, _ in words.words(x, tokens(doc, a))] for x, a, doc in zip(pieces, asked, nlp.pipe(asked))]
+        small = LatinCy(path, words, Numpy())
+    mine = [{s: its for s, _, *its in x} for x in small.lemmatize(pieces) if x is not None]
+    both = [(its, m[s]) for r, m in zip(real, mine) for s, *its in r if any(c.isalpha() for c in its[0]) and s in m]
+    total = sum(any(c.isalpha() for c in its[1]) for r in real for its in r)
+    print(f"{total} words, {len(both) / total:.2%} cut the same; the same headword {sum(a[1] == b[1] for a, b in both) / len(both):.2%}, part of "
+          f"speech {sum(a[2] == b[2] for a, b in both) / len(both):.2%}, form {sum(a[3] == b[3] for a, b in both) / len(both):.2%}")
+
+
 def main() -> None:
-    """Make it."""
+    """Make it, or compare it."""
     import spacy
     name, folder = sys.argv[1:3]
     nlp = spacy.load(name)
+    if sys.argv[3:4] == ["--compare"]:
+        compare(nlp, os.path.join(folder, f"{NAMES[nlp.lang]}.db"), sys.argv[4])
+        return
     about, tables = network(nlp)
     about |= {"name": NAMES[nlp.lang], "lang": nlp.lang, "of": f"{name} {nlp.meta['version']}"}
     cut = cutting(nlp)
