@@ -54,8 +54,9 @@ def on_day(when: float) -> str:
 class Cards:
     """Everything the phone does with cards. The file is opened when it's first asked for."""
 
-    def __init__(self, folder: str, lex: Lexicon):
+    def __init__(self, folder: str, lex: Lexicon, library: Library | None = None):
         self.folder, self.path, self.lex = folder, os.path.join(folder, "cards.db"), lex
+        self.library = library or Library(os.path.join(folder, "library.db"))
         self.copies_folder = os.path.join(folder, "backups")
         self._store: Store | None = None
         self.answers = answers.new_answers()
@@ -69,13 +70,13 @@ class Cards:
             self._store = store = Store(self.path)
             if IN_BROWSER:                              # (one file less to make and delete at every answer)
                 store.db.execute("PRAGMA journal_mode = TRUNCATE")
-            self.vocab = Vocab(store, Library(os.path.join(self.folder, "library.db")), self.lex)
+            self.vocab = Vocab(store, self.library, self.lex)
         return self._store
 
     def dictionaries_changed(self):
         """What the cards' words were worked out with isn't what it was."""
         if self._store is not None:
-            self.vocab = Vocab(self._store, self.vocab.library, self.lex)
+            self.vocab = Vocab(self._store, self.library, self.lex)
 
     def close(self):
         """Let go of the file."""

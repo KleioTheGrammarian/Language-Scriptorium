@@ -3,12 +3,12 @@ from __future__ import annotations
 
 import tkinter as tk
 import tkinter.font as tkfont
-import unicodedata
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from scriptorium.core.look import pick
 from scriptorium.lang import lyric, meter
+from scriptorium.texts.scansion import feet
 from scriptorium.ui.platform import notches
 from scriptorium.ui.theme import ACCENT_HI, BG, F_SMALL, MUTED, WARN, mix
 
@@ -18,8 +18,6 @@ if TYPE_CHECKING:
 # scansion: each foot's band and marks take the colour of its kind of foot
 FOOT_COLORS = {"dactyl": ACCENT_HI, "spondee": pick("#4FC1C9", "#007680")}
 OTHER_FOOT = pick("#B4B6C4", "#5A5C68")
-FOOT_NAMES = {"LSS": "dactyl", "LL": "spondee", "SL": "iamb", "LS": "trochee", "SSS": "tribrach",
-              "SSL": "anapaest", "SSSS": "proceleusmatic", "L": "half foot", "X": "half foot"}
 
 
 def round_rect(c: tk.Canvas, x1, y1, x2, y2, r, **kw):
@@ -47,34 +45,16 @@ def bands(text: str, sc: meter.Scansion, font: tkfont.Font, x0: int) -> dict:
             return x0 + (x(i - 1) + x(i)) // 2
         return x0 + x(i)
 
-    metre, sylls = sc.metre, sc.syllables
-    last = len(sylls) - 1
-    groups: list[list[int]] = []
-    for k, syl in enumerate(sylls):
-        if not groups or (syl.first_in_slot and (metre.feet or syl.slot in metre.bars)):
-            groups.append([])
-        groups[-1].append(k)
-    feet, marks = [], []
-    for n, g in enumerate(groups):
-        first = sylls[g[0]]
-        x1 = boundary(first.onset) if n else x0 + x(first.onset)
-        if n + 1 < len(groups):
-            x2 = boundary(sylls[groups[n + 1][0]].onset)
-        else:                               # to the end of the last word
-            e = sylls[g[-1]].end
-            while e < len(text) and (text[e].isalnum() or unicodedata.combining(text[e])):
-                e += 1
-            x2 = x0 + x(e)
-        signs = ["X" if k == last or sylls[k].anceps else sylls[k].length for k in g]
-        pat = "".join(signs)
-        name = FOOT_NAMES.get(pat.replace("X", "L") if len(pat) > 1 else pat, "foot") if metre.feet else ""
-        for k, sign in zip(g, signs):
-            syl = sylls[k]
-            marks.append((x0 + (x(syl.start) + x(syl.end)) // 2, "×" if sign == "X" else meter.MARK[sign], n))
-        feet.append({"x1": x1, "x2": x2, "name": name, "final": g[-1] == last,
-                     "signs": " ".join("×" if sign == "X" else meter.MARK[sign] for sign in signs)})
+    its = feet(text, sc)
+    bars, marks = [], []
+    for n, foot in enumerate(its):
+        x1 = boundary(foot.start) if n else x0 + x(foot.start)
+        x2 = boundary(foot.end) if n + 1 < len(its) else x0 + x(foot.end)
+        marks += [(x0 + (x(start) + x(end)) // 2, sign, n) for start, end, sign in foot.syllables]
+        bars.append({"x1": x1, "x2": x2, "name": foot.name, "final": n + 1 == len(its),
+                     "signs": " ".join(sign for _, _, sign in foot.syllables)})
     cx = None if sc.caesura is None else x0 + (x(sc.caesura) + x(sc.caesura + 1)) // 2
-    return {"feet": feet, "marks": marks, "caesura": cx, "by_foot": metre.feet, "metre": metre.name}
+    return {"feet": bars, "marks": marks, "caesura": cx, "by_foot": sc.metre.feet, "metre": sc.metre.name}
 
 
 def draw_mark(c: tk.Canvas, sign: str, mx: float, mid: float, hw: float, width: float, color: str, tag=()):

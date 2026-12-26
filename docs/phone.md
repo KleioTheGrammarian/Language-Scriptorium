@@ -2,17 +2,17 @@
 
 One app for iPhones and Android: a website of plain files, which the phone keeps and then needs no internet for. Its pages are new
 (`phone/`). What they show comes from the same core as on the computer, which runs in the phone's browser, in
-[Pyodide](https://pyodide.org). It's being built in stages. So far it has the dictionaries and
-your cards.
+[Pyodide](https://pyodide.org). It's being built in stages. So far it has the dictionaries,
+your cards, and a reader with the first texts.
 
 ## Build it and try it
 
     python -m maintenance.build_phone --data <folder>     into phone/_app, which git leaves out
     python -m http.server -d phone/_app 8000              then open http://localhost:8000
 
-The folder is one of Scriptorium's own data folders, with `lexicon.db`, `latin.db` and `morph.db` in it. It's only read. Without
-`--data` the dictionaries of the last time are used again. It takes Python 3.14, because the core goes in compiled. The app loads nothing from
-other sites, Python neither.
+The folder is one of Scriptorium's own data folders, with `lexicon.db`, `latin.db`, `morph.db` and `library.db` in it. It's only read.
+Without `--data` the dictionaries and texts of the last time are used again. It takes Python 3.14, because the core goes in compiled.
+Only the English translations come from another site, the Perseus Digital Library's collections on GitHub.
 
 To publish it, put what's in `phone/_app` on any web server with an https address. A phone keeps an app's files by its address, so
 the address has to stay the same: at a new one everybody would begin anew. `www.` counts too: with it and without it are two
@@ -25,10 +25,11 @@ addresses.
 | `index.html`, `style.css`, `theme.js` | The page, in the program's colours |
 | `app.js` | The five parts, going from page to page and back, new versions |
 | `words.js`, `packs.js`, `more.js` | The pages: looking up, the dictionaries, appearance and credits |
+| `texts.js`, `reader.js` | The texts, and what's been saved from them; a page of one |
 | `review.js`, `cards.js`, `copies.js` | Reviewing; the decks, a card, statistics, catching up and settings; copies of the cards |
 | `greek.js` | Accents, and Greek letters from Latin ones, under every field to write in |
 | `parts.js`, `python.js` | Small pieces, and the way to the worker |
-| `worker.js` | Runs Python, downloads dictionaries, has the files |
+| `worker.js` | Runs Python, downloads dictionaries and texts, has the files |
 | `files.js`, `mount.js` | The phone's storage, and how Python sees it as a folder |
 | `sw.js` | Keeps the app on the phone |
 | `python.json` | Which files of Pyodide it needs, and what they must add up to. They're downloaded once, into `phone/_python` |
@@ -63,6 +64,23 @@ them together as if they were one. They come in parts of 4 MB, so a download tha
 Middle Liddell and the short Greek meanings aren't among them, as whoever made those files hasn't said that they may be passed on.
 The commonest thousand words have the short meanings of Scriptorium's own deck.
 
+## Texts
+
+A phone doesn't import texts: finding each word's headword takes a computer minutes. It gets them ready-made. `build_phone.py` makes
+a file of each text of the library that needn't be read again (`set_apart()` in `texts/taking_in.py`), and the phone puts it into a
+library of its own (`taking_in()`), where the headwords have other numbers. A text is on the list only when all of it is there. A new
+copy of a text takes the old one's place, and your place in it, your marks and the headwords you chose follow, as they do on a
+computer (`texts/moves.py`).
+
+`phone/reading.py` says what's on a page: rows, and in each the words, with what colours them. The pages are the same as on the
+computer. The next page is always asked for before it's wanted, so turning takes no time. Highlights, notes, quotes, the reading log
+and what's been finished are in `cards.db`, as on the computer.
+
+In verse, the letters are as large as they can be with most lines still on one line of the screen (`letters()` in `reader.js`).
+Scansion is drawn by the style sheet over pieces of the words, so that a line may wrap.
+
+A translation is one of Perseus's files. It's downloaded with its text, or when it's first wanted.
+
 ## Fonts
 
 Phones show polytonic Greek in a font of their own. To have one come with the app, put it into `phone/fonts` as `.woff2`, named like
@@ -70,6 +88,6 @@ Phones show polytonic Greek in a font of their own. To have one come with the ap
 
 ## Tests
 
-    python -m unittest tests.test_phone tests.test_phone_cards      what the pages ask, and what's built
+    python -m unittest tests.test_phone tests.test_phone_cards tests.test_phone_reading      what the pages ask, and what's built
     python -m tests.in_browser files app          the storage, and the whole app used in a browser
     python -m tests.in_browser --stored           the core's tests, with their files in the phone's storage

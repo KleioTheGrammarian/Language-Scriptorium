@@ -35,7 +35,7 @@ NOT_THESE = ("__pycache__", "dist", "build", ".venv", "api", "_site")
 # of the website's and the documents' pictures, only that they're there
 ONLY_NAMES = (".mp4", ".webp", ".png", ".jpg", ".ico")
 OURS = re.compile(r"(?:phone|tests/in_browser)/[\w-]+\.(?:js|html)")         # what the page and its workers may ask for
-APP = re.compile(r"app/(?:[\w-]+/)?(?:[\w-]+(?:\.\w+)+)?")                      # and of the phone app
+APP = re.compile(r"app/(?:[\w-]+/)?(?:[\w-]+(?:\.[\w-]+)+)?")                      # and of the phone app
 KINDS = {".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".html": "text/html",
          ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json"}                       # (anything else is bytes)
 OF_WINDOWS = ("keys", "keys_page")                          # tests of the keyboard as Windows has it

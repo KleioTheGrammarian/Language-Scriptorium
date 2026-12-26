@@ -35,8 +35,11 @@ from dataclasses import dataclass
 
 from scriptorium import net
 from scriptorium.lang.greek import nfc
-from scriptorium.lang.languages import bare, match_key
+from scriptorium.lang.languages import bare, lang_of_urn, match_key
+from scriptorium.texts import translations
+from scriptorium.texts.library import Library
 from scriptorium.texts.looking_up import DICT_INFO
+from scriptorium.texts.taking_in import set_apart
 from scriptorium.version import VERSION
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -48,9 +51,13 @@ PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/"             # where 
 MAGIC = 3627                                            # what files compiled by Python 3.14 begin with
 PART = 4 * 1024 * 1024                                  # bytes of a dictionary downloaded at a time, before they're packed
 NOT_THESE = ("tools", "ui")                             # what only a computer does
-RESOURCES = ("lengths", "other_headwords.tsv", "decks", "principal_parts")            # what the core reads of resources/
+# what the core reads of resources/
+RESOURCES = ("lengths", "other_headwords.tsv", "decks", "principal_parts", "names", "translations")
 WORDS_LICENSE = "Creative Commons Attribution-NonCommercial 4.0"
+TEXT_CREDIT = ("Perseus Digital Library, Tufts University; its words read with OdyCy or LatinCy and Morpheus or Whitaker’s Words",
+               "First Thousand Years of Greek, Harvard and Leipzig; its words read with OdyCy and Morpheus")
 ONE_WORD = re.compile(r"([^\W\d_]+)(?=,|$| \()")         # ποτε, of "ποτε (enclitic)"
+NOT_MEANINGS = re.compile(r"[A-Z][\w.]*\.?[\w.]*|\W*|[a-z]'?\"?|\d.*")        # Smp, Il.Parv, h', 2
 SHARE_ALIKE = "Creative Commons Attribution-ShareAlike 4.0"
 
 
@@ -127,6 +134,14 @@ def common_words() -> list[tuple[str, str]]:
     return out
 
 
+def meanings(head: str, gloss: str) -> str:
+    """An entry's short meaning without what isn't one: authors and works that were set like meanings in the source ("Il.Parv,
+    sing, crow, Smp, hoot"). They'd come to stand on cards."""
+    its = gloss.split(", ")
+    kept = [x for x in its if not NOT_MEANINGS.fullmatch(x)]
+    return ", ".join(kept) if kept and not head[:1].isupper() else gloss
+
+
 def make(pack: Pack, data: str, to: str):
     """A pack's file, from the dictionaries that a computer has built."""
     source = os.path.join(data, {"morph.db": "morph.db"}.get(pack.file, "lexicon.db" if pack.lang == "grc" else "latin.db"))
@@ -135,6 +150,9 @@ def make(pack: Pack, data: str, to: str):
             _copied(db, "entries", f"WHERE dict='{pack.name}'")
             _copied(db, "shortdefs", rows=False)        # (each can be the only one that's there, and this is asked for)
         if pack.name == "lsj":
+            db.executemany("UPDATE entries SET gloss = ? WHERE id = ?", [
+                (tidy, n) for n, head, gloss in db.execute("SELECT id, head, gloss FROM entries WHERE gloss != ''").fetchall()
+                if (tidy := meanings(head, gloss)) != gloss])
             db.executemany("INSERT INTO shortdefs (head, key, bare, gloss, src, rank) VALUES (?, ?, ?, ?, 'Scriptorium', ?)",
                            [(head, match_key(head), bare(head), gloss, n) for n, (head, gloss) in enumerate(common_words())])
         elif pack.name == "latin-forms":
@@ -201,6 +219,38 @@ def dictionaries(data: str, to: str) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------- the texts
+def texts(library: str, to: str) -> list[dict]:
+    """The texts of a library, each a file of its own (texts/taking_in.py), in a folder; without those that should be read again
+    first, as an older version left something out of them. What the app needs to know of each, as packed() has it."""
+    shutil.rmtree(to, ignore_errors=True)
+    os.makedirs(to)
+    out = []
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = os.path.join(tmp, "library.db")          # (it's brought up to date as it's opened)
+        for name in ("lexicon.db", "morph.db"):
+            if os.path.exists(there := os.path.join(os.path.dirname(library), name)):
+                shutil.copy(there, tmp)
+        with contextlib.closing(sqlite3.connect(library)) as its, contextlib.closing(sqlite3.connect(copy)) as db:
+            its.backup(db)
+        books = Library(copy)
+        works = [w for w in books.works() if w["urn"] not in books.outdated()]
+        books.db.close()
+        for w in sorted(works, key=lambda w: (lang_of_urn(w["urn"]), w["author"], w["title"])):
+            name = w["urn"].split(":")[-1]
+            path = os.path.join(tmp, f"text-{name}.db")
+            set_apart(copy, w["urn"], path)
+            pack = Pack(name, lang_of_urn(w["urn"]), f"text-{name}.db", w["title"], w["author"],
+                        TEXT_CREDIT[w["source"] == "first1k"], f"{SHARE_ALIKE}; its headwords {WORDS_LICENSE}", "https://github.com/PerseusDL")
+            its = packed(pack, path, to) | {"kind": "text", "urn": w["urn"], "words": w["n_tokens"],
+                                            "english": bool(translations.shared().of(w["urn"]))}
+            out.append(its)
+    with open(os.path.join(to, "all.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(out, f, ensure_ascii=False, indent=1)
+    print(f"  {len(out)} texts, to download {sum(t['packed'] for t in out) / 1e6:.1f} MB")
+    return out
+
+
 # ---------------------------------------------------------------- the core
 
 def core_modules() -> dict[str, str]:
@@ -220,6 +270,8 @@ def core_modules() -> dict[str, str]:
     windows = {m for m, (_, uses) in mods.items() if {u.split(".")[0] for u in uses} & {"tkinter", "PIL", "winreg", "ctypes"}}
     while more := {m for m, (_, uses) in mods.items() if m not in windows and uses & windows}:
         windows |= more
+    if lost := [m for m in windows if m.startswith("scriptorium.phone")]:
+        sys.exit(f"These lead to a module that needs a window, and the phone has none: {', '.join(sorted(lost))}")
     return {m: path for m, (path, _) in sorted(mods.items())
             if m not in windows and m.split(".")[1:2] not in ([x] for x in NOT_THESE)}
 
@@ -293,7 +345,7 @@ def build(out: str = OUT, data: str = "", python: str = PYTHON) -> str:
     os.makedirs(out, exist_ok=True)
     for name in os.listdir(out):
         path = os.path.join(out, name)
-        if name != "dictionaries":
+        if name not in ("dictionaries", "texts"):
             shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
     with open(os.path.join(out, MADE), "w", encoding="utf-8") as f:
         f.write("Everything in here is made by maintenance/build_phone.py, which empties this folder first.\n")
@@ -318,11 +370,19 @@ def build(out: str = OUT, data: str = "", python: str = PYTHON) -> str:
         dictionaries(data, os.path.join(out, "dictionaries"))
     elif not os.path.exists(os.path.join(out, "dictionaries", "all.json")):
         sys.exit("There are no dictionaries here from the last time: say where they are with --data")
+    library = os.path.join(data, "library.db")
+    if data and os.path.exists(library):
+        texts(library, os.path.join(out, "texts"))
+    elif not os.path.exists(os.path.join(out, "texts", "all.json")):
+        os.makedirs(os.path.join(out, "texts"), exist_ok=True)
+        with open(os.path.join(out, "texts", "all.json"), "w", encoding="utf-8") as f:
+            f.write("[]")
     # what the phone keeps from the start, with what each must add up to
     ours = {os.path.relpath(os.path.join(d, f), out).replace(os.sep, "/"): _sum(os.path.join(d, f)) for d, _, fs in os.walk(out)
-            for f in sorted(fs) if f not in (MADE, ".gitattributes") and os.path.basename(d) != "dictionaries"}
+            for f in sorted(fs) if f not in (MADE, ".gitattributes") and os.path.basename(d) not in ("dictionaries", "texts")}
     keep = dict(sorted(ours.items()))
-    keep["dictionaries/all.json"] = _sum(os.path.join(out, "dictionaries", "all.json"))
+    for name in ("dictionaries", "texts"):
+        keep[f"{name}/all.json"] = _sum(os.path.join(out, name, "all.json"))
     build = hashlib.sha256(json.dumps(keep).encode()).hexdigest()[:10]
     with open(os.path.join(PHONE, "sw.js"), encoding="utf-8") as f:
         text = f.read()
@@ -337,7 +397,7 @@ def build(out: str = OUT, data: str = "", python: str = PYTHON) -> str:
 
 def main():
     ask = argparse.ArgumentParser(prog="python -m maintenance.build_phone")
-    ask.add_argument("--data", default="", help="a folder with lexicon.db, latin.db and morph.db")
+    ask.add_argument("--data", default="", help="a folder with lexicon.db, latin.db and morph.db, and library.db for the texts")
     ask.add_argument("--to", default=OUT, help="where to put it (phone/_app, otherwise)")
     its = ask.parse_args()
     build(its.to, its.data)

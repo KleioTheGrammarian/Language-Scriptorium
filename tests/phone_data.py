@@ -1,13 +1,15 @@
-"""Dictionaries with a few words in them, for the tests of the phone app: a folder as a computer has it, with lexicon.db,
-latin.db and morph.db."""
+"""Dictionaries with a few words in them and two short texts, for the tests of the phone app: a folder as a computer has it, with
+lexicon.db, latin.db, morph.db and library.db."""
 from __future__ import annotations
 
 import contextlib
 import json
 import os
+import re
 import sqlite3
 import zlib
 
+from scriptorium.importing.writer import LibraryWriter
 from scriptorium.lang.languages import bare, match_key
 from scriptorium.lang.latin_morph import SCHEMA as LATIN_FORMS
 from scriptorium.lang.lemmafix import MORPH_VERSION
@@ -40,6 +42,27 @@ LATIN = (
      [["rex", "h"], [" I. ", "n"], ["a ruler", "tr"], [" A. ", "n"], ["Lit.", "b"], [" (a). ", "n"], ["of a country", "tr"]]),
 )
 
+ILIAD, GALLIC = "urn:cts:greekLit:tlg0012.tlg001", "urn:cts:latinLit:phi0448.phi001"
+LINES = ("μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος", "οὐλομένην, ἣ μυρί’ Ἀχαιοῖς ἄλγε’ ἔθηκε,", "πολλὰς δ’ ἰφθίμους ψυχὰς Ἄϊδι προΐαψεν",
+         "ἡρώων, αὐτοὺς δὲ ἑλώρια τεῦχε κύνεσσιν", "οἰωνοῖσί τε πᾶσι, Διὸς δ’ ἐτελείετο βουλή,",
+         "ἐξ οὗ δὴ τὰ πρῶτα διαστήτην ἐρίσαντε", "Ἀτρεΐδης τε ἄναξ ἀνδρῶν καὶ δῖος Ἀχιλλεύς.")
+TEXTS = {
+    ILIAD: ("grc", "Homer", "Iliad", [("1", "h", "Α"), *((f"1.{n + 1}", "l", LINES[n % 7]) for n in range(60)),
+                                      ("2", "h", "Β"), *((f"2.{n + 1}", "l", LINES[n]) for n in range(3))]),
+    GALLIC: ("la", "Caesar", "Gallic War", [
+        ("1.1.1", "p", "Gallia est omnis divisa in partes tres. Regem Galli nostra lingua appellant."),
+        ("1.2.1", "p", "Apud Helvetios longe nobilissimus fuit rex.")]),
+}
+SECTIONS = {0: [(40, "2")]}                              # (where in a paragraph a section begins that isn't its first)
+WORDS = {"μῆνιν": ("μῆνις", "NOUN", "Case=Acc|Gender=Fem|Number=Sing"),
+         "ἀνδρῶν": ("ἀνήρ", "NOUN", "Case=Gen|Gender=Masc|Number=Plur"),
+         "ἄειδε": ("ἀείδω", "VERB", "Mood=Imp|Number=Sing|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act"),
+         "Regem": ("rex", "NOUN", "Case=Acc|Gender=Masc|Number=Sing"), "rex": ("rex", "NOUN", "Case=Nom|Gender=Masc|Number=Sing")}
+# a translation as its collection has it, of a part of that
+ENGLISH = """<TEI xmlns="http://www.tei-c.org/ns/1.0"><text><body><div type="edition"><div type="textpart" subtype="book" n="1">
+<p><milestone unit="line" n="1"/>The wrath sing, goddess. <milestone unit="line" n="5"/>The plan of Zeus came to pass.
+<milestone unit="line" n="46"/>The arrows rattled.</p></div></div></body></text></TEI>"""
+
 
 def _entries(db: sqlite3.Connection, rows, first: int):
     db.executemany("INSERT INTO entries (id, dict, head, key, bare, forms, gloss, runs) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -52,8 +75,28 @@ def _short(db: sqlite3.Connection, rows):
                    [(head, match_key(head), bare(head), gloss, src, n) for n, (head, gloss, src) in enumerate(rows)])
 
 
-def make(folder: str):
-    """The three files."""
+def parsed(form: str, lang: str) -> tuple[str, str, str]:
+    """A word's headword, part of speech and features, as a lemmatizer says them."""
+    return WORDS.get(form) or (form, "PROPN" if form[0].isupper() and lang == "grc" else "NOUN", "")
+
+
+def text(folder: str, urn: str, passages: list[tuple[str, str, str]] | None = None, sections: dict | None = None):
+    """Import a text into the folder's library.db, as a computer does."""
+    lang, author, title, its = TEXTS[urn]
+    if passages is None:
+        passages, sections = its, sections or (SECTIONS if urn == GALLIC else None)
+    writer = LibraryWriter(os.path.join(folder, "library.db"))
+    with contextlib.closing(writer.db):
+        words = [[(m.start(), m.end(), m[0], *parsed(m[0], lang)) for m in re.finditer(r"[^\W\d_]+’?", line)]
+                 for _, _, line in passages]
+        writer.save_work(urn, {"author": author, "title": title}, "ed", "greekLit" if lang == "grc" else "latinLit", passages,
+                         words, "lookup", sections)
+
+
+def make(folder: str, texts: bool = True):
+    """The three files, and library.db with two texts."""
+    for urn in TEXTS if texts else ():
+        text(folder, urn)
     with contextlib.closing(sqlite3.connect(os.path.join(folder, "lexicon.db"))) as db, db:
         db.executescript(SCHEMA)
         _entries(db, GREEK, 1)

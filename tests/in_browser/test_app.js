@@ -95,6 +95,83 @@ export const tests = {
     await until('Train', () => /1 card answered/.test(said()));
   },
 
+  async 'a text is downloaded, and read'() {
+    await click('Read', () => $('[data-tab=read]'));
+    await click('the texts', () => button('Choose a text'));
+    await click('the Iliad', () => $('[data-pack="tlg0012.tlg001"] button'));
+    await click('read it', () => $('[data-pack="tlg0012.tlg001"] button.primary'));
+    await until('its first page', () => $('.r-title').innerText.startsWith('Iliad 1.1–45') && all('.w').length > 200);
+    same([all('.r-l')[0].dataset.n, all('.r-l')[1].dataset.n, all('.r-l')[4].dataset.n], ['1', undefined, '5']);
+    same(all('.r-l')[0].innerText, 'μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος');
+    await click('the first word', () => $('.w'));
+    await until('what it is', () => /from μῆνις · noun · accusative feminine singular\s+wrath, revengeful temper/.test($('.sheet').innerText));
+    await click('a card', () => button('Add a card'));
+    await until('it is added', () => /On a card: ἡ μῆνις/.test($('.sheet').innerText));
+    same($('.w').classList.contains('L1'), true);
+    await click('the dictionary', () => button('Dictionary'));
+    await until('the entry', () => $('.sheet .entry .h'));
+  },
+
+  async 'the way back closes the word first'() {
+    const its = frame.contentWindow.history;
+    its.back();
+    await until('no sheet', () => $('.sheet').hidden && $('.reader'));
+    all('.w')[3].click();
+    await until('another word', () => /Πηληϊάδεω/.test($('.sheet').innerText));
+    $('.sheet [aria-label=Close]').click();
+    await until('no sheet again', () => $('.sheet').hidden);
+    await pause(200);
+    same(!!$('.reader'), true, 'it left the text');
+    $('.r-title').click();
+    await click('book 2', () => $('.books button:last-child'));
+    await click('its page', () => /^2\.1–3/.test($('.pages').innerText) && $('.pages button'));
+    await until('book 2', () => /Iliad 2\.1–3/.test($('.r-title').innerText));
+    its.back();
+    await until('the list of texts', () => $('[data-pack="tlg0012.tlg001"]'));
+  },
+
+  async 'words are marked, and saved as a quote'() {
+    await click('read on', () => $('[data-pack="tlg0012.tlg001"] button.primary'));
+    await until('where it was', () => /Iliad 2\.1–3/.test($('.r-title').innerText));
+    const choose = async (a, b) => {
+      const s = frame.contentWindow.getSelection(), r = frame.contentDocument.createRange(), its = all('.w');
+      r.setStart(its[a].firstChild, 1);
+      r.setEnd(its[b].firstChild, 1);
+      s.removeAllRanges();
+      s.addRange(r);
+      await until('what to do with it', () => button('Save as a quote'));
+    };
+    await choose(1, 6);
+    $('.sheet [data-color=blue]').click();
+    await until('it is blue', () => all('.w[data-color=blue]').length === 6);
+    await choose(0, 2);
+    button('Save as a quote').click();
+    await until('it is saved', () => /Saved: Homer, Iliad 2\.1/.test($('.said')?.innerText));
+    all('.w')[5].click();
+    await click('a note', () => button('Write a note'));
+    (await until('the field', () => $('.sheet textarea'))).value = 'the son of Peleus';
+    button('Save').click();
+    await until('it has a note', () => all('.w[data-note]').length === 6);
+    await click('leave', () => $('[aria-label="Close the text"]'));
+    await click('Read', () => $('[data-tab=read]') && $('h1')?.innerText === 'Texts' && $('[aria-label=Back]'));
+    await click('what is saved', () => button('Quotes and marks'));
+    await until('both', () => all('.quote').length === 2 && /the son of Peleus/.test(said()));
+  },
+
+  async 'the lines scan, and the words have other colours'() {
+    await click('open it', () => button('Open'));
+    await until('the text', () => $('.on'));
+    await click('how it looks', () => $('[aria-label="How the page looks"]'));
+    await click('by case', () => button('Case'));
+    await until('it is so', () => $('.reader').dataset.by === '2');
+    await click('scansion', () => $('.sheet input[type=checkbox]'));
+    await until('the feet', () => all('.r-l')[0].querySelectorAll('[data-q]').length === 16);
+    same([...all('.r-l')[0].querySelectorAll('[data-q]')].map(x => x.dataset.q[0]).join(''), 'lsslsslllsslssle');
+    $('.sheet input[type=checkbox]').click();
+    await until('no feet', () => !$('.ft'));
+    await click('leave', () => $('.sheet [aria-label=Close]'));
+  },
+
   async 'by its meaning in English, and in a language that is not there'() {
     await click('Today', () => $('[data-tab=today]'));
     await click('the search', () => $('.opens'));
@@ -125,6 +202,10 @@ export const tests = {
     await click('Greek', () => $('[data-lang=grc]'));
     await type('logos');
     await until('the word', () => $('.list .word')?.innerText === 'λόγος');
+    await click('Today', () => $('[data-tab=today]'));
+    await click('go on reading', () => all('.card button.primary').find(b => b.innerText === 'Read'));
+    await until('the page', () => /Iliad 2\.1–3/.test($('.r-title').innerText) && all('.w[data-color=blue]').length === 6);
+    await click('leave', () => $('[aria-label="Close the text"]'));
   },
 
   async 'the colours can be chosen'() {

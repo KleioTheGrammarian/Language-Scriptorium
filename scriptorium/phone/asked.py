@@ -7,8 +7,10 @@ import os
 from collections.abc import Callable, Generator
 
 from scriptorium.phone.cards import Cards
+from scriptorium.phone.reading import Reading
 from scriptorium.phone.words import Words
 from scriptorium.texts.dictionaries import Lexicon
+from scriptorium.texts.library import Library
 from scriptorium.turns import TURNS
 from scriptorium.version import VERSION
 
@@ -17,6 +19,11 @@ CARDS = ("today", "next", "answer", "undo", "check", "decks", "starters", "begin
          "find", "card", "save", "offer", "forget", "turn", "reset", "delete", "settings", "set", "ways", "catch_up", "statistics",
          "copies", "copy", "look_into", "go_back", "daily_copy")
 
+# and about texts, of Reading
+TEXTS = ("shelf", "take_in", "remove", "known", "page", "stay", "colors", "word", "add_word", "headwords", "choose", "mark",
+         "change_mark", "unmark", "quote", "saved", "forget_saved", "place_of", "contents", "go", "find_in", "leave",
+         "finish", "translation", "pick_translation")
+
 
 class Phone:
     """All that the pages can ask for, over the files in a folder."""
@@ -24,7 +31,9 @@ class Phone:
     def __init__(self, folder: str):
         self.folder = folder
         lex = Lexicon(os.path.join(folder, "lexicon.db"))
-        self.words, self.cards = Words(lex), Cards(folder, lex)
+        library = Library(os.path.join(folder, "library.db"))
+        self.words, self.cards = Words(lex), Cards(folder, lex, library)
+        self.reading = Reading(folder, library, self.cards, lex)
         self._later, self._said = 0, []                 # answers that take a while: how many there were, and those that are ready
         self.questions: dict[str, Callable] = {
             "start": self.start,
@@ -32,7 +41,7 @@ class Phone:
             "typed": self.words.typed,
             "english": self.words.english,
             "entry": self.words.entry,
-        } | {name: getattr(self.cards, name) for name in CARDS}
+        } | {name: getattr(self.cards, name) for name in CARDS} | {name: getattr(self.reading, name) for name in TEXTS}
 
     def start(self) -> dict:
         """What the pages need to know at the beginning."""

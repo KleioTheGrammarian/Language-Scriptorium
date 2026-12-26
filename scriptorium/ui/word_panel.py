@@ -1,13 +1,12 @@
 """The reader's side panel: the word you chose, its card, and its entry in a dictionary, the grammar or its family."""
 from __future__ import annotations
 
-import time
 import tkinter as tk
 from tkinter import ttk
 from typing import TYPE_CHECKING
 
-from scriptorium.core import scheduler
-from scriptorium.core.vocab import LEVEL_NAMES, norm_form, parse_unit, should_split
+from scriptorium.core.vocab import norm_form, parse_unit, should_split
+from scriptorium.core.word_info import card_status
 from scriptorium.lang.greek import nfc
 from scriptorium.lang.languages import LANG_NAMES, bare, lang_of, match_key
 from scriptorium.lang.parses import UNCASED, describe_morph
@@ -328,23 +327,7 @@ class WordPanel:
 
     def card_status(self, lvl: int, ids: list[int], info) -> str:
         """How well you know a word, and where its card is and when it's due."""
-        k, f = parse_unit(info["unit"])
-        what = f"{info['form']} (counted on its own)" if f else (info["lemma"] or info["form"])
-        if not ids:
-            return f"{what}: not in your cards yet."
-        card = self.app.store.get(ids[0])
-        if card is None:
-            return LEVEL_NAMES[lvl]
-        deck = card.deck.replace("::", " › ")
-        if info["unit"] in self.vocab.asleep:
-            return f"{what}: not one you're learning yet. Its card in {deck} is turned off."
-        if card.sched.state == "new":
-            when = "not studied yet"
-        else:
-            gap = card.sched.due - time.time()
-            when = "due now" if gap <= 0 else f"next review in {scheduler.format_gap(gap)}"
-        more = f" (+{len(ids) - 1} more)" if len(ids) > 1 else ""
-        return f"{LEVEL_NAMES[lvl]} · {deck}{more} · {when}"
+        return card_status(self.app.store, self.vocab, info, ids, lvl)
 
     def _dict_chips(self):
         """Light the open dictionary's chip; show only the chips of its language."""

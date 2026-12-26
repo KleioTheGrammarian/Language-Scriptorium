@@ -7,7 +7,7 @@ import re
 import xml.etree.ElementTree as ET
 
 from scriptorium.importing.download import fetch
-from scriptorium.importing.sources import REPOSITORIES, SOURCES
+from scriptorium.importing.repositories import REPOSITORIES, SOURCES
 from scriptorium.importing.tei import OLD, TEI, as_new, editions, without_names
 from scriptorium.texts.translations import OWN_LINE, Block, Listed, Mark, Translation
 
@@ -192,6 +192,11 @@ def _in_collection(entry: Listed) -> str:
     return f"{group}/{work}/{entry.file}.xml"
 
 
+def address(entry: Listed) -> str:
+    """Where a translation's file is downloaded from."""
+    return f"{SOURCES[entry.source]}/{_in_collection(entry)}"
+
+
 def page(entry: Listed) -> str:
     """The web page of a translation's file, in its collection."""
     owner = "OpenGreekAndLatin" if entry.source == "first1k" else "PerseusDL"
@@ -213,7 +218,7 @@ def get(entry: Listed, folder: str) -> Translation:
                 return parse_translation(f.read())
         except (OSError, ET.ParseError):
             pass
-    xml = fetch(f"{SOURCES[entry.source]}/{_in_collection(entry)}")
+    xml = fetch(address(entry))
     translation = parse_translation(xml)            # (before it's kept: only what can be read is)
     os.makedirs(folder, exist_ok=True)
     with open(path + ".part", "wb") as f:

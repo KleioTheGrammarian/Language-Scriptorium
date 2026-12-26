@@ -9,8 +9,8 @@ import bisect
 from typing import TYPE_CHECKING
 
 from scriptorium.core.vocab import level_colors
+from scriptorium.core.word_info import about_name, token_info
 from scriptorium.lang.languages import lang_of, lang_of_urn, match_key
-from scriptorium.lang.parses import case_of, word_class
 from scriptorium.texts import names
 from scriptorium.texts.library import work_names
 from scriptorium.texts.parsed import Parsed
@@ -83,39 +83,12 @@ class TextWords:
 
     def token_info(self, pidx: int, s0: int, e0: int, lid, mid, text: str) -> dict:
         """What's known of a word of the text: its form, headword, parse and level, with your headword and parse fixes."""
-        form = text[s0:e0]
-        seq = self.passages[pidx][0]
-        parsed = self.parsed()
-        lemma, lk, pos, _ = parsed.as_read(form, lid, mid)
-        info = {"form": form, "form_key": parsed.form_key(form), "seq": seq, "orig_lemma": lemma, "orig_key": lk,
-                "orig_pos": pos, "pidx": pidx, "start": s0, "end": e0, "unit": None, "level": None,
-                "lid": lid, "mid": mid}
-        lemma, lk, pos, feats, fixed, parse_fixed = parsed.word(form, lid, mid, self.urn, seq, s0)
-        info["parse_fixed"] = parse_fixed
-        kind = self.vocab.kind(lemma, pos, bool(fixed))
-        if kind == "name" and not fixed and lemma[:1].islower():
-            lemma = self.lex.name_of(lemma) or lemma        # (as Vocab.resolve has it: Μῆδος, not μῆδος)
-        # wclass: its part of speech (a name, whatever the parse says, when it's counted as one)
-        info.update(lemma=lemma, key=lk, pos=pos, feats=feats, case=case_of(pos, feats), fixed=fixed, kind=kind,
-                    wclass="PROPN" if kind == "name" else word_class(pos, self.lang))
-        if kind == "word" and lk:
-            u = self.vocab.unit_for(lk, form)
-            info["unit"], info["level"] = u, self.vocab.level(u)
-            info["tag"] = f"L{info['level']}"
-        else:
-            info["tag"] = {"name": "name", "unrec": "unrec"}.get(kind, "unk")
-        return info
+        return token_info(self.vocab, self.lex, self.parsed(), self.urn, self.passages, pidx, (s0, e0, lid, mid))
 
     def about_name(self, info: dict) -> str:
         """Who or what a name in the text is (texts/names.py). If nothing says, what it means as an ordinary word: some
         words with a capital aren't names."""
-        lemma = info["lemma"] or info["form"]
-        after = self.passages[info["pidx"]][3][info["end"]:info["end"] + 40]
-        said = names.who(lemma, self.lex, info["form"], self.urn or self.work.get("urn") or "", after)
-        if said or not lemma[:1].isupper():
-            return said or self.lex.gloss(lemma)
-        word = self.lex.gloss(lemma)
-        return f"as an ordinary word: {word}" if word else ""
+        return about_name(self.lex, self.passages, info, self.urn or self.work.get("urn") or "")
 
     def find(self, pidx, start) -> int | None:
         """Which word starts at this place in this passage, as its number in `spans`, or None."""

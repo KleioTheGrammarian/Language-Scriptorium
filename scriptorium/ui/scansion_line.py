@@ -8,9 +8,10 @@ from tkinter import font as tkfont
 
 from scriptorium.lang import scan_help
 from scriptorium.lang.meter import LONG, MARK as SIGN, SHORT
+from scriptorium.texts.scansion import FOOT_NAMES
 from scriptorium.texts.scansion_drill import MARK, Line
 from scriptorium.ui import keys
-from scriptorium.ui.scansion_strips import FOOT_COLORS, FOOT_NAMES, bands, draw_bands, draw_mark, round_rect
+from scriptorium.ui.scansion_strips import FOOT_COLORS, bands, draw_bands, draw_mark, round_rect
 from scriptorium.ui.theme import ACCENT_HI, BG, GOOD, MUTED, SURFACE_HI, TEXT, WARN, mix
 
 SIZES = range(24, 9, -1)                # of the letters: the largest that the whole line fits in

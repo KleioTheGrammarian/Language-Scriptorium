@@ -7,6 +7,7 @@ import os
 import sqlite3
 import time
 from collections import Counter
+from collections.abc import Sequence
 
 from scriptorium.lang import grade
 from scriptorium.lang.languages import lang_of_urn, match_key
@@ -39,6 +40,28 @@ def work_names(w: dict) -> tuple[str, str]:
     return both_names(w.get("author_grc"), w.get("author")), both_names(w.get("title_grc"), w.get("title"))
 
 
+class Tokens(Sequence):
+    """A passage's words, as Library.passages() gives them, but taken out of their JSON when they're first asked for."""
+    __slots__ = ("_its",)
+
+    def __init__(self, text: str):
+        self._its: str | list = text
+
+    def _read(self) -> list:
+        if isinstance(self._its, str):
+            self._its = json.loads(self._its)
+        return self._its
+
+    def __getitem__(self, k):
+        return self._read()[k]
+
+    def __len__(self) -> int:
+        return len(self._read())
+
+    def __iter__(self):
+        return iter(self._read())
+
+
 class Library(Shelf):
     """The window's view of library.db: the texts, and as a Shelf, your categories and the
     order you've put them in. Every write is one transaction (`with self.db:`), undone if it
@@ -61,6 +84,15 @@ class Library(Shelf):
             self.db = None
         if os.path.exists(self.path):
             self.db = schema.connect(self.path, wait=15)
+        self.forget()
+
+    def begin(self):
+        """Make an empty library, where there's none: a phone does, for its first text."""
+        if self.db is None:
+            self.db = schema.connect(self.path, wait=15)
+
+    def forget(self):
+        """Forget what's been read of it, as a text has been put in through this connection (taking_in.py)."""
         self._lemmas: dict[int, tuple[str, str, str]] | None = None
         self._morphs: dict[int, tuple[str, str]] | None = None
         self._keys: dict[str, int] | None = None
@@ -227,14 +259,17 @@ class Library(Shelf):
         return (row[0], row[1] or "") if row else None
 
     # text -----------------------------------------------------------------
-    def passages(self, urn: str, part: tuple[int, int] | None = None) -> list[tuple[int, str, str, str, list]]:
+    def passages(self, urn: str, part: tuple[int, int] | None = None, later: bool = False
+                 ) -> list[tuple[int, str, str, str, list]]:
         """[(seq, cite, kind, text, tokens)]; tokens are [start, end, lemma id, morph id]. Nothing if the text
-        isn't here. part: only the passages from one seq to another, for when you're waiting."""
+        isn't here. part: only the passages from one seq to another, for when you're waiting. later: read each one's
+        tokens only when they're asked for, which is most of the work (Tokens)."""
         if self.db is None:
             return []
         rows = self.q("SELECT seq, cite, kind, text, toks FROM passages WHERE urn=? "
                       + ("AND seq BETWEEN ? AND ? " if part else "") + "ORDER BY seq", (urn, *(part or ())))
-        return [(seq, cite or "", kind, text, json.loads(toks)) for seq, cite, kind, text, toks in rows]
+        read = Tokens if later else json.loads
+        return [(seq, cite or "", kind, text, read(toks)) for seq, cite, kind, text, toks in rows]
 
     def sections(self, urn: str) -> dict[int, list[tuple[int, str]]]:
         """{passage seq: [(offset, section)]}: the sections that start inside a paragraph

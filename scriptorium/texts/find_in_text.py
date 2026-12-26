@@ -2,12 +2,15 @@
 capitals don't matter, nor does punctuation between words."""
 from __future__ import annotations
 
+import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from typing import NamedTuple
 
+from scriptorium.lang import typed
 from scriptorium.lang.greek import beta_to_unicode
 from scriptorium.lang.languages import LANGUAGES, bare, match_key
+from scriptorium.turns import finish
 
 SHOWN = ("p", "l")          # the kinds of passage whose text is searched: prose and lines, not headings or speakers
 
@@ -62,27 +65,42 @@ class Finder:
                 at.append(i)
         return "".join(out), at
 
-    def phrase(self, text: str) -> list[Hit]:
-        """Where these letters are, in the text's order."""
+    def folding(self) -> Generator[None, None, None]:
+        """Get everything ready for phrase(), in small steps (turns.py)."""
+        folded = []
+        for i, p in enumerate(self.passages):
+            folded.append(self._fold(p[3])[0] if p[2] in SHOWN else "")
+            if i % 200 == 199:
+                yield
+        self._folded = folded
+
+    def _pattern(self, text: str, by_sound: bool) -> re.Pattern | None:
+        """What to look for among the letters without marks."""
         wanted = self._fold(self.typed(text))[0].strip()
-        if not wanted:
+        ways = [re.escape(wanted)] if wanted else []
+        if by_sound and LANGUAGES[self.lang].beta_code and typed.is_latin(text):
+            words = [typed.pattern(w) for w in re.findall(r"[^\W\d_]+", text)]
+            if words and all(words):
+                ways.append(" ".join("".join(f"[{c}]" for c in way) for way in words))
+        return re.compile("|".join(ways)) if ways else None
+
+    def phrase(self, text: str, by_sound: bool = False) -> list[Hit]:
+        """Where these letters are, in the text's order. by_sound: Latin letters are Greek ones by their sound too, and not only
+        Beta Code: menin finds μῆνιν (lang/typed.py)."""
+        wanted = self._pattern(text, by_sound)
+        if wanted is None:
             return []
         if self._folded is None:
-            self._folded = [self._fold(p[3])[0] if p[2] in SHOWN else "" for p in self.passages]
+            finish(self.folding())
         hits = []
         for i, folded in enumerate(self._folded):
-            k = folded.find(wanted)
-            if k < 0:
-                continue
-            at = self._fold(self.passages[i][3])[1]
-            while k >= 0:
-                last = at[k + len(wanted) - 1]
-                text_ = self.passages[i][3]
-                end = last + 1
-                while end < len(text_) and unicodedata.combining(text_[end]):
+            found = list(wanted.finditer(folded))
+            at = self._fold(self.passages[i][3])[1] if found else []
+            for m in found:
+                line, end = self.passages[i][3], at[m.end() - 1] + 1
+                while end < len(line) and unicodedata.combining(line[end]):
                     end += 1
-                hits.append(Hit(i, at[k], end))
-                k = folded.find(wanted, k + len(wanted))
+                hits.append(Hit(i, at[m.start()], end))
         return hits
 
     # ------------------------------------------------------------ every form

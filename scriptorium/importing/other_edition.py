@@ -7,7 +7,7 @@ import os
 import xml.etree.ElementTree as ET
 
 from scriptorium.importing.download import fetch
-from scriptorium.importing.sources import REPOSITORIES, SOURCES
+from scriptorium.importing.repositories import REPOSITORIES, SOURCES
 from scriptorium.importing.tei import OLD, as_new, parse_tei, without_names
 from scriptorium.importing.translation_tei import about
 from scriptorium.texts.other_editions import Listed

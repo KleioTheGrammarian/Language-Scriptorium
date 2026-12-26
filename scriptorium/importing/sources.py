@@ -12,23 +12,12 @@ import xml.etree.ElementTree as ET
 from scriptorium.importing import vulgate
 from scriptorium.importing.download import fetch, log
 from scriptorium.importing.names import KNOWN_TITLES, LATIN_AUTHORS, tei_title, work_metadata
+from scriptorium.importing.repositories import REPOSITORIES, SOURCE_LANG, SOURCES, TREES
 from scriptorium.importing.writer import LibraryWriter
 from scriptorium.lang.languages import LANGUAGES, LANG_NAMES, lang_of_urn
 from scriptorium.turns import several
 
-SOURCES = {
-    "greekLit": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/master/data",
-    "first1k": "https://raw.githubusercontent.com/OpenGreekAndLatin/First1KGreek/master/data",
-    "latinLit": "https://raw.githubusercontent.com/PerseusDL/canonical-latinLit/master/data",
-}
-TREES = {
-    "greekLit": "https://api.github.com/repos/PerseusDL/canonical-greekLit/git/trees/master?recursive=1",
-    "first1k": "https://api.github.com/repos/OpenGreekAndLatin/First1KGreek/git/trees/master?recursive=1",
-    "latinLit": "https://api.github.com/repos/PerseusDL/canonical-latinLit/git/trees/master?recursive=1",
-}
 SAMPLE_BYTES = 120_000          # how much of each text in the catalog is read to give it a level (levels.py)
-SOURCE_LANG = {"greekLit": "grc", "first1k": "grc", "latinLit": "la"}
-REPOSITORIES = {"greekLit": "canonical-greekLit", "first1k": "First1KGreek", "latinLit": "canonical-latinLit"}
 STARTER = [
     "urn:cts:greekLit:tlg0032.tlg006",   # Xenophon, Anabasis
     "urn:cts:greekLit:tlg0059.tlg001",   # Plato, Euthyphro

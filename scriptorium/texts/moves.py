@@ -1,10 +1,12 @@
-"""Where things are in a text that was read again, when the new copy has passages the old one lacked: your place in it,
-and the headwords you chose for single words.
+"""Where things are in a text that was read again, when the new copy has passages the old one lacked: your place in it, and
+the headwords you chose for single words.
 
-Importing a text works it out (importing/writer.py), as that's when both copies are there. Passages here are as
-Library.passages() gives them."""
+Importing a text works it out (importing/writer.py), and so does taking in one that comes ready-made (taking_in.py), as that's
+when both copies are there. Passages here are as Library.passages() gives them."""
 from __future__ import annotations
 
+import json
+import sqlite3
 from difflib import SequenceMatcher
 
 from scriptorium.texts.passages import paginate
@@ -47,3 +49,22 @@ def page_now(before: list, after: list, runs: list[Run], page: int) -> int:
     if found is None:
         return 0
     return next((n for n, (a, b) in enumerate(paginate(after)) if a <= found[0] < b), 0)
+
+
+def follow(db: sqlite3.Connection, urn: str, after: list) -> None:
+    """Before a text's passages are replaced by these in the library: keep your place in it, and note where they went, for what
+    the app keeps about them (core/carry.py)."""
+    before = [(*row, []) for row in db.execute(
+        "SELECT seq, COALESCE(cite, ''), kind, text FROM passages WHERE urn=? ORDER BY seq", (urn,))]
+    if not before:
+        return
+    runs = moves(before, after)
+    place = db.execute("SELECT page FROM positions WHERE urn=?", (urn,)).fetchone()
+    if place:
+        db.execute("UPDATE positions SET page=? WHERE urn=?", (page_now(before, after, runs, place[0]), urn))
+    if runs == [(0, len(before), 0, 0)]:                # nothing moved, whatever came after it
+        return
+    key = f"moved:{urn}"
+    noted = db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()     # the app hasn't seen it yet
+    steps = [*(json.loads(noted[0]) if noted else []), runs]
+    db.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, json.dumps(steps)))

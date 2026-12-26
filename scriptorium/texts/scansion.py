@@ -3,13 +3,54 @@ from __future__ import annotations
 
 import os
 import re
+import unicodedata
 from functools import lru_cache
+from typing import NamedTuple
 
 from scriptorium import paths
 from scriptorium.lang import latin_meter, lyric, meter
 from scriptorium.lang.languages import LANG_NAMES
 
 LENGTHS = os.path.join(paths.RESOURCES, "lengths")
+
+
+FOOT_NAMES = {"LSS": "dactyl", "LL": "spondee", "SL": "iamb", "LS": "trochee", "SSS": "tribrach",
+              "SSL": "anapaest", "SSSS": "proceleusmatic", "L": "half foot", "X": "half foot"}
+
+
+class Foot(NamedTuple):
+    """A foot of a scanned line, or a part of a lyric one: where it begins in the line and where the next one does (for the last,
+    where its last word ends), what it's called, and its syllables: where each one's vowel begins and ends, and its mark: –, ⏑,
+    or × for one that may be either."""
+    start: int
+    end: int
+    name: str
+    syllables: list[tuple[int, int, str]]
+
+
+def feet(text: str, sc: meter.Scansion) -> list[Foot]:
+    """A line's feet."""
+    metre, sylls = sc.metre, sc.syllables
+    last = len(sylls) - 1
+    groups: list[list[int]] = []
+    for k, syl in enumerate(sylls):
+        if not groups or (syl.first_in_slot and (metre.feet or syl.slot in metre.bars)):
+            groups.append([])
+        groups[-1].append(k)
+    out = []
+    for n, g in enumerate(groups):
+        if n + 1 < len(groups):
+            end = sylls[groups[n + 1][0]].onset
+        else:                               # to the end of the last word
+            end = sylls[g[-1]].end
+            while end < len(text) and (text[end].isalnum() or unicodedata.combining(text[end])):
+                end += 1
+        signs = ["X" if k == last or sylls[k].anceps else sylls[k].length for k in g]
+        pat = "".join(signs)
+        name = FOOT_NAMES.get(pat.replace("X", "L") if len(pat) > 1 else pat, "foot") if metre.feet else ""
+        out.append(Foot(sylls[g[0]].onset, end, name, [
+            (sylls[k].start, sylls[k].end, "×" if sign == "X" else meter.MARK[sign]) for k, sign in zip(g, signs)]))
+    return out
 
 
 @lru_cache(maxsize=None)

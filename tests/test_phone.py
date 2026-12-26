@@ -265,6 +265,22 @@ class BuildTest(Folder):
             self.assertEqual((len(its), its[:15]), (pack["size"], b"SQLite format 3"))
             self.assertNotEqual(its[18:20], b"\2\2", "a phone can't open a database with a write-ahead log")
 
+    def test_the_texts(self):
+        """Each comes in parts too, and is as the library has it (tests/test_phone_reading.py takes them in)."""
+        with open(os.path.join(self.out, "texts", "all.json"), encoding="utf-8") as f:
+            its = json.load(f)
+        self.assertEqual([(t["title"], t["about"], t["kind"], t["urn"], t["english"]) for t in its],
+                         [("Iliad", "Homer", "text", phone_data.ILIAD, True),
+                          ("Gallic War", "Caesar", "text", phone_data.GALLIC, True)])
+        for t in its:
+            data = b""
+            for part in t["parts"]:
+                with open(os.path.join(self.out, "texts", part["name"]), "rb") as f:
+                    data += gzip.decompress(f.read())
+            self.assertEqual((len(data), data[:15], hashlib.sha256(data).hexdigest().startswith(t["version"])),
+                             (t["size"], b"SQLite format 3", True), t["title"])
+            self.assertTrue(t["credit"] and t["license"] and t["link"].startswith("https://"))
+
     def test_only_what_may_be_passed_on(self):
         every = b""
         for pack in build_phone.PACKS:
@@ -301,6 +317,15 @@ class BuildTest(Folder):
         mods = build_phone.core_modules()
         self.assertIn("scriptorium.phone.asked", mods)
         self.assertEqual([m for m in mods if m.startswith(("scriptorium.ui", "scriptorium.tools"))], [])
+        for name in os.listdir(os.path.join(build_phone.ROOT, "scriptorium", "phone")):
+            if name.endswith(".py"):
+                self.assertIn(f"scriptorium.phone.{name[:-3]}".removesuffix(".__init__"), mods)
+
+    def test_meanings_without_what_is_none(self):
+        self.assertEqual(build_phone.meanings("ἀείδω", "Il.Parv, sing, crow, Smp, hoot"), "sing, crow, hoot")
+        self.assertEqual(build_phone.meanings("Φοινίκη", "Phoenicia"), "Phoenicia")
+        self.assertEqual(build_phone.meanings("νυμφαῖος", "of, sacred to the Nymphs"), "of, sacred to the Nymphs")
+        self.assertEqual(build_phone.meanings("ἅ", "Smp"), "Smp")            # (better that than nothing)
 
 
 @unittest.skipIf(IN_BROWSER, "it's built on a computer")
