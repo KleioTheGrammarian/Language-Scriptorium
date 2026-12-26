@@ -9,6 +9,7 @@ import re
 import sqlite3
 import zlib
 
+from maintenance.build_phone import PACKS
 from scriptorium.importing.writer import LibraryWriter
 from scriptorium.lang import grade
 from scriptorium.lang.languages import LANG_NAMES, bare, lang_of_urn, match_key
@@ -17,6 +18,7 @@ from scriptorium.lang.lemmafix import MORPH_VERSION
 from scriptorium.texts import profiles
 from scriptorium.texts.dictionaries import LATIN_ID_BASE
 from scriptorium.tools.build_lexicon import SCHEMA
+from tests import small_model
 
 GREEK = (
     ("ml", "μῆνις", "|ἡ", "wrath, anger", [["μῆνις", "h"], [", ἡ, ", ""], ["wrath", "tr"]]),
@@ -43,6 +45,8 @@ LATIN = (
     ("ls", "rex", "rēgis|", "a ruler, a king",
      [["rex", "h"], [" I. ", "n"], ["a ruler", "tr"], [" A. ", "n"], ["Lit.", "b"], [" (a). ", "n"], ["of a country", "tr"]]),
 )
+
+WITHOUT_MODELS = [p for p in PACKS if p.kind != "model"]       # (with one, the words of a text come out as chance has them: small_model.py)
 
 ILIAD, GALLIC = "urn:cts:greekLit:tlg0012.tlg001", "urn:cts:latinLit:phi0448.phi001"
 LINES = ("μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος", "οὐλομένην, ἣ μυρί’ Ἀχαιοῖς ἄλγε’ ἔθηκε,", "πολλὰς δ’ ἰφθίμους ψυχὰς Ἄϊδι προΐαψεν",
@@ -136,7 +140,9 @@ def catalogue(folder: str):
 
 
 def make(folder: str, texts: bool = True):
-    """The three files, library.db with two texts, and what there is to say of others."""
+    """The three files, library.db with two texts, and what there is to say of others; and the two models."""
+    for name in ("odycy", "latincy"):
+        small_model.make(os.path.join(folder, f"{name}.db"), name)
     for urn in TEXTS if texts else ():
         text(folder, urn)
     if texts:

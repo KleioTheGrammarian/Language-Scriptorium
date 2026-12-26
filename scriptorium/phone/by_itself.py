@@ -6,20 +6,23 @@ from __future__ import annotations
 import contextlib
 import os
 import sqlite3
+import sys
 from collections.abc import Generator, Iterator
 
 from scriptorium.importing import plain
-from scriptorium.importing.by_tables import Lookup, lemmatize_passages
+from scriptorium.importing.by_network import InPython, LatinCy, OdyCy
+from scriptorium.importing.by_tables import Lookup, lemmatizing
 from scriptorium.importing.levels import grade_work
 from scriptorium.importing.repositories import SOURCES
 from scriptorium.importing.tei import parsing_tei
 from scriptorium.importing.writer import LibraryWriter
 from scriptorium.lang import grade
 from scriptorium.lang.languages import LANG_NAMES, lang_of_urn
-from scriptorium.lang.latin_morph import LatinLemmatizer
+from scriptorium.lang.latin_morph import LatinInContext, LatinLemmatizer
 from scriptorium.lang.lemmafix import Headwords, Resolver
 from scriptorium.lang.parts import opened, there
 from scriptorium.phone.catalogue import Catalogue, catalogue_file
+from scriptorium.place import IN_BROWSER
 from scriptorium.texts import own
 from scriptorium.texts.passages import with_section
 
@@ -27,9 +30,43 @@ LETTERS = 900                                           # of a text, whose words
 SHOWN = 5                                               # passages of a text of your own that are shown before it's read
 
 
+class InBrowser:
+    """The network of a model, as the browser runs it (phone/network.js), for by_network.Model."""
+
+    def __init__(self):
+        import scriptorium_network
+        from pyodide.ffi import to_js
+        self.its, self.given = scriptorium_network.make(), to_js
+
+    def load(self, name: str, rows: int, columns: int, size: int, data: bytes, scale: bytes) -> None:
+        """Take one table."""
+        self.its.load(name, rows, columns, size, self.given(data), self.given(scale))
+
+    def ready(self, *its) -> None:
+        """That was all."""
+        self.its.ready(*its)
+
+    def words(self, *its: bytes) -> None:
+        """Take words that weren't known."""
+        self.its.words(*map(self.given, its))
+
+    def forget(self) -> None:
+        """Forget them all."""
+        self.its.forget()
+
+    def read(self, ids: bytes, start: int, end: int, wants: bytes) -> bytes:
+        """Read the words from one to another of some."""
+        return self.its.read(self.given(ids), start, end, self.given(wants)).to_bytes()
+
+
+def network():
+    """What runs a model's network here."""
+    return InBrowser() if IN_BROWSER and sys.modules.get("pyodide_js") else InPython()
+
+
 class GreekTables:
-    """What a phone reads Greek with: how often each spelling is which word, in the list of its texts, and the forms and the
-    dictionary beside it."""
+    """What a phone reads Greek with: OdyCy, if somebody has it there; and without it, how often each spelling is which word, in the
+    list of its texts. And the forms and the dictionary beside it."""
 
     def __init__(self):
         self.core: set[str] = set()                     # (the list that levels go by isn't on the phone)
@@ -44,19 +81,28 @@ class GreekTables:
         self.engine = Lookup(rows)
         yield
         by_key = {key: (lemma, pos, times) for key, (lemma, pos, _, times) in self.engine.keyed.items()}
+        if os.path.exists(path := os.path.join(folder, MODELS["grc"])):
+            self.engine = OdyCy(path, network())
+            yield
         words, lexicon = Headwords(), os.path.join(folder, "lexicon.db")
         yield from words.reading(lexicon)
         self.resolver = Resolver(lexicon, os.path.join(folder, "morph.db"), by_key, words)
 
 
 class LatinTables:
-    """What a phone reads Latin with: Whitaker's Words, with the dictionaries."""
+    """What a phone reads Latin with: Whitaker's Words, with the dictionaries, and with LatinCy, if somebody has it there."""
     resolver = None
 
     def reading(self, folder: str) -> Generator[None, None, None]:
         """Get them ready, in small steps."""
-        path = os.path.join(folder, "latin.db")
-        self.engine, self.core = LatinLemmatizer(path), set()
+        path, model = (os.path.join(folder, name) for name in ("latin.db", MODELS["la"]))
+        self.core = set()
+        if os.path.exists(model):
+            words = LatinInContext(path)
+            yield
+            self.engine = LatinCy(model, words, network())
+        else:
+            self.engine = LatinLemmatizer(path)
         yield
         if there(path):
             with contextlib.closing(opened(path)) as db:
@@ -64,6 +110,7 @@ class LatinTables:
 
 
 TABLES = {"grc": GreekTables, "la": LatinTables}
+MODELS = {"grc": "odycy.db", "la": "latincy.db"}        # the files of the two models, which are downloaded like dictionaries
 
 
 class ByItself:
@@ -96,7 +143,8 @@ class ByItself:
         if tables.core and not meta.get("grade_info"):  # (one of your own: these are short enough to have all at once)
             some, words = [], words
             for its in words:
-                some.append(its)
+                if its is not None:
+                    some.append(its)
                 yield
             meta["grade_info"], words = grade.dump(grade_work(passages, some, tables.core, lang)), some
             yield
@@ -109,15 +157,16 @@ class ByItself:
         return urn
 
     @staticmethod
-    def _words(tables, passages: list) -> Iterator[list]:
-        """The words of each passage, found as they're asked for: all of Livy's at once would be too much for a phone."""
+    def _words(tables, passages: list) -> Iterator[list | None]:
+        """The words of each passage, found as they're asked for: all of Livy's at once would be too much for a phone. None in
+        between, while a model is reading them."""
         at = 0
         while at < len(passages):
             end, size = at, 0
             while end < len(passages) and size < LETTERS:
                 size += len(passages[end][2])
                 end += 1
-            yield from lemmatize_passages(tables.engine, passages[at:end], tables.resolver)
+            yield from (yield from lemmatizing(tables.engine, passages[at:end], tables.resolver))
             at = end
 
     def where(self, urn: str) -> dict:

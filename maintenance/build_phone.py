@@ -102,6 +102,15 @@ PACKS = (
          "William Whitaker’s Words; Latin Core Vocabulary, Dickinson College Commentaries",
          "Free for any use; the vocabulary CC BY-SA",
          "https://github.com/mk270/whitakers-words"),
+    Pack("odycy", "grc", "odycy.db", "OdyCy",
+         "Reads each word of a Greek text in its sentence. With it, the texts that your phone reads by itself are read as well as the "
+         "ready-made ones.",
+         "Center for Humanities Computing, Aarhus University; made smaller for Scriptorium", "MIT",
+         "https://huggingface.co/chcaa/grc_odycy_joint_sm", "model"),
+    Pack("latincy", "la", "latincy.db", "LatinCy",
+         "Reads each word of a Latin text in its sentence. With it, the texts that your phone reads by itself are read as well as the "
+         "ready-made ones.",
+         "Patrick J. Burns; made smaller for Scriptorium", "MIT", "https://huggingface.co/latincy/la_core_web_md", "model"),
     Pack("catalogue-grc", "grc", "catalogue-grc.db", "List of Greek texts",
          "Every text there is, with how often each word comes in it, to say how much of it you’d know; and how often each spelling "
          "is which word, to read texts with that nobody has read for the phone.",
@@ -170,6 +179,9 @@ def make(pack: Pack, data: str, to: str):
     """A pack's file, from the dictionaries that a computer has built."""
     if pack.kind == "catalogue":
         _catalogue(pack, data, to)
+        return
+    if pack.kind == "model":                            # (maintenance/build_models.py has made it)
+        shutil.copyfile(os.path.join(data, pack.file), to)
         return
     source = os.path.join(data, {"morph.db": "morph.db"}.get(pack.file, "lexicon.db" if pack.lang == "grc" else "latin.db"))
     with _made_from(source, to) as db:
@@ -270,6 +282,8 @@ def dictionaries(data: str, to: str) -> list[dict]:
     out = []
     with tempfile.TemporaryDirectory() as tmp:
         for pack in PACKS:
+            if pack.kind == "model" and not os.path.exists(os.path.join(data, pack.file)):
+                continue
             path = os.path.join(tmp, pack.file)
             make(pack, data, path)
             out.append(packed(pack, path, to))

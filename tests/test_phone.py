@@ -24,6 +24,7 @@ from scriptorium.phone.senses import senses
 from scriptorium.texts import looking_up
 from tests import phone_data
 from tests.here import IN_BROWSER
+from tests.phone_data import WITHOUT_MODELS
 
 PAGES = build_phone.PHONE
 
@@ -52,7 +53,7 @@ class Folder(unittest.TestCase):
         os.makedirs(cls.data)
         os.makedirs(cls.packs)
         phone_data.make(cls.data)
-        for pack in build_phone.PACKS:
+        for pack in WITHOUT_MODELS:
             build_phone.make(pack, cls.data, os.path.join(cls.packs, pack.file))
 
     def phone(self, folder: str, *only: str) -> Phone:
@@ -60,7 +61,7 @@ class Folder(unittest.TestCase):
         if only:
             to = tempfile.mkdtemp(dir=self.packs)
             self.addCleanup(shutil.rmtree, to, True)
-            for pack in build_phone.PACKS:
+            for pack in WITHOUT_MODELS:
                 if pack.name in only:
                     shutil.copy(os.path.join(folder, pack.file), to)
             folder = to
@@ -263,7 +264,7 @@ class BuildTest(Folder):
                 its += gzip.decompress(data)
             shipped = [os.path.join(build_phone.ROOT, "resources", name) for name, x in build_phone.SHIPPED.items()
                        if x.name == pack["name"]]
-            with open(shipped[0] if shipped else os.path.join(self.packs, pack["file"]), "rb") as f:
+            with open(shipped[0] if shipped else os.path.join(self.data if pack["kind"] == "model" else self.packs, pack["file"]), "rb") as f:
                 self.assertEqual(its, f.read(), pack["name"])
             self.assertEqual((len(its), its[:15]), (pack["size"], b"SQLite format 3"))
             self.assertNotEqual(its[18:20], b"\2\2", "a phone can't open a database with a write-ahead log")
@@ -312,7 +313,7 @@ class BuildTest(Folder):
 
     def test_only_what_may_be_passed_on(self):
         every = b""
-        for pack in build_phone.PACKS:
+        for pack in WITHOUT_MODELS:
             with open(os.path.join(self.packs, pack.file), "rb") as f:
                 every += f.read()
         self.assertNotIn(b"nobody may pass on", every)

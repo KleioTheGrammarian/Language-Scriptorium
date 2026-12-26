@@ -20,6 +20,7 @@ from scriptorium.phone.asked import BOTH, CARDS, FORMS, LETTERS, LIBRARY, READIN
 from scriptorium.phone.cards import Cards
 from tests import phone_data
 from tests.here import IN_BROWSER
+from tests.phone_data import WITHOUT_MODELS
 
 PNG = b"\x89PNG\r\n\x1a\nnot much of a picture"
 
@@ -34,7 +35,7 @@ class PhoneTest(unittest.TestCase):
         os.makedirs(cls.packs)
         os.makedirs(data)
         phone_data.make(data)
-        for pack in build_phone.PACKS:
+        for pack in WITHOUT_MODELS:
             build_phone.make(pack, data, os.path.join(cls.packs, pack.file))
 
     def setUp(self):
@@ -490,7 +491,7 @@ class NamesTest(unittest.TestCase):
                 texts[os.path.basename(path)] = f.read()
         shared = {name for text in texts.values() for name in re.findall(r"^export (?:async )?(?:function|const) (\w+)", text, re.M)}
         for file, text in texts.items():
-            code = re.sub(r"//.*|/\*.*?\*/|'(?:[^'\\\n]|\\.)*'", "", text)
+            code = re.sub(r"//.*|/\*[\s\S]*?\*/|'(?:[^'\\\n]|\\.)*'", "", text)
             # what's imported, or made in the file itself: by name, as what a function is given, or as a method
             there = {x for its in re.findall(r"^import \{([^}]*)\}", text, re.M) for x in re.findall(r"\w+", its)}
             for made in (r"\b(?:const|let|function)\s+(\w+)", r"[({,]\s*(\w+)\s*(?=[,)}=:])", r"(?:^|[{,])\s*(?:static |async )*(\w+)(?=\(.*\) \{)"):

@@ -77,8 +77,10 @@ class LibraryWriter:
         forms: Counter = Counter()
         n_tokens = 0
         rows = []
-        words, told = word_re(lang_of_urn(urn)), 0
-        for seq, ((cite, kind, text), toks) in enumerate(zip(passages, tokens)):
+        words, told, tokens = word_re(lang_of_urn(urn)), 0, iter(tokens)
+        for seq, (cite, kind, text) in enumerate(passages):
+            while (toks := next(tokens, ())) is None:       # (they're still being read)
+                yield
             if in_parts and n_tokens - told >= WORDS:
                 told = n_tokens
                 db.commit()                                 # (headwords and parses that no text has yet do no harm)

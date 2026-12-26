@@ -2,6 +2,7 @@
 // {id, ok} or {id, no: what went wrong}. What it isn't waiting for comes without an id: {pack: how a download is getting on}, and
 // {elsewhere: true} when another window has taken the files over.
 import { Dropbox } from './dropbox.js';
+import { Network } from './network.js';
 import { Files } from './files.js';
 import { Folder, choose, chosen } from './folder.js';
 import { mount } from './mount.js';
@@ -52,6 +53,7 @@ async function python() {
   const { loadPyodide } = await import(PYODIDE + 'pyodide.mjs');
   const [its, core] = await Promise.all([loadPyodide({ indexURL: PYODIDE }), fetch('core.zip').then(r => r.arrayBuffer())]);
   its.unpackArchive(core, 'zip', { extractDir: '/app' });
+  its.registerJsModule('scriptorium_network', { make: () => new Network() });
   its.runPython("import os, sys; os.chdir('/app'); sys.path.insert(0, '/app'); sys.dont_write_bytecode = True");
   return its;
 }

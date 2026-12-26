@@ -580,6 +580,38 @@ export const tests = {
     await click('Train', () => $('[data-tab=train]'));
   },
 
+  async 'a model reads the words of a text in their sentence'() {
+    await click('More', () => $('[data-tab=more]'));
+    await click('Dictionaries', () => button('Dictionaries'));
+    await click('OdyCy', () => $('[data-pack=odycy] button.primary'));
+    await until('it is there', () => /On your phone/.test($('[data-pack=odycy]').innerText));
+    await click('Read', () => $('[data-tab=read]'));
+    await click('add a text', () => button('Add your own'));
+    (await until('the field', () => $('#o-text'))).value = 'τοῦ λόγου ἵππος ἔχει.';
+    $('#o-text').dispatchEvent(new Event('input'));
+    await until('what comes of it', () => /1 paragraph/.test(said()));
+    $('#o-title').value = 'With a model';
+    await click('read it in', () => button('Read it in'));
+    await click('read it', () => $('h1')?.innerText === 'With a model' && $('.actions button.primary')?.innerText === 'Read' && $('.actions button.primary'));
+    await until('its words', () => all('.w').length === 4);
+    all('.w')[0].click();
+    await until('its headword', () => /from ὁ/.test($('.sheet').innerText));      // (as the model's own table has it)
+    $('.sheet [aria-label=Close]').click();
+    await pause(200);
+    await click('leave', () => $('[aria-label="Close the text"]'));
+    await click('delete it', () => button('Delete it for good'));
+    await click('really', () => button('Really delete?'));
+    await click('Read', () => $('h1')?.innerText !== 'With a model' && $('[data-tab=read]'));
+    await click('the Iliad again', () => $('[aria-label="About Iliad"]') && !/With a model/.test(said()) && $('.mine .places'));
+    await click('and out of it', () => $('.w') && $('[aria-label="Close the text"]'));
+    await until('the texts', () => $('.mine'));
+    await click('More', () => $('[data-tab=more]'));
+    await click('Dictionaries', () => button('Dictionaries'));
+    await click('delete it', () => $('[data-pack=odycy] button[aria-label^=Delete]'));
+    await click('really', () => button('Really delete?'));
+    await until('it is gone', () => /Download/.test($('[data-pack=odycy]').innerText));
+  },
+
   async 'the first weeks'() {
     await click('Train', () => $('[data-tab=train]'));
     await click('First weeks', () => button('First weeks'));
