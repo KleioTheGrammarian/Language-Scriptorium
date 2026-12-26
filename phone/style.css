@@ -257,6 +257,7 @@ main ul + .actions { margin-top: 1rem; }
 .near { margin: 0 0 1rem; } .near .tick { padding: 0; }
 .part .tick input { flex: none; }
 form .choice { margin: 0 0 .9rem; }
+.first { margin: 0 0 1rem; }
 .relatives { font-size: 1.15rem; line-height: 1.9; } .relatives .plain { min-height: 0; padding: .1rem .35rem .1rem 0; font: 400 1.15rem/1.5 var(--serif); }
 .answers .use { grid-template-columns: 1fr auto; }
 .begin { font: 1.1rem/1.6 var(--serif); margin: .4rem 0 1.2rem; padding-left: .8rem; border-left: 4px solid var(--line); } .begin p { margin: 0 0 .2rem; }

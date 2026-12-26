@@ -59,7 +59,7 @@ export function places({ urn, p, s }) {
     if (!app.ready || begun) return;
     begun = true;
     const its = await results(found, () => true, told => asking('places', { urn, p, s }, told));
-    if (its) fill(more, el('button', { onclick: () => app.go({ at: 'uses', word: its.said }) }, 'Its family, and how it’s used'));
+    if (its) fill(more, el('button.first', { onclick: () => app.go({ at: 'uses', word: its.said }) }, 'Its family, and how it’s used'));
     app.settled();
   };
   again();
