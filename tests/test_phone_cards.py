@@ -16,7 +16,8 @@ from scriptorium.core import backups
 from scriptorium.core.scheduler import CardState
 from scriptorium.core.store import Store
 from scriptorium.phone import cards as phone_cards
-from scriptorium.phone.asked import BOTH, CARDS, FORMS, LETTERS, LIBRARY, READING, SCANSION, SEARCH, SENTENCES, TEXTS, TOGETHER, USES, WEEKS, WRITING, Phone
+from scriptorium.phone.asked import (BOTH, CARDS, FORMS, GRAPHS, LETTERS, LIBRARY, NOTES, READING, SCANSION, SEARCH, SENTENCES, TEXTS,
+                                     TOGETHER, USES, WEEKS, WRITING, Phone)
 from scriptorium.phone.cards import Cards
 from tests import phone_data
 from tests.here import IN_BROWSER
@@ -502,7 +503,8 @@ class NamesTest(unittest.TestCase):
     @unittest.skipIf(IN_BROWSER, "the pages are read where they're written")
     def test_the_pages_ask_only_what_there_is(self):
         folder = build_phone.PHONE
-        known = {*CARDS, *TEXTS, *LIBRARY, *READING, *SEARCH, *USES, *TOGETHER, *LETTERS, *FORMS, *SENTENCES, *SCANSION, *BOTH, *WEEKS, *WRITING} | {"start", "came", "typed", "english", "entry"}
+        known = {*CARDS, *TEXTS, *LIBRARY, *READING, *SEARCH, *USES, *TOGETHER, *LETTERS, *FORMS, *SENTENCES, *SCANSION, *BOTH, *WEEKS, *WRITING,
+                 *NOTES, *GRAPHS} | {"start", "came", "typed", "english", "entry"}
         for name in os.listdir(folder):
             if name.endswith(".js") and name != "worker.js":
                 with open(os.path.join(folder, name), encoding="utf-8") as f:

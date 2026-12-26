@@ -17,6 +17,8 @@ import { weeks } from './weeks.js';
 import { write, writing } from './write.js';
 import { alike, beside, bible, both, half, models, pairs, verse } from './both.js';
 import { letters, quiz } from './letters.js';
+import { graph } from './graph.js';
+import { note, notes, notetrash, writenote } from './notes.js';
 import { reminders, tellAhead } from './reminders.js';
 import { goOn, read, saved } from './texts.js';
 import { cameBack, together, twice } from './together.js';
@@ -25,16 +27,15 @@ import { entry, find, lately } from './words.js';
 
 const TABS = { today: 'Today', read: 'Read', train: 'Train', notes: 'Notes', more: 'More' };
 const PAGES = {
-  today, read, reader, saved, library, texts: library, authors, works, set, text, learn, search, places, uses, rare, own, together, twice, reminders, letters, quiz, forms, forming, sentences, sentence, translated, scansion, scanning, both, pairs, verse, half, beside, models, bible, alike, weeks, writing, write, train, notes: () => soon('notes'), more, find, entry, packs, looks, about, review, deck, card, stats, catchup, rules, copies,
-};
-const SOON = {
-  notes: ['Notes', 'Your notes and graphs will be here.'],
+  today, read, reader, saved, library, texts: library, authors, works, set, text, learn, search, places, uses, rare, own, together, twice, reminders, letters, quiz, forms, forming, sentences, sentence, translated, scansion, scanning, both, pairs, verse, half, beside, models, bible, alike, weeks, writing, write, train, notes, note, writenote, notetrash, graph, more, find, entry, packs, looks, about, review, deck, card, stats, catchup, rules, copies,
 };
 const AFTER_STEP = ['today', 'train', 'read', 'deck', 'stats', 'saved'];       // pages that show what another device may have changed
+const OF_NOTES = ['notes', 'note', 'writenote', 'notetrash', 'graph'];         // and those that show its notes
 const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
 const ownWindow = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const page = document.getElementById('page'), tabs = document.getElementById('tabs'), status = document.getElementById('status');
 let now = null, again = null, watching = [], install = null, touched = false;
+let leaving = null, soon = 0;                          // what the page does as it's left, or put away; when what was written goes to the other devices
 let onTop = null, returning = false;                   // what closes the thing that's on top of the page; whether the way back is being taken for it
 
 /** What the pages share. */
@@ -86,6 +87,8 @@ export const app = {
   passed: '',                                          // such a text, till its page has it
   /** Cards have been answered in its pop-ups. */
   answered(day) { app.day = day; if (AFTER_STEP.includes(now.at)) redraw(); keepStep(); },
+  /** A note or a graph was changed: it goes to the other devices when nothing more has been for a while. */
+  wrote() { clearTimeout(soon); soon = setTimeout(keepStep, 15e3); },
   get retry() { return app.day?.retry ?? 15; },
   /** Draw this page again, as something it shows has changed. */
   again() { redraw(); },
@@ -107,12 +110,13 @@ function keepPlace() { if (now) { now.y = scrollY; history.replaceState(now, '')
 /** Draw a page. `back`: somebody has come back to it, and wants to see it rather than type in it. */
 function show(state, back = false) {
   if (now?.at === 'review' && state.at !== 'review') setTimeout(() => { keepStep(); tellAhead(); }, 500);
+  leaving?.();
   now = state;
   onTop = null;
   watching = [];
   document.body.classList.remove('typing');
   const its = (PAGES[state.at] ?? today)(state);
-  again = its.again;
+  [again, leaving] = [its.again, its.leave];
   document.body.classList.toggle('whole', !!its.whole);
   fill(page, its.page);
   document.title = its.title === 'Scriptorium' ? its.title : `${its.title} · Scriptorium`;
@@ -169,13 +173,8 @@ function today() {
     out.push(el('div.card', {}, el('h2', {}, 'Learn words with cards'), el('p', {}, 'Start with the commonest ones, or bring your cards from the computer.'),
       el('button', { onclick: () => tab('train') }, 'Begin')));
   }
-  if (app.ready && !none) out.push(el('p.small', {}, 'The phone app is still being built. Notes come next.'));
+  if (app.ready && !none) out.push(el('p.small', {}, 'The phone app is new. It’s being tried out before it’s finished.'));
   return { title: 'Scriptorium', page: out };
-}
-
-function soon(name) {
-  const [title, about] = SOON[name];
-  return { title, page: [app.top(title, false), el('p.lead', {}, about), el('p.small', {}, 'This part isn’t built yet. On your computer you have it already.')] };
 }
 
 // ---------------------------------------------------------------- the beginning
@@ -254,13 +253,18 @@ async function start(take = false) {
   }
 }
 
-listen(({ pack: its, here, elsewhere, texts, gone, reading, catalogue, step, cards }) => {
+listen(({ pack: its, here, elsewhere, texts, gone, reading, catalogue, step, cards, notes: came, twice }) => {
   if (step) {
     const was = app.step;
     app.step = step;
     if (now.at === 'today' && (was.older !== step.older || was.lost !== step.lost || was.barred !== step.barred)) redraw();
   }
   if (cards) { tellAhead(); app.dayNow().then(() => { if (AFTER_STEP.includes(now.at)) redraw(); }, () => {}); }
+  if (came) {
+    if (OF_NOTES.includes(now.at)) redraw();
+    const [both] = twice, name = path => path.split('/').at(-1).replace(/\.\w+$/, '');
+    if (both) app.say(`“${name(both[0])}” was changed on ${both[2]} too, before the two were put together. Both are kept, the other one as “${name(both[1])}”.`, el('button', { onclick: () => app.say('') }, 'Close'));
+  }
   if (gone) app.gone(texts);
   if (reading) app.readings.set(reading.urn, reading);
   if (texts !== undefined) app.readings.delete(texts);
@@ -284,9 +288,9 @@ addEventListener('popstate', () => {
   }
   show(history.state ?? { at: 'today', tab: 'today', deep: 0 }, true);
 });
-addEventListener('pagehide', keepPlace);
+addEventListener('pagehide', () => { keepPlace(); leaving?.(); });
 document.addEventListener('visibilitychange', () => {        // (what's been done goes to the computer as the app is put away)
-  if (document.visibilityState === 'hidden') { keepStep(); tellAhead(); } else if (Date.now() - stepped > STEP) setTimeout(keepStep, 1000);
+  if (document.visibilityState === 'hidden') { leaving?.(); keepStep(); tellAhead(); } else if (Date.now() - stepped > STEP) setTimeout(keepStep, 1000);
 });
 setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - stepped > STEP) keepStep(); }, 30e3);
 addEventListener('online', () => setTimeout(keepStep, 2000));

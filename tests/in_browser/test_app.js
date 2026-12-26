@@ -263,6 +263,164 @@ export const tests = {
     same(/isn’t in step/.test(said()), false);
   },
 
+  async 'notes come from the computer, and are read'() {
+    await click('Notes', () => $('[data-tab=notes]'));
+    await until('that there are none', () => /Write down what you want to keep/.test(said()) && button('New note'));
+    await desk('write', { path: 'Epic.canvas', text: JSON.stringify({ nodes: [{ id: 'a', type: 'text', x: 0, y: 0, width: 260, height: 60, text: 'Epic poets, and ὁ λόγος' },
+      { id: 'b', type: 'file', x: 0, y: 200, width: 400, height: 320, file: 'Homer/Iliad.md' }], edges: [{ id: 'e', fromNode: 'a', toNode: 'b', label: 'the first' }] }) });
+    await desk('write', { path: 'Homer/Iliad.md', text: '# Iliad\n\nIt’s about **ὁ λόγος** of [[Nobody]].\n- [ ] read it\n- [ ] and again\n\n#homer' });
+    await desk('round');
+    await click('More', () => $('[data-tab=more]'));
+    await click('Phone and computer', () => button('Phone and computer'));
+    await stepped();
+    await click('Notes', () => $('[data-tab=notes]'));
+    await until('all that came', () => all('.list .n-name').map(x => x.innerText).join() === 'Homer,Epic');
+    await click('the folder', () => button('Homer'));
+    await click('the note', () => all('.list button').find(b => /^Iliad/.test(b.innerText)));
+    await until('it, once with its name', () => $('.m strong') && /It’s about/.test(said()) && said().match(/Iliad/g).length === 1);
+    await click('a box to tick', () => all('.m input')[1]);
+    await until('that it is ticked', () => all('.m input').map(x => x.checked).join() === 'false,true' && $('.m-done'));
+    $('.m strong [lang=grc]').scrollIntoView({ block: 'center', behavior: 'instant' });
+    const r = $('.m strong [lang=grc]').getBoundingClientRect();
+    $('.m strong [lang=grc]').dispatchEvent(new frame.contentWindow.MouseEvent('click', { bubbles: true, clientX: r.right - 6, clientY: r.top + r.height / 2 }));
+    await until('the word', () => /λόγος/.test($('.sheet .r-form')?.innerText) && button('Dictionary'));
+    await click('its entry', () => button('Dictionary'));
+    await until('it', () => $('.sheet .entry'));
+    frame.contentWindow.history.back();
+    await until('that the sheet is closed', () => $('.sheet').hidden && $('.m strong'));
+    await click('a tag', () => $('.m .m-tag'));
+    await until('what has it', () => $('input[type=search]').value === '#homer' && all('.list button').length === 1);
+  },
+
+  async 'one is written, and is on the computer’s graph'() {
+    await click('Notes', () => $('[data-tab=notes]'));
+    await find('');
+    await click('a new one', () => button('New note'));
+    await until('its name', () => $('.sheet input'));
+    $('.sheet input').value = 'Vergil';
+    await click('write it', () => button('Write it'));
+    const area = await until('the page to write on', () => $('.n-text:not(:disabled)')), put = (text, how = 'insertText') => { area.setRangeText(text, area.selectionStart, area.selectionEnd, 'end'); area.dispatchEvent(new frame.contentWindow.InputEvent('input', { inputType: how, bubbles: true })); };
+    put('- arma');
+    put('\n', 'insertLineBreak');
+    await until('the next item', () => area.value === '- arma\n- ');
+    put('virumque\n\nAfter [[ili');
+    await click('the note to link to', () => all('.n-links button').find(b => b.innerText.trim() === 'Iliad'));
+    same(area.value, '- arma\n- virumque\n\nAfter [[Iliad]]');
+    area.setSelectionRange(2, 6);
+    await click('bold', () => $('[aria-label=Bold]'));
+    await until('it', () => area.value.startsWith('- **arma**\n'));
+    await until('that it is saved', () => $('.writes [role=status]').innerText === 'Saved');
+    area.setSelectionRange(area.value.length, area.value.length);
+    put(' cano');
+    frame.contentWindow.history.back();                // (what isn't saved yet is, as somebody leaves)
+    await until('the list', () => button('New note'));
+    await click('it', () => all('.list button').find(b => /^Vergil/.test(b.innerText)));
+    await until('all of it', () => $('.m strong')?.innerText === 'arma' && /After Iliad cano/.test(said()));
+    await click('on a graph', () => button('Put it on a graph'));
+    await click('which', () => all('.sheet .menu button').find(b => b.innerText.trim() === 'Epic'));
+    await click('there', () => button('Go there'));
+    await until('three boxes, one chosen', () => all('.g-box').length === 3 && $('.g-note.on .g-head')?.innerText === 'Vergil');
+    await click('back', () => $('.graph .r-top [aria-label=Back]'));
+    await click('More', () => !$('.graph') && $('.m') && $('[data-tab=more]'));
+    await click('Phone and computer', () => button('Phone and computer'));
+    await stepped();
+    await desk('round');
+    const its = await desk('notes');
+    same(its['Vergil.md'], '- **arma**\n- virumque\n\nAfter [[Iliad]] cano');
+    same(JSON.parse(its['Epic.canvas']).nodes.map(n => n.file ?? n.text), ['Epic poets, and ὁ λόγος', 'Homer/Iliad.md', 'Vergil.md']);
+    same(/\[ \] read it\n- \[x\] and again/.test(its['Homer/Iliad.md']), true);
+  },
+
+  async 'a graph is gone about in, and changed'() {
+    await click('Notes', () => $('[data-tab=notes]'));
+    await click('it', () => all('.list button').find(b => /^Epic/.test(b.innerText)));
+    await until('it', () => all('.g-box').length === 3 && all('.g-lines g').length === 1);
+    const { PointerEvent } = frame.contentWindow, view = $('.g-view'), k = () => +$('.g-world').dataset.k;
+    view.setPointerCapture = () => {};
+    const finger = (type, x, y, on = view, id = 1) => on.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+    const middle = node => { const r = node.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+    const tap = node => { finger('pointerdown', ...middle(node), node); finger('pointerup', ...middle(node)); };
+    await click('all of it', () => $('[aria-label="See all of it"]'));
+    await pause(400);
+    const far = k();
+    finger('pointerdown', 150, 400); finger('pointerdown', 250, 400, view, 2);
+    finger('pointermove', 100, 400); finger('pointermove', 300, 400, view, 2);
+    finger('pointerup', 100, 400); finger('pointerup', 300, 400, view, 2);
+    same(Math.abs(k() / far - 2) < .01, true, `${far} ${k()}`);
+    await click('all of it', () => $('[aria-label="See all of it"]'));
+    await until('that', () => Math.abs(k() - far) < .001);
+    const text = () => all('.g-text')[0], was = text().style.left;
+    tap(text());
+    await until('what is in it', () => /Epic poets/.test($('.sheet .m')?.innerText) && button('Change') && text().classList.contains('on'));
+    const [x, y] = middle(text()), line = $('.g-lines path').getAttribute('d');
+    finger('pointerdown', x, y, text());
+    for (const by of [10, 20, 30]) finger('pointermove', x + by, y);
+    await until('that the line follows', () => $('.g-lines path').getAttribute('d') !== line);
+    finger('pointerup', x + 30, y);
+    await until('that it is there', () => text().style.left !== was && !text().style.transform);
+    same(Math.abs(parseFloat(text().style.left) - 30 / k()) <= 1, true, `${text().style.left} at ${k()}`);
+    await click('change it', () => button('Change'));
+    await until('its text', () => $('.sheet textarea')?.value === 'Epic poets, and ὁ λόγος');
+    $('.sheet textarea').value = 'Poets\n- of Greece\n- of Rome\n- and others\n- and more\n- and still more';
+    await click('that', () => button('Change it'));
+    await until('it', () => /and still more/.test(text().innerText) && parseFloat(text().style.height) > 100 && $('.sheet').hidden);
+    tap(text());
+    await click('a line from it', () => button('Draw a line'));
+    await until('which', () => /Tap the box/.test($('.g-told').innerText));
+    tap(all('.g-note')[1]);
+    await until('it', () => all('.g-lines g').length === 2 && $('.sheet input') && button('Write it'));
+    $('.sheet input').value = 'and he';
+    await click('what it says', () => button('Write it'));
+    await until('that', () => all('.g-label').map(x => x.innerText || x.textContent).sort().join() === 'and he,the first');
+    await click('one more', () => $('[aria-label="Put something on it"]'));
+    await click('a heading', () => all('.sheet .menu button').find(b => b.innerText.trim() === 'A heading'));
+    $('.sheet input').value = 'The epic';
+    await click('there', () => button('Put it there'));
+    await until('it, chosen', () => $('.g-heading.on')?.innerText === 'The epic');
+    await click('undo', () => $('[aria-label=Undo]:not(:disabled)'));
+    await until('that it is gone', () => !$('.g-heading'));
+    tap(all('.g-note')[0]);
+    await click('take it off', () => button('Take it off'));
+    await until('that it is', () => all('.g-box').length === 2 && all('.g-lines g').length === 1 && /The note is still in its folder/.test($('.g-told').innerText));
+    // it's what its file says, and comes back so
+    await click('back', () => $('.graph .r-top [aria-label=Back]'));
+    await click('it', () => !$('.graph') && all('.list button').find(b => /^Epic/.test(b.innerText)));
+    await until('the same', () => all('.g-box').length === 2 && all('.g-label').length === 1 && /of Rome/.test(text().textContent));
+    await click('back', () => $('.graph .r-top [aria-label=Back]'));
+    await until('the list', () => !$('.graph') && button('New note'));
+  },
+
+  async 'a note changed on both is there twice, and one deleted can be put back'() {
+    await click('it', () => all('.list button').find(b => /^Vergil/.test(b.innerText)));
+    await click('write in it', () => button('Write in it'));
+    const area = await until('it', () => $('.n-text:not(:disabled)'));
+    area.value = 'mine';
+    area.dispatchEvent(new Event('input'));
+    await desk('write', { path: 'Vergil.md', text: 'from the desk' });
+    await desk('round');
+    await click('done', () => button('Done'));
+    await until('it', () => $('.m')?.innerText.trim() === 'mine');
+    await click('More', () => $('[data-tab=more]'));
+    await click('Phone and computer', () => button('Phone and computer'));
+    await stepped();
+    await until('that it is said', () => /“Vergil” was changed on (Desk|Phone) too.*Both are kept/.test($('#status').innerText));
+    await click('close', () => $('#status button'));
+    await click('Notes', () => $('[data-tab=notes]'));
+    const both = () => all('.list button').filter(b => /^Vergil/.test(b.innerText));
+    await until('two', () => both().length === 2);
+    both().find(b => /\(/.test(b.innerText)).click();
+    await click('more', () => $('.m .m-p') && $('.top [aria-label=More]'));
+    await click('delete it', () => button('Delete it'));
+    await until('one', () => both().length === 1 && /is in the trash/.test($('#status').innerText));
+    await click('the trash', () => button('In the trash: 1'));
+    await click('put it back', () => button('Put it back'));
+    await until('that nothing is in it', () => /There’s nothing in it/.test(said()));
+    await click('back', () => $('[aria-label=Back]'));
+    await until('two again', () => both().length === 2);
+    await click('close', () => $('#status button'));
+    await click('Today', () => $('[data-tab=today]'));
+  },
+
   async 'an answer goes there when the reviewing is over'() {
     await desk('asked');
     await click('review', () => $('.duty button.primary'));

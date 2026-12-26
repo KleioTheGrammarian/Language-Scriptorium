@@ -72,7 +72,7 @@ WRITING = ("writing_choices", "begin_writing", "next_writing", "say_writing")
 # your notes (of Notes), and the graphs of them (of Graphs)
 NOTES = ("notes_in", "find_notes", "note_tags", "note_folders", "note", "note_text", "note_save", "note_tick", "note_shown", "note_make",
          "note_missing", "folder_make", "note_rename", "note_move", "note_delete", "note_trash", "note_restore", "empty_notes_trash",
-         "note_line", "note_links", "word_in_note")
+         "notes_copy", "notes_bring", "note_line", "note_format", "note_links", "word_in_note")
 GRAPHS = ("graph", "graph_words", "graph_add", "graph_write", "graph_carried", "graph_follow", "graph_move", "graph_connect", "graph_delete",
           "graph_undo", "note_on_graph")
 

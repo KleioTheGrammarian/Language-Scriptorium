@@ -4,8 +4,10 @@ as a computer's. The pages themselves are tested in a browser (tests/in_browser/
 Run with:  python -m unittest tests.test_phone_notes -v """
 import json
 import os
+import shutil
 import sys
 import unittest
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -203,12 +205,83 @@ class WritingTest(Case):
         for name in ("Homer/Iliad.md", "Iliad.md", "The Iliad.md", "Odyssey.md"):
             self.write(name, "")
         self.ask("notes_in")
-        its = self.ask("note_links", begun="ili", at="x.md")
+        its = self.ask("note_links", typed="ili", at="x.md")
         self.assertEqual([(x["name"], x["write"]) for x in its],
                          [("Iliad", "Homer/Iliad"), ("Iliad", "Iliad"), ("The Iliad", "The Iliad")])
 
+    def test_marks_put_on_and_taken_off(self):
+        def its(how, text, a, b):
+            got = self.ask("note_format", text=text, a=a, b=b, how=how)
+            return got["text"], got["text"][got["a"]:got["b"]]
+        self.assertEqual(its("bold", "one two", 4, 7), ("one **two**", "two"))
+        self.assertEqual(its("bold", "one **two**", 6, 9), ("one two", "two"))
+        self.assertEqual(its("tasks", "one\ntwo", 0, 7), ("- [ ] one\n- [ ] two", "- [ ] one\n- [ ] two"))
+        self.assertEqual(its("list", "- one", 5, 5), ("one", ""))
+        self.assertEqual(self.ask("note_format", text="Title", a=2, b=2, how="heading"), {"text": "# Title", "a": 4, "b": 4})
+
     def test_a_word_of_it(self):
-        self.assertEqual(self.ask("word_in_note", form="μῆνιν"), {"form": "μῆνιν", "lang": "grc", "heads": [{"head": "μῆνιν", "gloss": ""}]})
+        self.assertEqual(self.ask("word_in_note", form="μῆνιν"),
+                         {"form": "μῆνιν", "lang": "grc", "heads": [{"head": "μῆνιν", "gloss": ""}]})
+
+
+class CopyTest(Case):
+    """All of them in a zip, and back."""
+
+    def zipped(self) -> str:
+        its = self.ask("notes_copy")
+        self.assertRegex(its["name"], r"^Scriptorium notes \d{4}-\d\d-\d\d\.zip$")
+        return os.path.join(self.phone.folder, its["path"])
+
+    def opened(self, path: str) -> dict:
+        shutil.copy(path, os.path.join(self.phone.folder, "came-notes.zip"))
+        return self.ask("notes_bring")
+
+    def test_there_and_back(self):
+        self.write("Homer/Iliad.md", "μῆνιν")
+        text, ink = drawn(Node("a", TEXT, 0, 0, 10, 10, "x"), strokes=[Stroke("s", 1, 1, (0, 0, 2, 10, 0, 2))])
+        self.write("Map.canvas", text)
+        self.write("Map.ink", ink)
+        self.write("Pictures/p.png", "png")
+        self.ask("note_make", name="gone")
+        self.ask("note_delete", path="gone.md")
+        path = self.zipped()
+        self.assertEqual(self.opened(path), {"new": 0, "same": 3})
+        self.write("Homer/Iliad.md", "something else")
+        self.write("Map.ink", "")
+        self.assertEqual(self.opened(path), {"new": 2, "same": 1})
+        its = ("Homer/Iliad.md", "Homer/Iliad 2.md", "Map.canvas", "Map 2.canvas", "Map 2.ink")
+        self.assertEqual([self.text(p) for p in its], ["something else", "μῆνιν", text, text, ink])
+        self.assertIn("Homer/Iliad 2.md", [x["path"] for x in self.ask("find_notes", text="μηνιν")])
+
+    def test_what_isn_t_one(self):
+        path = os.path.join(self.dir, "its.zip")
+        with open(path, "wb") as f:
+            f.write(b"hello")
+        with self.assertRaisesRegex(RuntimeError, "isn’t a zip"):
+            self.opened(path)
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("run.exe", "x")
+        with self.assertRaisesRegex(RuntimeError, "no notes"):
+            self.opened(path)
+
+    def test_nothing_goes_anywhere_else(self):
+        path = os.path.join(self.dir, "its.zip")
+        with zipfile.ZipFile(path, "w") as z:
+            for name in ("../up.md", "/abs.md", "C:/c.md", "a/../../b.md", ".obsidian/x.md", "notes\\\\..\\\\y.md", "good.md",
+                         "run.bat", " z.md"):
+                z.writestr(name, "x")
+        before = {os.path.join(d, f) for d, _, fs in os.walk(self.dir) for f in fs}
+        self.assertEqual(self.opened(path), {"new": 1, "same": 0})
+        news = {os.path.join(d, f) for d, _, fs in os.walk(self.dir) for f in fs} - before
+        self.assertEqual({os.path.relpath(p, self.phone.folder) for p in news} - {"notes.db"}, {os.path.join("notes", "good.md")})
+
+    def test_the_folder_itself_zipped(self):
+        path = os.path.join(self.dir, "its.zip")
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("notes/a.md", "x")
+            z.writestr("notes/Homer/b.md", "y")
+        self.assertEqual(self.opened(path), {"new": 2, "same": 0})
+        self.assertEqual([x["name"] for x in self.ask("notes_in")["inside"]], ["Homer", "a"])
 
 
 class GraphTest(Case):
@@ -230,20 +303,23 @@ class GraphTest(Case):
     def test_what_s_on_it(self):
         self.write("Homer.md", "# Homer\n" + "A long line of a note. " * 30 + "\n\nand another" * 40)
         self.write("p.png", "")
-        self.write("small.canvas", drawn(Node("p", TEXT, 0, 0, 10, 10), Node("q", TEXT, 50, 0, 10, 20), edges=[Edge("e", "p", "q")])[0])
+        self.write("small.canvas", drawn(Node("p", TEXT, 0, 0, 10, 10), Node("q", TEXT, 50, 0, 10, 20),
+                                         edges=[Edge("e", "p", "q")])[0])
         its = self.graph(
             Node("n", NOTE, 0, 0, 400, 320, "Homer.md"), Node("gone", NOTE, 500, 0, 400, 320, "Nobody.md", color="2"),
-            Node("t", TEXT, 0, 400, 260, 60, "Question\n\n---\n\nanswer", cover=True), Node("h", "heading", 0, -90, 420, 60, "Epic"),
+            Node("t", TEXT, 0, 400, 260, 60, "Question\n\n---\n\nanswer", cover=True),
+            Node("h", "heading", 0, -90, 420, 60, "Epic"),
             Node("f", FRAME, -20, -120, 1000, 800, "Frame"), Node("a", APP, 0, 900, 300, 200, "**λόγος** word", title="An entry",
                                                                   of={"kind": "entry", "id": 5}),
             Node("p", "file", 500, 900, 300, 200, "p.png"), Node("s", "file", 900, 900, 300, 200, "small.canvas"),
             Node("w", "web", 0, 1200, 280, 76, "https://x.org/a"), Node("k", "pad", 400, 1200, 280, 76, "ruled"),
             edges=[Edge("e1", "n", "t", label="asks", line="dashed", color="4"), Edge("e2", "t", "a", a_word=("Question", 0))],
-            strokes=[Stroke("s1", 5, 6, (0, 0, 2, 10, 0, 2, 20, 5, 1.5)), Stroke("s2", 1, 1, (0, 0, 2, 10, 0, 2), pad="k", nib="broad")])
+            strokes=[Stroke("s1", 5, 6, (0, 0, 2, 10, 0, 2, 20, 5, 1.5)),
+                     Stroke("s2", 1, 1, (0, 0, 2, 10, 0, 2), pad="k", nib="broad")])
         by = {n["id"]: n for n in its["nodes"]}
         self.assertEqual({i: n["kind"] for i, n in by.items()}, {
-            "n": "note", "gone": "note", "t": "text", "h": "heading", "f": "frame", "a": "app", "p": "picture", "s": "graph", "w": "web",
-            "k": "pad"})
+            "n": "note", "gone": "note", "t": "text", "h": "heading", "f": "frame", "a": "app", "p": "picture", "s": "graph",
+            "w": "web", "k": "pad"})
         self.assertEqual((by["n"]["title"], by["n"]["path"], by["n"]["more"]), ("Homer", "Homer.md", True))
         self.assertLess(len(by["n"]["blocks"]), 20)     # (no more of a long note than there's room for)
         self.assertEqual((by["gone"]["gone"], by["gone"]["color"], by["gone"]["title"]), (True, "2", "Nobody"))
@@ -252,7 +328,8 @@ class GraphTest(Case):
         self.assertEqual((by["p"]["path"], by["s"]["round"], len(by["s"]["boxes"]), len(by["s"]["between"])),
                          ("notes/p.png", [0, 0, 60, 20], 2, 1))
         e1, e2 = its["lines"]
-        self.assertEqual((e1["label"], e1["dash"], e1["color"], e1["arrows"], len(e1["curve"])), ("asks", "dashed", "4", [False, True], 8))
+        self.assertEqual((e1["label"], e1["dash"], e1["color"], e1["arrows"], len(e1["curve"])),
+                         ("asks", "dashed", "4", [False, True], 8))
         self.assertEqual((e1["curve"][:2], e1["curve"][6:]), ([200, 320], [130, 400]))
         self.assertEqual(e2["words"], [["Question", 0], []])
         self.assertEqual([(s["id"], s["pad"], s["way"][0], "ends" in s, "edge" in s) for s in its["ink"]],
@@ -298,7 +375,8 @@ class GraphTest(Case):
         self.assertEqual(set(self.there().nodes), {"a", new, note})
 
     def test_a_frame_goes_with_what_s_in_it(self):
-        self.graph(Node("f", FRAME, 0, 0, 400, 300, "F"), Node("a", TEXT, 10, 10, 100, 40, "in it"), Node("b", TEXT, 500, 10, 100, 40, "out"),
+        self.graph(Node("f", FRAME, 0, 0, 400, 300, "F"), Node("a", TEXT, 10, 10, 100, 40, "in it"),
+                   Node("b", TEXT, 500, 10, 100, 40, "out"),
                    strokes=[Stroke("s", 50, 100, (0, 0, 2, 10, 0, 2)), Stroke("t", 550, 100, (0, 0, 2, 10, 0, 2))])
         self.assertEqual(self.ask("graph_carried", id="f"), ["a", "f", "s"])
         its = self.ask("graph_move", id="f", by=[100, 0])

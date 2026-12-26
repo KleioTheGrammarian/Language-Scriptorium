@@ -8,10 +8,11 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
+import time
 from collections.abc import Generator
 
 from scriptorium.lang.languages import LANG_NAMES, lang_of
-from scriptorium.notebook.editing import next_line
+from scriptorium.notebook.editing import begun, heading, next_line, wrapped
 from scriptorium.notebook.files import (GRAPH, NOTE, Entry, NameProblem, Notebook, Page, clean_name, ending, is_graph,
                                         join, parent, title)
 from scriptorium.notebook.graph import Graph
@@ -22,11 +23,14 @@ from scriptorium.notebook.references import References
 from scriptorium.notebook.words import by_script, headwords, is_latin
 from scriptorium.phone.cards import on_day
 from scriptorium.phone.catalogue import Catalogue
+from scriptorium.phone.notes_zip import unzipping, zipping
 
 KEPT = "notes.db"                                       # what the notes say, for searching (notebook/index.py)
+CAME, MADE = "came-notes.zip", "made-notes.zip"         # a zip of notes that somebody has opened, and one that's been made
 LATELY = 6                                              # notes at the top of the list that were changed last
 BEGINNING = 160                                         # letters of a note that a list shows
 MOST_WORDS = 6                                          # headwords that a word in a note may have
+WRAPS = {"bold": "**", "italic": "*", "marked": "=="}
 
 
 class Notes:
@@ -90,7 +94,8 @@ class Notes:
                 inside.append(self._folder(e, its) if e.folder else self._row(e))
                 yield
         files = sorted((e for e in its if not e.folder), key=lambda e: -e.stamp[0])
-        return {"folder": folder, "inside": inside, "notes": sum(not e.graph for e in files), "graphs": sum(e.graph for e in files),
+        graphs = sum(e.graph for e in files)
+        return {"folder": folder, "inside": inside, "notes": len(files) - graphs, "graphs": graphs,
                 "lately": [self._row(e) for e in files[:LATELY]] if not folder and len(files) > LATELY else [],
                 "trash": len(self.book.trashed()) if not folder else 0}
 
@@ -240,15 +245,44 @@ class Notes:
         """Delete what's in the trash for good."""
         self.book.empty_trash()
 
+    # ------------------------------------------------------------ a copy to keep elsewhere
+    def notes_copy(self) -> Generator[None, None, dict]:
+        """Make a zip of all the notes: what it's called, where it is, and how many files are in it."""
+        n = yield from zipping(self.book, os.path.join(self.folder, MADE))
+        return {"name": f"Scriptorium notes {time.strftime('%Y-%m-%d')}.zip", "path": MADE, "files": n}
+
+    def notes_bring(self) -> Generator[None, None, dict]:
+        """Bring in the notes of a zip that somebody has opened: how many are "new", and how many are the "same" as here."""
+        path = os.path.join(self.folder, CAME)
+        try:
+            its = yield from unzipping(self.book, path)
+        finally:
+            os.remove(path)
+        self.came()
+        self.touched = True
+        return its
+
     # ------------------------------------------------------------ while you write
     def note_line(self, line: str) -> str | None:
         """What the line after this one begins with: the next item of its list. None if this one is an empty item: then the list
         is over, and what's on the line goes."""
         return next_line(line)
 
-    def note_links(self, begun: str, at: str = "", graphs: bool = False) -> list[dict]:
+    def note_format(self, text: str, a: int, b: int, how: str) -> dict:
+        """These lines, with what's marked in them, from `a` to `b`, made "bold", "italic" or "marked", or the lines a "heading",
+        a "list", "numbers", "tasks" or a "quote", or what they were if they're that already: the text, and where the marked
+        part is."""
+        if how in WRAPS:
+            x, y, its, a, b = wrapped(text, a, b, WRAPS[how])
+            return {"text": text[:x] + its + text[y:], "a": a, "b": b}
+        lines = text.split("\n")
+        now = "\n".join([heading(line) for line in lines] if how == "heading" else begun(lines, how))
+        end = max(0, len(now) - (len(text) - b))
+        return {"text": now, "a": end if a == b else 0, "b": end}
+
+    def note_links(self, typed: str, at: str = "", graphs: bool = False) -> list[dict]:
         """The notes, or graphs, to offer for a link, by what's been typed of the name: with what to write."""
-        return [{**self._named(p), "write": self.index.link_to(p, at)} for p in self.index.named(begun, 12, at, graphs)]
+        return [{**self._named(p), "write": self.index.link_to(p, at)} for p in self.index.named(typed, 12, at, graphs)]
 
     # ------------------------------------------------------------ what's drawn
     def picture(self, target: str, at: str) -> str | None:
@@ -299,8 +333,8 @@ class Notes:
         return out
 
     def _text(self, runs: list[Run], at: str, plain: bool = False) -> list:
-        """The text of a block: [a stretch of it, …], each {"t": the words, "s": its style, "lang": if it's Greek or Latin}, or for
-        a link {"to": where it leads, "in": its stretches}."""
+        """The text of a block: [a stretch of it, …], each {"t": the words, "s": its style, "lang": if it's Greek or Latin}, or
+        for a link {"to": where it leads, "in": its stretches}."""
         out: list[dict] = []
         for n, line in enumerate(lines_of(runs)):
             if n:

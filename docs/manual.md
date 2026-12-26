@@ -2159,7 +2159,7 @@ until you update the other.
 that it names there (Dropbox → Apps) as the folder on your computer. On Android it can also use a folder on the phone, if another
 app, such as Syncthing, keeps that the same on both. Or do it by hand, without an account. **Open a file from your
 phone…** takes in a file that the app has made, and **Save a file for it…** makes one that you open in the app. Your notes and graphs
-don't go to the phone yet.
+go along too, but for files of more than 20 MB among them.
 
 **After putting a backup back** (see [Backups](#backups)), Settings asks which you want: **Bring it up to date**, so
 that what you did since comes back from the folder, or **Go back everywhere**, on the other computer too.

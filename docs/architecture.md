@@ -36,7 +36,7 @@ Inside `scriptorium/`:
 | `tools/` | The programs run in the background: each has a `main()` | `lang`, `core`, `texts`, `grammar`, `importing`, `scripting` |
 | `jobs/` | Starting those programs from the app, setting a language up, and asking GitHub for a newer version | `lang` |
 | `ui/` | Every window and page | all of the above but `tools` |
-| `phone/` | What the phone app's screens ask of the rest ([phone.md](phone.md)) | `lang`, `texts`, `core`, `forms`, `grammar`, `speech`, `importing`, `production` |
+| `phone/` | What the phone app's screens ask of the rest ([phone.md](phone.md)) | `lang`, `texts`, `core`, `forms`, `grammar`, `speech`, `importing`, `production`, `notebook` |
 
 At the top are `start.py` (chooses the theme, then starts the app), `app.py` (puts it all together),
 `paths.py` (where files go), `upstream.py` (which version of the dictionaries is downloaded), `place.py` (what the place it
@@ -323,7 +323,7 @@ can all see. Each writes only in its own folder there, so nothing can be saved o
   file is only sent once. If one version has seen the other it takes its place; if neither has, both are kept, under two
   names. Every step first checks that the file on the disk is still as it was read, and everything is sent before anything is
   changed. `tests/test_notes_in_step.py` has made-up computers do the same as those below.
-- `core/sync_file.py` puts one computer's part of the folder in a file, to be carried over. The phone app does the same rounds, with a
+- `core/sync_file.py` puts one computer's part of the folder in a file, notes and all, to be carried over. The phone app does the same rounds, with a
   folder of its own (`phone/together.py`, and see [phone.md](phone.md#in-step-with-a-computer)).
 - `ui/in_step.py` does the rounds: reading and joining in a thread, on copies in memory, and changing the real files in the
   main thread, only if nothing in them has changed meanwhile.

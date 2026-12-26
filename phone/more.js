@@ -16,7 +16,7 @@ export function more() {
       place('rules', 'cards', 'Cards', 'New ones a day, typed answers, how much to remember'),
       inAndroid() && place('reminders', 'bell', 'Pop-ups and reminders', 'Cards that come by themselves, and a word when some are due'),
       place('together', 'together', 'Phone and computer', 'Your cards, answers and marks the same on both'),
-      place('copies', 'copy', 'Copies of your cards', 'Keep one safe, or open one from your computer'),
+      place('copies', 'copy', 'Copies of your cards and notes', 'Keep one safe, or open one from your computer'),
       place('looks', 'brush', 'Appearance', 'Dark or light, and how large the text is'),
       place('about', 'about', 'About Scriptorium', 'Whose work is in it, and which version this is'))],
   };

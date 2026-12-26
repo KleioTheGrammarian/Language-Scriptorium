@@ -1,5 +1,5 @@
-"""A graph on the phone: the same .canvas files as on a computer (notebook/graph.py). The phone looks at one, goes about in it, and
-makes simple changes: a text, a heading or a note more, a line, a box in another place. phone/graph.js draws it.
+"""A graph on the phone: the same .canvas files as on a computer (notebook/graph.py). The phone looks at one, goes about in it,
+and makes simple changes: a text, a heading or a note more, a line, a box in another place. phone/graph.js draws it.
 
 What a node shows of something of the app's (a passage, an entry, a quiz) is worked out on a computer. The file keeps a copy of
 that, and the copy is what the phone shows. A node that the phone doesn't know stays in the file as it is."""
@@ -18,7 +18,7 @@ from scriptorium.notebook.layout import BIG, SIZES, UNIT
 from scriptorium.phone.notes import Notes
 
 NOTE_SIZE, HEADING_SIZE = (400, 320), (420, SIZES[BIG] * UNIT * 1.5)        # units, of what's new, as on a computer
-LETTER, LINE = 7.4, 22                                  # about how wide a letter is, and how high a line, to guess what fits in a box
+LETTER, LINE = 7.4, 22                                  # about how wide a letter is, and how high a line: what fits in a box
 HEAD = 30                                               # the height of a box's title
 
 
@@ -75,7 +75,8 @@ class Graphs:
     def _node(self, n: Node) -> Generator[None, None, dict]:
         """One node: {"id", "kind", its place, and what's in it}."""
         kind = "picture" if n.picture else "graph" if n.nested else n.kind
-        out = {"id": n.id, "kind": kind, "x": n.x, "y": n.y, "w": n.w, "h": n.h, "scale": n.scale, "color": n.color, "title": n.title}
+        out = {"id": n.id, "kind": kind, "x": n.x, "y": n.y, "w": n.w, "h": n.h, "scale": n.scale, "color": n.color,
+               "title": n.title}
         if n.kind == NOTE:
             out |= {"title": title(n.text), "path": n.text}
             try:
@@ -97,7 +98,8 @@ class Graphs:
         """The blocks that a box has room for, or a little more; `more`, if that isn't all."""
         blocks, high, across = [], 0.0, max(1.0, (n.w / n.scale - 24) / LETTER)
         all_ = yield from self.notes.blocks(text, at)
-        if n.kind == TEXT and n.cover and (cut := next((k for k, b in enumerate(all_) if b["k"] == "rule" and k), None)) is not None:
+        cut = next((k for k, b in enumerate(all_) if b["k"] == "rule" and k), 0) if n.kind == TEXT and n.cover else 0
+        if cut:
             return {"blocks": all_[:cut], "covered": True}
         for b in all_:
             if high > n.h / n.scale:
@@ -122,15 +124,15 @@ class Graphs:
                 "between": [between(g.nodes[e.a].box, g.nodes[e.b].box)[0] for e in g.edges.values()]}
 
     def _line(self, e: Edge, moved: Collection[str] = (), by: Point = (0, 0)) -> dict:
-        """A line: its curve, where its words go, and how it looks. moved: the nodes that are being moved just now, and how far."""
+        """A line: its curve, where its words go, and how it looks. moved: the nodes that are being moved now, and how far."""
         g = self._graph
         a, b = g.nodes[e.a], g.nodes[e.b]
         words = self._words.get(e.id, (None, None))
         boxes, words = ([shifted(box, by) if box and i in moved else box for i, box in zip((e.a, e.b), its)]
                         for its in ((a.box, b.box), words))
         its, _ = between(*boxes, (e.a_side, e.b_side), tuple(words))
-        out = {"id": e.id, "a": e.a, "b": e.b, "curve": its, "at": on_curve(its, .5), "scale": min(a.scale, b.scale), "color": e.color,
-               "arrows": [e.a_arrow, e.b_arrow], "label": e.label, "dash": e.line}
+        out = {"id": e.id, "a": e.a, "b": e.b, "curve": its, "at": on_curve(its, .5), "scale": min(a.scale, b.scale),
+               "color": e.color, "arrows": [e.a_arrow, e.b_arrow], "label": e.label, "dash": e.line}
         return out | ({"words": [list(e.a_word), list(e.b_word)]} if e.a_word or e.b_word else {})
 
     def _strokes(self) -> list[dict]:
@@ -148,8 +150,8 @@ class Graphs:
         return out | ({"edge": edge(p[2])[2]} if s.nib else {"ends": [[*p[:2], p[2] / 2], [*p[-3:-1], p[-1] / 2]]})
 
     def graph_words(self, places: dict[str, list]) -> list[dict]:
-        """The page has found where the words are that some lines are from: {a line: [the box of the one, of the other]}. The lines
-        as they go then."""
+        """The page has found where the words are that some lines are from: {a line: [the box of the one, of the other]}. The
+        lines as they go then."""
         self._words |= {i: tuple(tuple(box) if box else None for box in its) for i, its in places.items()}
         return [self._line(self._graph.edges[i]) for i in places if i in self._graph.edges]
 
@@ -186,9 +188,10 @@ class Graphs:
         if saved.other:                                 # (another device's, which is kept beside it)
             self.notes.came()
 
-    def graph_add(self, kind: str, near: list[float], text: str = "", size: list[float] | None = None) -> Generator[None, None, dict]:
-        """Put something on it: a "text", a "heading", a "frame", an address ("web"), or a "note" or "graph" by its path. It goes where
-        somebody is looking (`near`: a place of the plane), or as near as there's room. `new` is its id."""
+    def graph_add(self, kind: str, near: list[float], text: str = "", size: list[float] | None = None
+                  ) -> Generator[None, None, dict]:
+        """Put something on it: a "text", a "heading", a "frame", an address ("web"), or a "note" or "graph" by its path. It goes
+        where somebody is looking (`near`: a place of the plane), or as near as there's room. `new` is its id."""
         kind = FILE if kind == "graph" else kind
         w, h = size or (HEADING_SIZE if kind == HEADING else NOTE_SIZE)
         n = Node(new_id(), kind, 0, 0, w, h, text)

@@ -184,10 +184,10 @@ function text(runs, lang, first) {
 }
 
 /** The word under a finger, if it's Greek or Latin, with the place where it stands. */
-function under(x, y) {
+export function under(x, y) {
   const at = document.caretPositionFromPoint?.(x, y) ?? document.caretRangeFromPoint?.(x, y), node = at?.offsetNode ?? at?.startContainer;
   if (node?.nodeType !== Node.TEXT_NODE) return null;
-  const offset = at.offset ?? at.startOffset, its = node.parentElement, latin = LATIN.has(its.classList[0]) || its.matches('.h[lang=la]');
+  const offset = at.offset ?? at.startOffset, its = node.parentElement, latin = LATIN.has(its.classList[0]) || its.matches('.h[lang=la], .m-la, .m-la *');
   for (const m of node.data.matchAll(latin ? LATIN_WORD : GREEK_WORD)) {
     if (offset < m.index || offset > m.index + m[0].length) continue;
     const range = new Range();
@@ -198,10 +198,15 @@ function under(x, y) {
   return null;
 }
 
+/** Have a word stand out for a moment. */
+export function shine(range) {
+  if (window.Highlight) { CSS.highlights.set('tapped', new Highlight(range)); setTimeout(() => CSS.highlights.delete('tapped'), 600); }
+}
+
 function tapped(e) {
   if (!getSelection().isCollapsed) return;             // (somebody is marking some of it, to copy)
   const its = under(e.clientX, e.clientY);
   if (!its || its.text.length < 2) return;
-  if (window.Highlight) { CSS.highlights.set('tapped', new Highlight(its.range)); setTimeout(() => CSS.highlights.delete('tapped'), 600); }
+  shine(its.range);
   app.go({ at: 'entry', word: its.text });
 }

@@ -3,7 +3,7 @@
 One app for iPhones and Android: a website of plain files, which the phone keeps and then needs no internet for. Its pages are new
 (`phone/`). What they show comes from the same core as on the computer, which runs in the phone's browser, in
 [Pyodide](https://pyodide.org). It's being built in stages. So far it has the dictionaries,
-your cards, the Library and a reader, and the exercises, and it can be kept in step with a computer. Notes are still to come.
+your cards, the Library and a reader, the exercises, and your notes and graphs, and it can be kept in step with a computer.
 
 ## Build it and try it
 
@@ -44,6 +44,8 @@ counts too: with it and without it are two addresses.
 | `uses.js` | A word's family, how your texts use it, and a text's rare words |
 | `practice.js` | The list of the exercises, and what they share: a round of questions on the whole screen |
 | `weeks.js`, `sentences.js`, `forms.js`, `scan.js`, `letters.js`, `write.js`, `both.js` | Each of them: the first weeks, whole sentences, forms, scansion, the letters, writing, Greek and Latin together |
+| `notes.js`, `graph.js` | The list of your notes, reading and writing one, the trash; a graph |
+| `markdown.js`, `sheet.js` | The text of a note, drawn; menus and questions that come up from below |
 | `review.js`, `cards.js`, `copies.js` | Reviewing; the decks, a card, statistics, catching up and settings; copies of the cards |
 | `reminders.js` | What the page says to the [Android app](../android/README.md) around it, and the page about reminders |
 | `together.js` | The page about keeping in step with a computer |
@@ -159,6 +161,24 @@ a module for each, which only says in JSON what a page is to show: `practice.py`
   wrong with a sentence of your own, is only on the computer so far.
 - Greek and Latin together is only shown to somebody who studies both, and the first weeks to somebody who's new to a language.
 
+## Notes and graphs
+
+The same Markdown files and `.canvas` files as on a computer, in the folder `notes` among the phone's own. The files, their index,
+Markdown and the sums of a graph are `scriptorium/notebook/`'s. `phone/notes.py` and `phone/graphs.py` turn a note or a graph into plain lists of what's
+to be drawn, and the pages only draw them.
+
+- **A note** is saved about a second after the last letter, and when somebody leaves the page or puts the app away. If another device's
+  version came meanwhile, that's kept beside it, as on a computer. The marks for bold, lists and so on, and what a new line begins
+  with, are `notebook/editing.py`'s.
+- **A graph** is drawn in the units of the file, one to a pixel, and the whole plane is moved and made larger with one CSS transform.
+  Boxes that are out of sight aren't laid out (`content-visibility`). From so far that its letters couldn't be read, a box shows only what
+  it's called. How the lines go is `between()` in `notebook/arrange.py`, for the computer too; the page only says where the words are
+  that a line is from.
+- **What a box shows of the app's own things**, such as a passage or a quiz, is worked out on a computer. The file keeps a copy, and
+  that's what the phone shows. A kind of box that the phone doesn't know stays in the file as it is.
+- On a graph the phone can put a text, a heading or a note, draw lines, move things, change what they say and take them off, and undo that.
+  Writing by hand, frames, actions and scripts are left to the computer; handwriting is shown.
+
 ## In step with a computer
 
 The phone is one more of the computers that `core/sync.py` keeps the same ([how](architecture.md#two-computers-in-step)). The folder
@@ -174,18 +194,21 @@ does. What's left is to have the others' parts come into that folder, and the ph
 - **A folder on the phone** (`phone/folder.js`), which another app keeps the same as on the computer. The browser lets a page into a
   folder that somebody has chosen, on Android from Chrome 132 on, and may want to be asked again the next time.
 
+After the cards come your notes and graphs (`notebook/in_step.py`), in the same round: a list, `notes.list`, and the files it names, in
+`notes/`. A file among them that's larger than 20 MB stays where it is, by any of the three ways.
+
 What the last two rest on (`shared.js`):
 
-- The index of a part names all its pieces, and always goes last, both ways. Whatever is broken off, no index names something that
-  isn't there, and the next time only what's missing is sent or brought. `tests/in_browser/test_dropbox.js` breaks it off at every
+- The index of a part names all its pieces, and the list of notes its files, and each always goes after them, both ways. Whatever is
+  broken off, neither names something that isn't there, and the next time only what's missing is sent or brought. `tests/in_browser/test_dropbox.js` breaks it off at every
   single request, and `test_folder.js` at every step.
 - After the first time it asks Dropbox one thing, what has changed since, so looking costs next to nothing.
 - Signing in is Dropbox's own page, which comes back to the app's address with a code (OAuth with PKCE, so there's no secret in the
   app). Where that doesn't come back into the app, Dropbox shows the code and it's copied. The key that the phone gets for it is in the
   phone's storage, `dropbox.json`, and isn't in any copy of the cards.
 
-A round is done when the app is opened and put away, after reviewing, and every five minutes while it's open, but never while cards
-are being answered.
+A round is done when the app is opened and put away, after reviewing, a quarter of a minute after a note was written, and every five
+minutes while it's open, but never while cards are being answered.
 
 **To have it at another address**, or as an app of your own: at <https://www.dropbox.com/developers/apps> make an app with *Scoped
 access* and *App folder*. Under *Permissions* tick `files.metadata.read`, `files.content.read` and `files.content.write`. Under
@@ -212,6 +235,6 @@ What the pages ask and what's built; the storage, and the whole app used in a br
 phone's storage:
 
     python -m unittest tests.test_phone tests.test_phone_cards tests.test_phone_reading tests.test_phone_library tests.test_phone_together
-    python -m unittest tests.test_phone_practice tests.test_by_network
+    python -m unittest tests.test_phone_practice tests.test_phone_notes tests.test_by_network
     python -m tests.in_browser files app dropbox folder network
     python -m tests.in_browser --stored

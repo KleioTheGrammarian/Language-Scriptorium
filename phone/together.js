@@ -8,7 +8,7 @@ import { coming, get, sure } from './packs.js';
 import { el, fill, kept, langOf, size } from './parts.js';
 import { ask, send } from './python.js';
 
-const COUNTS = { cards: 'Cards', answers: 'Answers', notes: 'Highlights', quotes: 'Quotes', cutouts: 'Cutouts', texts: 'Texts of your own' };
+const COUNTS = { cards: 'Cards', answers: 'Answers', notes: 'Highlights', quotes: 'Quotes', cutouts: 'Cutouts', texts: 'Texts of your own', papers: 'Notes and graphs' };
 const KINDS = { cards: 'Card', notes: 'Note on a text', written: 'Written in Production', translations: 'Your translation',
   pages: 'Manuscript page you typed', cutouts: 'Cutout’s name', own: 'Text of your own' };
 const CAME = 'came.zip';
@@ -189,7 +189,7 @@ export function together() {
         el('p.small', {}, 'Everything stays as it is, here and on your computer.')));
     } else {
       const name = el('input', { type: 'text', id: 't-name', value: its.name, autocomplete: 'off', maxlength: 40, onchange: async () => { its = await ask('step_name', { name: name.value }); name.value = its.name; } });
-      out.push(el('p.lead', {}, 'If you use Scriptorium on your computer too, both can have the same cards and answers, highlights, quotes and texts of your own. What you do on one is added on the other.'),
+      out.push(el('p.lead', {}, 'If you use Scriptorium on your computer too, both can have the same cards and answers, highlights, quotes, notes and graphs, and texts of your own. What you do on one is added on the other.'),
         el('div.field', {}, el('label', { for: 't-name' }, 'What this phone is to be called there'), name), look && joining(),
         connected ? el('p.small', {}, 'Dropbox is connected. ', disconnect('.plain')) : app.step.folder ? itsFolder() : [can && dropbox(), folder()], files(!!look?.others.length));
     }
