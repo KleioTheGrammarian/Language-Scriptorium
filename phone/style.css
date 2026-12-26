@@ -217,7 +217,7 @@ input::placeholder { font-family: var(--sans); font-size: 1rem; color: var(--mut
 .r-said { margin: .2rem 0 .8rem; }
 .r-said[data-level]::before { content: ''; display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; margin-right: .5em; background: var(--c, var(--text)); }
 [data-level="0"] { --c: var(--l0); } [data-level="1"] { --c: var(--l1); } [data-level="2"] { --c: var(--l2); } [data-level="3"] { --c: var(--l3); }
-.r-more { margin-top: 1rem; }
+.r-more { margin-top: 1rem; } .r-more h2 { margin: 1.2rem 0 .2rem; } .r-more [aria-pressed=true] { color: var(--link); }
 .sheet .row { gap: .45rem; } .sheet .row > button { padding-inline: .8rem; }
 .swatches { display: flex; }
 .swatch { min-height: 2.75rem; width: 2.6rem; padding: 0; background: none; display: grid; place-items: center; }

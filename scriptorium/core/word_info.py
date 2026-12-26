@@ -10,7 +10,7 @@ from scriptorium.core.vocab import LEVEL_NAMES, Vocab, parse_unit
 from scriptorium.lang.parses import case_of, word_class
 from scriptorium.texts import names
 from scriptorium.texts.dictionaries import Lexicon
-from scriptorium.texts.parsed import Parsed
+from scriptorium.texts.parsed import Parsed, as_was
 
 
 def token_info(vocab: Vocab, lex: Lexicon, parsed: Parsed, urn: str, passages, pidx: int, token) -> dict:
@@ -70,3 +70,20 @@ def card_status(store: Store, vocab: Vocab, info: dict, ids: list[int], lvl: int
         when = "due now" if gap <= 0 else f"next review in {scheduler.format_gap(gap)}"
     more = f" (+{len(ids) - 1} more)" if len(ids) > 1 else ""
     return f"{LEVEL_NAMES[lvl]} · {deck}{more} · {when}"
+
+
+def choose_parse(store: Store, parsed: Parsed, urn: str, info: dict, parse: tuple[str, str] | None, here: bool = True) -> None:
+    """Say what form a word is in, (part of speech, features): for this one word, or wherever its form was read the same way. With
+    no parse, the choice there is is taken back, and it's as it was read."""
+    keys, at = (info["form_key"], info["key"]), {"urn": urn, "seq": info["seq"], "start": info["start"]}
+    was = tuple(parsed.before(info["form"], info["lid"], info["mid"], urn, info["seq"], info["start"])[2:4])
+    if info["parse_fixed"] == "here":
+        store.set_parse_fix(*keys, None, **at)
+    elif info["parse_fixed"] and not (parse and here):          # (it stays for the other places, if this is only for one)
+        store.set_parse_fix(*keys, None, as_was(*was))
+    if parse is None:
+        return
+    if here and (parse != was or (*keys, *was) in parsed.fixes.parses):
+        store.set_parse_fix(*keys, parse, **at)
+    elif not here and parse != was:
+        store.set_parse_fix(*keys, parse, as_was(*was))

@@ -221,6 +221,24 @@ class WordTest(ReadingTest):
         self.assertEqual(self.store.lemma_fixes(), [])
 
 
+    def test_another_form(self):
+        its = self.ask("forms", urn=ILIAD, p=1, s=0)
+        self.assertEqual((its["now"], its["fixed"]), ("noun · accusative feminine singular", ""))
+        self.assertEqual([c["said"] for c in its["can_be"]], ["noun · accusative feminine singular"])
+        nominative = {"pos": "NOUN", "feats": "Case=Nom|Gender=Fem|Number=Sing"}
+        self.ask("choose_form", urn=ILIAD, p=1, s=0, **nominative)
+        self.assertEqual([(self.word(p)["parse"], self.pieces(self.page(), p)[0][1]) for p in (1, 8)],
+                         [("noun · nominative feminine singular", "L0 Nom NOUN"), ("noun · accusative feminine singular", "L0 Acc NOUN")])
+        its = self.ask("forms", urn=ILIAD, p=1, s=0)
+        self.assertEqual((its["read"], its["fixed"]), ("noun · accusative feminine singular", "here"))
+        self.ask("choose_form", urn=ILIAD, p=1, s=0)
+        self.assertEqual(self.store.parse_fixes(), [])
+        self.ask("choose_form", urn=ILIAD, p=1, s=0, everywhere=True, **nominative)
+        self.assertEqual([self.word(p)["parse"] for p in (1, 8)], ["noun · nominative feminine singular"] * 2)
+        self.ask("choose_form", urn=ILIAD, p=8, s=0)
+        self.assertEqual([self.word(p)["parse"] for p in (1, 8)], ["noun · accusative feminine singular"] * 2)
+
+
 class MarksTest(ReadingTest):
     def setUp(self):
         super().setUp()

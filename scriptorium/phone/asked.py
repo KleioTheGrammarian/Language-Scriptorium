@@ -20,8 +20,8 @@ CARDS = ("today", "next", "answer", "undo", "check", "decks", "starters", "begin
          "copies", "copy", "look_into", "go_back", "daily_copy")
 
 # and about texts, of Reading
-TEXTS = ("shelf", "take_in", "remove", "known", "page", "stay", "colors", "word", "add_word", "headwords", "choose", "mark",
-         "change_mark", "unmark", "quote", "saved", "forget_saved", "place_of", "contents", "go", "find_in", "leave",
+TEXTS = ("shelf", "take_in", "remove", "known", "page", "stay", "colors", "word", "add_word", "headwords", "choose", "forms",
+         "choose_form", "mark", "change_mark", "unmark", "quote", "saved", "forget_saved", "place_of", "contents", "go", "find_in", "leave",
          "finish", "translation", "pick_translation")
 
 

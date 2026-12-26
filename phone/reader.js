@@ -281,7 +281,7 @@ export function reader(state) {
       el('button.plain', { onclick: e => doing(e.target, async () => { await ask('unmark', { mark: its.mark.id }); await refresh(); await tap(its.p, its.s); }) }, 'Take it off')),
     el('div.row', {}, its.can && el('button.primary', { onclick: e => doing(e.target, add) }, 'Add a card'), its.card > 0 && el('button', { onclick: () => app.go({ at: 'card', card: its.card }) }, 'Its card'),
       el('button', { onclick: high(box => into(box, its.head)) }, 'Dictionary'), page.translated && el('button', { onclick: high(passage) }, 'In English'),
-      el('button', { onclick: high(others) }, 'Wrong word?'), swatches(color => doing(sheet.querySelector('.swatches'), () => colour(color)), its.mark?.color)), more);
+      el('button', { onclick: high(others) }, 'Not right?'), swatches(color => doing(sheet.querySelector('.swatches'), () => colour(color)), its.mark?.color)), more);
   }
 
   const swatches = (then, now) => el('span.swatches', { role: 'group', 'aria-label': 'Highlight' }, Object.entries(COLORS).map(([c, name]) =>
@@ -296,17 +296,20 @@ export function reader(state) {
     } catch (e) { fill(more, app.trouble(e)); }
   }
 
-  /** What else the word could be, if it was read wrong. */
+  /** What else the word could be, if it was read wrong: a form of another word, or another form of this one. */
   async function others(more) {
-    const { p, s } = here, its = await ask('headwords', { urn: page.urn, p, s });
-    const only = el('input', { type: 'checkbox' }), choose = (lemma, pos) => async () => {
-      await ask('choose', { urn: page.urn, p, s, lemma, pos, here: only.checked });
-      await refresh();
-      await tap(p, s);
-    };
-    fill(more, el('p.small', {}, `It was read as a form of ${its.read}. What is it?`), el('ul.list', {}, its.can_be.map(c => el('li', {}, el('button', { 'aria-pressed': String(c.lemma === its.now), onclick: e => doing(e.currentTarget, choose(c.lemma, c.pos)) },
-      el('div.word', { lang: langOf(c.lemma) }, c.lemma), el('div.small', {}, c.gloss))))), !its.can_be.length && el('p', {}, 'The tables of forms know nothing else for it.'),
-    el('label.tick', {}, only, 'Only for this word here'), its.fixed && el('button', { onclick: e => doing(e.target, choose('', '')) }, `Back to ${its.read}`));
+    const { p, s } = here, at = { urn: page.urn, p, s }, [its, forms] = await Promise.all([ask('headwords', at), ask('forms', at)]);
+    const tick = text => { const box = el('input', { type: 'checkbox' }); return [box, el('label.tick', {}, box, text)]; };
+    const [only, onlyHere] = tick('Only for this word here'), [all, everywhere] = tick(`Wherever ${its.form} was read as that`);
+    const then = (what, more) => async () => { await ask(what, { ...at, ...more() }); await refresh(); await tap(p, s); };
+    const row = (its, now, act) => el('li', {}, el('button', { 'aria-pressed': String(now), onclick: e => doing(e.currentTarget, act) }, its));
+    fill(more, el('h2', {}, 'Which word is it?'), el('p.small', {}, `It was read as a form of ${its.read}.`),
+      its.can_be.some(c => c.lemma !== its.now) ? [el('ul.list', {}, its.can_be.map(c => row([el('div.word', { lang: langOf(c.lemma) }, c.lemma), el('div.small', {}, c.gloss)],
+        c.lemma === its.now, then('choose', () => ({ lemma: c.lemma, pos: c.pos, here: only.checked }))))), onlyHere] : el('p', {}, its.can_be.length ? 'It can’t be a form of any other.' : 'The tables of forms don’t have it.'),
+      its.fixed && el('button', { onclick: e => doing(e.target, then('choose', () => ({}))) }, `Back to ${its.read}`),
+      (forms.can_be.length > 1 || forms.fixed) && [el('h2', {}, 'Which form of it?'), forms.fixed && el('p.small', {}, `It was read as: ${forms.read}.`),
+        el('ul.list', {}, forms.can_be.map(c => row(c.said, c.said === forms.now, then('choose_form', () => ({ pos: c.pos, feats: c.feats, everywhere: all.checked }))))), everywhere,
+        forms.fixed && el('button', { onclick: e => doing(e.target, then('choose_form', () => ({}))) }, 'Back to what it was')]);
   }
 
   // -------------------------------------------------------------- a passage that's selected
@@ -346,7 +349,7 @@ export function reader(state) {
   async function translated(more = {}) {
     const wants = { urn: page.urn, page: page.page, ...more }, its = await ask('translation', wants);
     if (!its.get) return its;
-    await send('english', { urn: page.urn });
+    try { await send('english', { urn: page.urn }); } catch { throw new Error('the translation has to be fetched once, and that needs the internet.'); }
     return ask('translation', wants);
   }
 
@@ -359,7 +362,7 @@ export function reader(state) {
       fill(body, el('div.small.r-whose', {}, pick || its.name, its.covers && its.covers !== its.wanted && el('p', {}, `It translates ${its.covers} together.`)),
         its.blocks.length ? its.blocks.map(([kind, words]) => el(kind === 'sp' ? 'p.r-sp' : `p.r-e${kind}`, {}, words.map(x => Array.isArray(x) ? el('span.c', { 'data-c': x[0] }) : x)))
           : el('p.lead', {}, 'This translation doesn’t have this page, or doesn’t number it.'), ending());
-    } catch (e) { fill(body, el('p.lead', {}, 'The translation couldn’t be fetched. It needs the internet once.'), el('button', { onclick: () => draw(0) }, 'Try again')); }
+    } catch (e) { fill(body, app.trouble(e), el('button', { onclick: () => draw(0) }, 'Try again')); }
   }
 
   // -------------------------------------------------------------- how it looks, and getting about

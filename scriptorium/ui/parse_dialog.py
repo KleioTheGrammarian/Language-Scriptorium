@@ -5,8 +5,9 @@ import tkinter as tk
 from tkinter import ttk
 from typing import TYPE_CHECKING
 
+from scriptorium.core.word_info import choose_parse
 from scriptorium.lang.parses import asked_of, describe_morph, parse_asked
-from scriptorium.texts.parsed import as_was, can_be
+from scriptorium.texts.parsed import can_be
 from scriptorium.ui.dialogs import bring_forward, place_center, style_window
 from scriptorium.ui.parse_picker import ParseWindow
 from scriptorium.ui.scroller import wrapped
@@ -107,37 +108,18 @@ class FixParseDialog:
                 self._fill(parse)
         ParseWindow(self.app, self.top, self.reader.lang, asked_of(*self.now, self.reader.lang), done)
 
-    def _clear(self):
-        """Take back the choice there is."""
-        info, store = self.info, self.app.store
-        if info["parse_fixed"] == "here":
-            store.set_parse_fix(info["form_key"], info["key"], None, urn=self.reader.urn, seq=info["seq"], start=info["start"])
-        elif info["parse_fixed"]:
-            store.set_parse_fix(info["form_key"], info["key"], None, as_was(*self.was[2:4]))
-
     def save(self):
         """Keep the parse chosen, for this word or everywhere, and close."""
         at = self.list.curselection()
         if not at:
             self.status.config(text="Pick a parse from the list first.")
             return
-        parse, info = self.rows[at[0]], self.info
-        here = self.scope.get() == "here"
-        if here and info["parse_fixed"] == "everywhere":
-            pass                                                # (that one stays for the other places)
-        else:
-            self._clear()
-        everywhere = (info["form_key"], info["key"], *self.was[2:4]) in self.parsed.fixes.parses
-        if here and (parse != tuple(self.was[2:4]) or everywhere):
-            self.app.store.set_parse_fix(info["form_key"], info["key"], parse, urn=self.reader.urn, seq=info["seq"],
-                                         start=info["start"])
-        elif not here and parse != tuple(self.was[2:4]):
-            self.app.store.set_parse_fix(info["form_key"], info["key"], parse, as_was(*self.was[2:4]))
+        choose_parse(self.app.store, self.parsed, self.reader.urn, self.info, self.rows[at[0]], self.scope.get() == "here")
         self._done()
 
     def reset(self):
         """Go back to the parse it had, and close."""
-        self._clear()
+        choose_parse(self.app.store, self.parsed, self.reader.urn, self.info, None)
         self._done()
 
     def _done(self):

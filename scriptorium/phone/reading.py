@@ -10,7 +10,7 @@ from functools import cached_property
 from scriptorium.core.carry import carry_over
 from scriptorium.core.reading import WORTH, ReadingLog, duration, enough
 from scriptorium.core.vocab import KNOWN_FROM
-from scriptorium.core.word_info import about_name, card_status, token_info
+from scriptorium.core.word_info import about_name, card_status, choose_parse, token_info
 from scriptorium.importing import translation_tei
 from scriptorium.lang.languages import LANG_NAMES, lang_of_urn, match_key
 from scriptorium.lang.parses import describe_morph
@@ -21,7 +21,7 @@ from scriptorium.texts.find_in_text import Finder
 from scriptorium.texts.finished import Finished, covers, percent
 from scriptorium.texts.library import Library
 from scriptorium.texts.numbering import Numbering
-from scriptorium.texts.parsed import Parsed
+from scriptorium.texts.parsed import Parsed, can_be
 from scriptorium.texts.passages import cite_range, is_verse, page_label, paginate, parts_of, with_section
 from scriptorium.texts.quotes import Quotes, locate, whole_words
 from scriptorium.texts.scansion import feet, text_metres
@@ -238,6 +238,22 @@ class Reading:
             store.set_lemma_fix(*keys, lemma or None, pos, urn, info["seq"], info["start"])
         if not here and info["fixed"] != "here" or not here and lemma:
             store.set_lemma_fix(*keys, lemma or None, pos)
+        self._vocab.refresh()
+
+    def forms(self, urn: str, p: int, s: int) -> dict:
+        """What form a word can be in, as one of its headword: when it was read as the wrong case, say."""
+        text = self._open(urn)
+        info, words = self._info(text, p, s), self._words_of(text)
+        was = words.before(info["form"], info["lid"], info["mid"], urn, info["seq"], info["start"])[2:4]
+        its = can_be(words.morph, info["form"], info["key"], info["pos"], text.lang)
+        now = describe_morph(info["pos"], info["feats"], text.lang)
+        return {"read": describe_morph(*was, text.lang), "now": now, "fixed": info["parse_fixed"] or "",
+                "can_be": [{"pos": pos, "feats": feats, "said": describe_morph(pos, feats, text.lang)} for pos, feats in its]}
+
+    def choose_form(self, urn: str, p: int, s: int, pos: str = "", feats: str = "", everywhere: bool = False) -> None:
+        """Say what form it's in: only here, or wherever it was read the same way. With none, it's as it was read again."""
+        text = self._open(urn)
+        choose_parse(self._store, self._words_of(text), urn, self._info(text, p, s), (pos, feats) if pos else None, not everywhere)
         self._vocab.refresh()
 
     # ------------------------------------------------------------ marks and quotes

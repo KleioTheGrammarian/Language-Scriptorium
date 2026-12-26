@@ -110,6 +110,8 @@ export const tests = {
     same($('.w').classList.contains('L1'), true);
     await click('the dictionary', () => button('Dictionary'));
     await until('the entry', () => $('.sheet .entry .h'));
+    await click('another word', () => button('Not right?'));
+    await until('that there is none', () => /It can’t be a form of any other/.test($('.r-more').innerText));
   },
 
   async 'the way back closes the word first'() {
