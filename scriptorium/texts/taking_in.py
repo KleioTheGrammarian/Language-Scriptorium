@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import time
 from collections.abc import Generator
 from contextlib import closing
 
@@ -68,33 +69,42 @@ def taking_in(db: sqlite3.Connection, path: str) -> Generator[None, None, str]:
             yield
         db.executemany("INSERT OR IGNORE INTO meta VALUES (?, ?)", its.execute("SELECT key, value FROM meta"))
         db.execute(f"INSERT INTO works ({', '.join(columns)}) VALUES ({', '.join('?' * len(columns))})", work)
+        db.execute("UPDATE works SET imported = ? WHERE urn = ?", (time.time(), urn))           # (that's what tells one copy from another)
         db.commit()
     return urn
 
 
 def set_apart(library: str, urn: str, to: str) -> None:
-    """The other way round: a new file with one text of a library, for taking_in()."""
+    """The other way round: a new file with one text of a library, for taking_in(). The same text always makes the same file,
+    whatever numbers the library has for its headwords and whenever it was read: here they're counted as they come."""
     from scriptorium.texts.schema import TABLES, VERSION
     with closing(sqlite3.connect(to)) as db:
         db.executescript(TABLES)
         db.execute("ATTACH ? AS its", (library,))
-        for table in ("works", *THEIRS):
+        for table in ("works", "sections"):
             names = ", ".join(r[1] for r in db.execute(f"PRAGMA table_info({table})") if r[1] != "id")
             db.execute(f"INSERT INTO {table} ({names}) SELECT {names} FROM its.{table} WHERE urn = ? ORDER BY rowid", (urn,))
-        used: tuple[set, set] = set(), set()
-        for toks, in db.execute("SELECT toks FROM passages"):
-            for _, _, lemma, morph in json.loads(toks):
-                used[0].add(lemma)
-                used[1].add(morph)
-        used[0].update(r[0] for r in db.execute("SELECT DISTINCT lemma_id FROM work_forms"))
-        for table, numbers in zip(("lemmas", "morphs"), used):
-            for n in sorted(x for x in numbers if x is not None):
-                db.execute(f"INSERT INTO {table} SELECT * FROM its.{table} WHERE id = ?", (n,))
+        db.execute("UPDATE works SET imported = 0")
+        numbers: tuple[dict, dict] = {None: None}, {None: None}         # {a headword's or a parse's number there: here}
+
+        def here(which: int, n: int | None) -> int | None:
+            return numbers[which].setdefault(n, len(numbers[which]))
+        for row in db.execute("SELECT urn, seq, cite, kind, text, toks FROM its.passages WHERE urn = ? ORDER BY seq", (urn,)).fetchall():
+            toks = [[s, e, here(0, lemma), here(1, morph)] for s, e, lemma, morph in json.loads(row[5])]
+            db.execute("INSERT INTO passages (urn, seq, cite, kind, text, toks) VALUES (?, ?, ?, ?, ?, ?)",
+                       (*row[:5], json.dumps(toks, separators=(",", ":"))))
+        forms = db.execute("SELECT lemma_id, form_key, pos, count FROM its.work_forms WHERE urn = ? ORDER BY form_key, pos, count",
+                           (urn,)).fetchall()
+        db.executemany("INSERT INTO work_forms (urn, lemma_id, form_key, pos, count) VALUES (?, ?, ?, ?, ?)",
+                       sorted((urn, here(0, lemma), *rest) for lemma, *rest in forms))
+        for which, table in enumerate(("lemmas", "morphs")):
+            columns = ", ".join(r[1] for r in db.execute(f"PRAGMA table_info({table})") if r[1] != "id")
+            for n, new in numbers[which].items():
+                if n is not None:
+                    db.execute(f"INSERT INTO {table} (id, {columns}) SELECT ?, {columns} FROM its.{table} WHERE id = ?", (new, n))
         db.execute("INSERT INTO meta SELECT key, value FROM its.meta WHERE key = 'engine'")
         # (what a library works out by itself: a phone makes the indexes when it takes the text in)
         for name, in db.execute("SELECT name FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL").fetchall():
             db.execute(f"DROP INDEX {name}")
         db.execute(f"PRAGMA user_version = {VERSION}")
         db.commit()
-        db.execute("DETACH its")
-        db.execute("VACUUM")

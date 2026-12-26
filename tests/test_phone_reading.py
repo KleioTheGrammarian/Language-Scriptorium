@@ -84,6 +84,18 @@ class ShelfTest(ReadingTest):
                 self.assertNotEqual({k: v[0] for k, v in ours.lemmas().items()}, {k: v[0] for k, v in theirs.lemmas().items()})
                 self.assertEqual(ours.outdated(), {})
 
+    def test_the_same_text_makes_the_same_file(self):
+        """Whatever else is in the library, and whenever the text was read."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for urn in (GALLIC, ILIAD):                 # (the other way round than in the first one)
+                phone_data.text(tmp, urn)
+            files = []
+            for n, folder in enumerate((self.data, tmp)):
+                set_apart(os.path.join(folder, "library.db"), ILIAD, path := os.path.join(tmp, f"{n}.db"))
+                with open(path, "rb") as f:
+                    files.append(f.read())
+        self.assertEqual(files[0], files[1])
+
     def test_broken_off_and_begun_again(self):
         path = os.path.join(self.folder, "text-half.db")
         set_apart(os.path.join(self.data, "library.db"), ILIAD, path)
