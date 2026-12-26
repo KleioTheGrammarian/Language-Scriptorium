@@ -172,7 +172,7 @@ function ways(its, p, r, part) {
   if (!app.here[its.lang].length || !forms?.here) {
     return [el('p.note', {}, `Your phone can read this one by itself, with a ${LANGS[its.lang]} dictionary and the word forms.`), el('button', { onclick: () => app.go({ at: 'packs' }) }, 'Get them')];
   }
-  return [wrong, el('div.card', {}, el('p', {}, `This one isn’t ready-made. Your phone can download it from the collection and find each word’s headword by itself. That’s a little less reliable, and takes ${seconds < 90 ? `about ${seconds} seconds` : `some ${Math.round(seconds / 60)} minutes`}.`),
+  return [wrong, el('div.card', {}, el('p', {}, `This one isn’t ready-made. Your phone can download it from the collection and look up its words by itself. It gets some 95 words in 100 as the ready-made texts have them, and takes ${seconds < 90 ? `about ${seconds} seconds` : `some ${Math.round(seconds / 60)} minutes`}.`),
     el('button.primary', { onclick: () => { app.readings.set(urn, { urn, coming: true, far: 0 }); send('read', { urn, title: its.title }).catch(e => app.say(e.message)); } }, 'Read it in')), hide(its)];
 }
 

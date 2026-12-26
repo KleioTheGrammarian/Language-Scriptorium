@@ -164,12 +164,13 @@ class Catalogue:
         with contextlib.closing(self._profiles(lang)) as its:
             texts = yield from recommend.looking(lang, snapshot(vocab), self._mine, works, finished, begun,
                                                  translations.shared().texts(), in_sets, its)
-        can = {r["urn"] for r in self._all(lang)} | {w["urn"] for w in works}
-        lists = recommend.choose([t for t in texts if t.urn in can], self._hidden(lang))
+        names = {r["urn"]: (r["author"], r["title"]) for r in (*self._all(lang), *works)}           # (the ones that lists show)
+        lists = recommend.choose([t for t in texts if t.urn in names], self._hidden(lang))
         for name, its in zip(lists._fields, lists):
             if its:
                 out["lists"].append({"kind": name, "texts": [
-                    {"urn": t.urn, "part": t.part, "author": t.author, "title": t.title, "words": t.words, "here": t.mine,
+                    {"urn": t.urn, "part": t.part, "author": names[t.urn][0], "title": names[t.urn][1], "words": t.words,
+                     "here": t.mine,
                      "known": round(t.known.pct), "goal": t.goal, "more": t.more if t.mine else roughly(t.more),
                      "level": grade.short(t.level), "english": t.translated, "liked": t.liked} for t in its]})
         return out
