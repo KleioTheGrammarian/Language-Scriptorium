@@ -124,7 +124,7 @@ function today() {
   const day = el('div', {}, duty(app.day)), days = daysSince();
   if (app.ready) app.dayNow().then(() => fill(day, duty(app.day)), () => {});
   out.push(day, goOn());
-  if (app.day?.total && days > 7) {
+  if (app.day?.total && days > 7 && !app.step.dropbox) {
     out.push(el('div.card', {}, el('h2', {}, 'Save a copy of your cards'), el('p', {}, `They’re only on this phone. The last copy was ${days} days ago.`),
       el('button', { onclick: () => app.go({ at: 'copies' }) }, 'Save one')));
   }
@@ -145,7 +145,7 @@ function today() {
     out.push(el('div.card', {}, el('h2', {}, 'Learn words with cards'), el('p', {}, 'Start with the commonest ones, or bring your cards from the computer.'),
       el('button', { onclick: () => tab('train') }, 'Begin')));
   }
-  if (app.ready && !none) out.push(el('p.small', {}, 'The phone app is still being built. Keeping it in step with your computer comes next, and then practice and notes.'));
+  if (app.ready && !none) out.push(el('p.small', {}, 'The phone app is still being built. Practice comes next, and then notes.'));
   return { title: 'Scriptorium', page: out };
 }
 
@@ -189,9 +189,9 @@ async function keepApp() {
 
 const STEP = 5 * 60e3;
 let stepped = 0;
-/** Keep in step with a computer, if it's through Dropbox and this is a good moment: never while cards are being answered. */
+/** Keep in step with a computer, if it's through Dropbox and this is a good moment: not while cards are being answered. */
 function keepStep() {
-  if (!app.ready || !app.step.dropbox || now.at === 'review') return;
+  if (!app.ready || !app.step.dropbox || now.at === 'review' && document.visibilityState === 'visible') return;
   stepped = Date.now();
   send('step').catch(() => { /* (the page about it says what's wrong) */ });
 }

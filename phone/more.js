@@ -44,7 +44,8 @@ export function about() {
     title: 'About',
     page: [app.top('About Scriptorium'),
       el('p.lead', {}, 'Scriptorium is a free program for reading ancient Greek and Latin. This is its phone app, as far as it’s built.'),
-      el('section', {}, el('h2', {}, 'Your data'), el('p.small', {}, 'What you look up, read and learn stays on your phone. The app sends nothing about you anywhere. '
+      el('section', {}, el('h2', {}, 'Your data'), el('p.small', {}, 'What you look up, read and learn stays on your phone, and the app sends nothing about you anywhere, unless you connect Dropbox: then your cards, answers, '
+        + 'marks and own texts go into your own Dropbox, to be the same on your computer. '
         + 'The English translations, and texts that aren’t ready-made, are fetched from GitHub, which sees that somebody asked for them.')),
       el('section', {}, el('h2', {}, 'Whose work is in it'), app.packs.filter(p => p.kind !== 'text').map(p => el('p.small', { style: { margin: '0 0 .7rem' } },
         el('b', {}, p.title.split(' · ')[0]), `: ${p.credit}. `, link(p.link, p.license))),

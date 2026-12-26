@@ -3,7 +3,7 @@
 One app for iPhones and Android: a website of plain files, which the phone keeps and then needs no internet for. Its pages are new
 (`phone/`). What they show comes from the same core as on the computer, which runs in the phone's browser, in
 [Pyodide](https://pyodide.org). It's being built in stages. So far it has the dictionaries,
-your cards, the Library and a reader.
+your cards, the Library and a reader, and it can be kept in step with a computer.
 
 ## Build it and try it
 
@@ -29,6 +29,8 @@ addresses.
 | `library.js`, `search.js`, `own.js` | Every text there is, what to read next, reading sets, words to learn; searching; a text of your own |
 | `uses.js` | A word's family, how your texts use it, and a text's rare words |
 | `review.js`, `cards.js`, `copies.js` | Reviewing; the decks, a card, statistics, catching up and settings; copies of the cards |
+| `together.js`, `dropbox.js` | Keeping in step with a computer; Dropbox |
+| `dropbox.json` | The app's key at Dropbox, which anybody may see, and the name of its folder there. Without a key the app doesn't offer it |
 | `greek.js` | Accents, and Greek letters from Latin ones, under every field to write in |
 | `parts.js`, `python.js` | Small pieces, and the way to the worker |
 | `worker.js` | Runs Python, downloads dictionaries and texts, has the files |
@@ -49,7 +51,8 @@ steps, and the page gets the answer when it's there.
 ## Cards
 
 They're in `cards.db`, the same file as on a computer, with the same rules (`core/store.py`, `core/answers.py`). So a copy made on the
-one can be opened on the other. It takes the place of what's there: the two aren't put together yet. What belongs to one computer
+one can be opened on the other. It takes the place of what's there; to put the two together, see [In step with a
+computer](#in-step-with-a-computer). What belongs to one computer
 only, such as whether it's kept in step with another, isn't taken over (`ITS_OWN` in `phone/cards.py`).
 
 A phone answers with four buttons for the ten numbers: Forgot gives 2, Hard 5, Good 7 and Easy 10. Held for a moment, a button shows
@@ -102,6 +105,37 @@ What's recommended comes from `texts/recommend.py`, as on a computer. Searching 
 what it has found so far: a generator yields it, and `Phone.said()` passes it on as `sofar`.
 
 A translation is one of Perseus's files. It's downloaded with its text, or when it's first wanted.
+
+## In step with a computer
+
+The phone is one more of the computers that `core/sync.py` keeps the same ([how](architecture.md#two-computers-in-step)). The folder
+they share is among the phone's own files (`step/Scriptorium in step`), and `phone/together.py` does a round with it as a computer
+does. What's left is to have the others' parts come into that folder, and the phone's own part go out. There are two ways:
+
+- **A file** (`core/sync_file.py`): a zip of one device's part. On the computer, Settings → Two computers opens and saves them. It's
+  the folder as it is, so with a program that has no such buttons (2.0.0) it can be unpacked in the shared folder by hand, and a zip
+  that somebody makes of the whole folder can be opened on the phone. It comes from outside, so only files with the right names are
+  looked at, and only if they are what their names say.
+- **Dropbox** (`phone/dropbox.js`): the computer keeps its shared folder in Dropbox, with Dropbox's own program, and the phone reads
+  and writes the same one. Every device writes only its own part, so there's nothing to put together there.
+
+What `dropbox.js` rests on:
+
+- The index of a part names all its pieces, and always goes last, both ways. Whatever is broken off, no index names something that
+  isn't there, and the next time only what's missing is sent or brought. `tests/in_browser/test_dropbox.js` breaks it off at every
+  single request.
+- After the first time it asks Dropbox one thing, what has changed since, so looking costs next to nothing.
+- Signing in is Dropbox's own page, which comes back to the app's address with a code (OAuth with PKCE, so there's no secret in the
+  app). Where that doesn't come back into the app, Dropbox shows the code and it's copied. The key that the phone gets for it is in the
+  phone's storage, `dropbox.json`, and isn't in any copy of the cards.
+
+A round is done when the app is opened and put away, after reviewing, and every five minutes while it's open, but never while cards
+are being answered.
+
+**To have it at another address**, or as an app of your own: at <https://www.dropbox.com/developers/apps> make an app with *Scoped
+access* and *App folder*. Under *Permissions* tick `files.metadata.read`, `files.content.read` and `files.content.write`. Under
+*Settings* write down the address of the app as a *Redirect URI*, with the slash at its end. Then put its *App key* in
+`phone/dropbox.json`, and the name you gave it, which is also its folder's (Dropbox → Apps → that name).
 
 ## Fonts
 

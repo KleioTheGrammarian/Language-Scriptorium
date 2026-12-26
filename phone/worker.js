@@ -283,7 +283,7 @@ const inTurn = fn => { const its = turn.then(fn); turn = its.catch(() => {}); re
 const ITS_TURN = ['step_look', 'step_begin', 'step_off', 'step_file', 'step_bring', 'go_back'];
 
 /** Tell the page how it stands. */
-const stepNews = (more = {}) => postMessage({ step: { dropbox: dropbox.on, can: dropbox.can, trouble, older, ...more } });
+const stepNews = (more = {}) => files && postMessage({ step: { dropbox: dropbox.on, can: dropbox.can, trouble, older, ...more } });
 
 /** Bring what the others have written to Dropbox. Whether there was anything. */
 async function bringStep(mine) {
@@ -412,7 +412,7 @@ const does = {
       if (asked('step_state').on) await keepStep({ always: true });
       else await inTurn(() => bringStep(''));
       trouble = '';
-    } finally { await files.settle(); stepNews(); }
+    } finally { if (files) await files.settle(); stepNews(); }
   },
   /** Bring what's in Dropbox, before it's put together the first time. */
   async there() { try { await inTurn(() => bringStep('')); trouble = ''; } finally { stepNews(); } },

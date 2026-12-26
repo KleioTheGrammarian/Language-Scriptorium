@@ -2155,6 +2155,11 @@ If only part has arrived, Scriptorium waits for the rest. The clocks of both com
 later change is the one that counts. Use the same version of Scriptorium on both: what a newer one wrote is left alone
 until you update the other.
 
+**With the phone app** it works the same way. Under More → Phone and computer it can use a folder in Dropbox: choose the one
+that it names there (Dropbox → Apps) as the folder on your computer. Or do it by hand, without an account. **Open a file from your
+phone…** takes in a file that the app has made, and **Save a file for it…** makes one that you open in the app. Your notes and graphs
+don't go to the phone yet.
+
 **After putting a backup back** (see [Backups](#backups)), Settings asks which you want: **Bring it up to date**, so
 that what you did since comes back from the folder, or **Go back everywhere**, on the other computer too.
 

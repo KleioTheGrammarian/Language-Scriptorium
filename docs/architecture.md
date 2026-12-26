@@ -322,6 +322,8 @@ can all see. Each writes only in its own folder there, so nothing can be saved o
   file is only sent once. If one version has seen the other it takes its place; if neither has, both are kept, under two
   names. Every step first checks that the file on the disk is still as it was read, and everything is sent before anything is
   changed. `tests/test_notes_in_step.py` has made-up computers do the same as those below.
+- `core/sync_file.py` puts one computer's part of the folder in a file, to be carried over. The phone app does the same rounds, with a
+  folder of its own (`phone/together.py`, and see [phone.md](phone.md#in-step-with-a-computer)).
 - `ui/in_step.py` does the rounds: reading and joining in a thread, on copies in memory, and changing the real files in the
   main thread, only if nothing in them has changed meanwhile.
 
