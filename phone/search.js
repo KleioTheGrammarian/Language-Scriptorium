@@ -55,9 +55,15 @@ export function search(state) {
 export function places({ urn, p, s }) {
   const found = el('div');
   let begun = false;
-  const again = async () => { if (!app.ready || begun) return; begun = true; await results(found, () => true, told => asking('places', { urn, p, s }, told)); app.settled(); };
+  const more = el('div'), again = async () => {
+    if (!app.ready || begun) return;
+    begun = true;
+    const its = await results(found, () => true, told => asking('places', { urn, p, s }, told));
+    if (its) fill(more, el('button', { onclick: () => app.go({ at: 'uses', word: its.said }) }, 'Its family, and how it’s used'));
+    app.settled();
+  };
   again();
-  return { title: 'In your texts', page: [app.top('In your texts'), found], again };
+  return { title: 'In your texts', page: [app.top('In your texts'), more, found], again };
 }
 
 /** Show what's found, text by text, as it comes. */
@@ -82,6 +88,7 @@ async function results(box, still, begin) {
     const its = await begin(told);
     if (!still()) return;
     said.textContent = its.unknown ? `None of your texts has ${its.unknown}.` : !its.said ? '' : its.total ? `${its.said}: ${its.total.toLocaleString('en')} time${its.total === 1 ? '' : 's'}, in ${texts.size} text${texts.size === 1 ? '' : 's'}.` : `${its.said}: not in your texts.`;
+    return its;
   } catch (e) { if (still()) fill(box, app.trouble(e)); }
 }
 

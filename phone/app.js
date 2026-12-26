@@ -11,11 +11,12 @@ import { reader } from './reader.js';
 import { review } from './review.js';
 import { search, places } from './search.js';
 import { goOn, read, saved } from './texts.js';
+import { rare, uses } from './uses.js';
 import { entry, find, lately } from './words.js';
 
 const TABS = { today: 'Today', read: 'Read', train: 'Train', notes: 'Notes', more: 'More' };
 const PAGES = {
-  today, read, reader, saved, library, texts: library, authors, works, set, text, learn, search, places, own, train, notes: () => soon('notes'), more, find, entry, packs, looks, about, review, deck, card, stats, catchup, rules, copies,
+  today, read, reader, saved, library, texts: library, authors, works, set, text, learn, search, places, uses, rare, own, train, notes: () => soon('notes'), more, find, entry, packs, looks, about, review, deck, card, stats, catchup, rules, copies,
 };
 const SOON = {
   notes: ['Notes', 'Your notes and graphs will be here.'],

@@ -82,9 +82,12 @@ class Profiles:
     """A language's list. Reading all of it takes a moment, so it's for the background; there's no harm in several threads
     each having their own. Without its file, there are no texts in it."""
 
-    def __init__(self, lang: str, folder: str = "", path: str = ""):
-        """folder: where the languages' files are, if they aren't where they're shipped; path: the file itself."""
-        self.path = path or os.path.join(folder or FOLDER, f"{LANG_NAMES[lang].lower()}.db")
+    def __init__(self, lang: str, folder: str = ""):
+        """folder: where the languages' files are, if they aren't where they're shipped. A phone's are called as it calls the
+        lists of texts, which they're part of."""
+        shipped, phones = (os.path.join(folder or FOLDER, name) for name in (
+            f"{LANG_NAMES[lang].lower()}.db", f"catalogue-{lang}.db"))
+        self.path = phones if os.path.exists(phones) else shipped
         self.db = None
         if os.path.exists(self.path):
             # (it's never written, and may be where nothing can be: beside the program)

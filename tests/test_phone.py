@@ -15,7 +15,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from maintenance import build_phone
+from maintenance import build_phone, make_texts
 from scriptorium.lang import parts, typed
 from scriptorium.lang.latin_morph import LatinMorph
 from scriptorium.phone.asked import Phone
@@ -283,6 +283,15 @@ class BuildTest(Folder):
             self.assertGreater(words, 10)
             credit, license, link = its["same"][same]
             self.assertTrue(credit and license and link.startswith("https://"))
+
+    def test_which_texts_are_made_ready(self):
+        """The starters and those of the reading sets, and what else their authors have in English, the shortest first."""
+        plato, euripides, homer = (f"urn:cts:greekLit:{group}.tlg0" for group in ("tlg0059", "tlg0006", "tlg0012"))
+        catalog = {plato + "30": 900, plato + "05": 300, plato + "02": 100, homer + "01": 800, euripides + "03": 200,
+                   "urn:cts:greekLit:tlg0527.tlg001": 50, "urn:cts:greekLit:tlg0059.tlg999": 10}
+        self.assertEqual(make_texts.wanted(catalog, few=True), [plato + "02", homer + "01", euripides + "03"])
+        self.assertEqual(make_texts.wanted(catalog)[3:], [plato + "05", plato + "30"])      # (one has no translation)
+        self.assertEqual(make_texts._shares(["a", "b", "c", "d"], {"a": 5, "b": 1, "c": 1, "d": 1}, 2), [["a"], ["b", "c", "d"]])
 
     def test_the_lists_of_texts(self):
         for lang, there in (("grc", True), ("la", False)):

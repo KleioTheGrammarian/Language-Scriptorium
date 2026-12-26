@@ -56,7 +56,7 @@ class Catalogue:
         return self.reading.cards.vocab
 
     def _profiles(self, lang: str) -> Profiles:
-        return Profiles(lang, path=catalogue_file(self.folder, lang))
+        return Profiles(lang, self.folder)
 
     def catalogue_came(self, lang: str) -> None:
         """The list of a language's texts has come, or a newer one, or it's gone."""
@@ -93,7 +93,7 @@ class Catalogue:
         its = Counter(r["author"] for r in self._all(lang))
         return [{"name": name, "texts": n} for name, n in sorted(its.items(), key=lambda x: bare(x[0]).lower())]
 
-    def browse(self, lang: str, text: str = "", author: str = "", band: int = 0) -> dict:
+    def browse(self, lang: str, text: str = "", author: str = "", band: int = 0, most: int = FOUND) -> dict:
         """The texts of an author, or with these letters in the author's name or the title, or in a band of levels (1: the
         easiest)."""
         its = self._all(lang)
@@ -105,7 +105,7 @@ class Catalogue:
             low, high = grade.BANDS[band - 1][2:]
             levels = {r["urn"]: grade.level(grade.load(r["grade_info"])) for r in its}
             its = sorted((r for r in its if levels[r["urn"]] and low <= levels[r["urn"]] < high), key=lambda r: levels[r["urn"]])
-        return {"total": len(its), "texts": [self._said(r) for r in its[:FOUND]]}
+        return {"total": len(its), "texts": [self._said(r) for r in its[:most]]}
 
     def bands(self) -> list[dict]:
         """The levels, by twos."""

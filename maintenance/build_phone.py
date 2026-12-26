@@ -54,7 +54,8 @@ MAGIC = 3627                                            # what files compiled by
 PART = 4 * 1024 * 1024                                  # bytes of a dictionary downloaded at a time, before they're packed
 NOT_THESE = ("tools", "ui")                             # what only a computer does
 # what the core reads of resources/
-RESOURCES = ("lengths", "other_headwords.tsv", "decks", "principal_parts", "names", "translations", "reading_sets.json")
+RESOURCES = ("lengths", "other_headwords.tsv", "decks", "principal_parts", "names", "translations", "families",
+             "reading_sets.json")
 WORDS_LICENSE = "Creative Commons Attribution-NonCommercial 4.0"
 # whose the texts are, and whose their headwords, by language
 TEXT_CREDIT = {"first1k": "First Thousand Years of Greek, Harvard and Leipzig", "": "Perseus Digital Library, Tufts University"}

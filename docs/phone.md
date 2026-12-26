@@ -27,6 +27,7 @@ addresses.
 | `words.js`, `packs.js`, `more.js` | The pages: looking up, the dictionaries, appearance and credits |
 | `texts.js`, `reader.js` | The texts on the phone, and what's been saved from them; a page of one |
 | `library.js`, `search.js`, `own.js` | Every text there is, what to read next, reading sets, words to learn; searching; a text of your own |
+| `uses.js` | A word's family, how your texts use it, and a text's rare words |
 | `review.js`, `cards.js`, `copies.js` | Reviewing; the decks, a card, statistics, catching up and settings; copies of the cards |
 | `greek.js` | Accents, and Greek letters from Latin ones, under every field to write in |
 | `parts.js`, `python.js` | Small pieces, and the way to the worker |

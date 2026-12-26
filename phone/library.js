@@ -18,6 +18,7 @@ export const words = n => n > 9999 ? `${Math.round(n / 1000).toLocaleString('en'
 export const packOf = urn => app.packs.find(p => p.kind === 'text' && p.urn === urn);
 const listOf = lang => app.packs.find(p => p.name === `catalogue-${lang}`);
 const name = t => t.part ? `${t.title} ${t.part}` : t.title;
+const level = said => said && `level ${parseInt(said, 10)}`;      // ("7 · Advanced")
 
 /** What's chosen last, or the language there's a dictionary for. */
 const chosen = () => kept.get('library-lang', !app.here.grc.length && app.here.la.length ? 'la' : 'grc');
@@ -68,7 +69,11 @@ export function library(state) {
     } catch (e) { if (mine === turn) fill(body, app.trouble(e)); }
   }
   pick(lang);
-  app.watch(body, () => { if (!listOf(lang)?.here || !drawn) draw(); });
+  let was = '';
+  app.watch(body, () => {                              // (its list has come, or can't)
+    const p = listOf(lang), now = [lang, p?.here, p?.trouble].join();
+    if (now !== was) { was = now; draw(); }
+  });
   return { title: 'Library', page: [app.top('Library'), choice, el('div.beneath', {}, field), body], again: draw };
 }
 
@@ -78,7 +83,7 @@ function recommended(its, lang, again) {
       + `By your cards you know ${its.known || 'none'} so far.`));
   }
   return [its.lists.map(({ kind, texts }) => el('section', {}, el('h2', {}, LISTS[kind][0]), el('p.small', {}, LISTS[kind][1]), el('ul.list', {}, texts.map(t => el('li', {}, el('button.places', { onclick: () => open(t) },
-    el('span', {}, el('div.word', {}, name(t)), el('div.small', {}, [t.author, `you know ${t.here ? '' : 'about '}${t.known} %`, t.more > 0 && t.known < 90 && `${t.more} more words make it ${t.goal} %`, t.level].filter(Boolean).join(' · '))), marked(t))))))),
+    el('span', {}, el('div.word', {}, name(t)), el('div.small', {}, [t.author, `you know ${t.here ? '' : 'about '}${t.known} %`, t.more > 0 && t.known < 90 && `${t.more} more words make it ${t.goal} %`, level(t.level)].filter(Boolean).join(' · '))), marked(t))))))),
   !its.lists.length && el('p.small', {}, 'There’s nothing to recommend just now.'),
   el('p.small', {}, `By the ${its.known.toLocaleString('en')} ${LANGS[lang]} words you know. `, its.hidden > 0 && el('button.plain', { onclick: e => doing(e.target, async () => { await ask('bring_back', { lang }); again(); }) }, `Bring back the ${its.hidden} you’ve hidden`))];
 }
@@ -87,7 +92,7 @@ function recommended(its, lang, again) {
 const open = t => app.go({ at: 'text', urn: t.urn, part: t.part || undefined });
 const marked = t => t.here ? el('span.good', { 'aria-label': 'On your phone' }, '✓') : icon('on');
 const list = its => el('ul.list', {}, its.map(t => el('li', {}, el('button.places', { onclick: () => open(t) },
-  el('span', {}, el('div.word', {}, t.title), el('div.small', {}, [t.author, t.words && words(t.words), t.level, !t.english && 'no translation'].filter(Boolean).join(' · '))), marked(t)))));
+  el('span', {}, el('div.word', {}, t.title), el('div.small', {}, [t.author, t.words && words(t.words), level(t.level), !t.english && 'no translation'].filter(Boolean).join(' · '))), marked(t)))));
 
 /** A page that asks for something once Python is there. Its title can be told later. */
 function asked(title, draw) {
@@ -104,9 +109,12 @@ export const authors = ({ lang }) => asked(`${LANGS[lang]} authors`, async body 
   fill(body, el('ul.list', {}, its.map(a => el('li', {}, el('button.places', { onclick: () => app.go({ at: 'works', lang, author: a.name, name: a.name }) }, el('span', {}, a.name), el('span.small', {}, a.texts))))));
 });
 
-export const works = ({ lang, author, band, name }) => asked(name, async body => {
-  const its = await ask('browse', { lang, author: author ?? '', band: band ?? 0 });
-  fill(body, its.total > its.texts.length && el('p.small', {}, `The first ${its.texts.length} of ${its.total}, the easiest first.`), list(its.texts));
+export const works = state => asked(state.name, async body => {
+  const { lang, author = '', band = 0 } = state, draw = async most => {
+    const its = await ask('browse', { lang, author, band, ...most && { most } });
+    fill(body, band > 0 && el('p.small', {}, 'The easiest first.'), list(its.texts), its.total > its.texts.length && el('button', { onclick: e => doing(e.target, () => { app.remember({ all: true }); return draw(9999); }) }, `Show all ${its.total}`));
+  };
+  await draw(state.all && 9999);
 });
 
 // ---------------------------------------------------------------- a reading set
@@ -162,7 +170,8 @@ function ways(its, p, r, part) {
   const wrong = (r?.trouble || p?.trouble) && el('p.wrong', {}, r?.trouble || p.trouble);
   if (its.here) {
     return [wrong, el('div.row.actions', {}, el('button.primary', { onclick: () => app.go({ at: 'reader', urn, part }) }, part ? `Read ${its.title} ${part}` : 'Read'),
-      el('button', { onclick: () => app.go({ at: 'learn', urn, part }) }, 'Words to learn'), el('button', { onclick: () => app.go({ at: 'search', lang: its.lang, urn, title: its.title }) }, 'Search in it')),
+      el('button', { onclick: () => app.go({ at: 'learn', urn, part }) }, 'Words to learn'), el('button', { onclick: () => app.go({ at: 'search', lang: its.lang, urn, title: its.title }) }, 'Search in it'),
+      el('button', { onclick: () => app.go({ at: 'rare', urn }) }, 'Rare words')),
     its.simply && !its.own && p && el('div.card', {}, el('p', {}, 'Your phone has read this one by itself. There’s a better version of it now.'), el('button', { onclick: get(p.name) }, `Download it, ${size(p.packed)}`)),
     p?.here && p.old && el('p', {}, el('button', { onclick: get(p.name) }, `Update, ${size(p.packed)}`)),
     el('div.row.actions', {}, its.own && el('button', { onclick: () => app.go({ at: 'own', urn }) }, 'Change the text'),

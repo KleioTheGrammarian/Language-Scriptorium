@@ -61,6 +61,10 @@ export const tests = {
     await click('λόγος', () => $('.list .word')?.innerText === 'λόγος' && $('.list button'));
     await until('its meanings', () => all('.sense').length === 4);
     same(all('.sense > .n').map(n => n.innerText), ['I.', '1.', 'II.']);
+    await click('its family', () => button('Family and use'));
+    await until('its relatives', () => /It comes from\s+λέγω/.test(said()) && /λογίζομαι/.test(said()) && /None of them has it/.test(said()));
+    $('[aria-label=Back]').click();
+    await until('the entry again', () => $('.entry'));
   },
 
   async 'a card is made from it, and answered'() {
@@ -216,7 +220,8 @@ export const tests = {
     await until('every place', () => /μῆνις: 10 times, in 1 text/.test(said()));
     same(all('.list b').slice(0, 2).map(b => b.innerText), ['μῆνιν', 'μῆνιν']);
     await click('all of them', () => button('All 10'));
-    await click('the last', () => all('.list button').length === 10 && all('.list button')[9]);
+    await until('all of them', () => all('.list button').length === 10);
+    all('.list button')[9].click();
     await until('it, in the text', () => /Iliad 2\.1–3/.test($('.r-title').innerText) && $('.on')?.innerText === 'μῆνιν');
     $('.sheet [aria-label=Close]').click();
     await pause(200);

@@ -5,10 +5,11 @@ import os
 import re
 import unittest
 
-from scriptorium.phone.asked import LIBRARY, READING, SEARCH
+from scriptorium.phone.asked import LIBRARY, READING, SEARCH, USES
 from scriptorium.phone.by_itself import ByItself
 from scriptorium.phone.catalogue import Catalogue, catalogue_file
 from scriptorium.phone.searching import Searching
+from scriptorium.phone.uses import Uses
 from scriptorium.texts import recommend
 from tests import phone_data
 from tests.phone_data import GALLIC, HANNIBAL, ILIAD, LINES, MEDEA
@@ -55,6 +56,7 @@ class CatalogueTest(LibraryTest):
         self.assertEqual([found(text=x) for x in ("aesch theb", "Εὐριπ", "ευριπιδης", "MEDEA", "nobody")],
                          [["Seven Against Thebes"], ["Medea"], ["Medea"], ["Medea"], []])
         self.assertEqual(found(author="Euripides"), ["Medea"])
+        self.assertEqual((found(most=1), self.ask("browse", lang="grc", most=1)["total"]), (["Seven Against Thebes"], 3))
         self.assertEqual([found(band=n) for n in range(1, 6)], [[], [], ["Medea"], ["Iliad"], ["Seven Against Thebes"]])
         self.assertEqual(len(self.ask("bands")), 5)
 
@@ -170,6 +172,31 @@ class SearchTest(LibraryTest):
         self.assertNotIn(["Abl", "ablative"], self.ask("can_ask", lang="grc")["case"])
 
 
+class UsesTest(LibraryTest):
+    def test_a_family(self):
+        its = self.ask("family", word="λόγος")
+        self.assertIn({"word": "λέγω", "kind": "word"}, its["from"])
+        self.assertIn("λογίζομαι", its["made"])
+        self.assertIn("logic", its["english"][0]["english"])
+        self.assertEqual(self.ask("family", word="βρεκεκεκέξ")["made"], [])
+
+    def test_how_a_word_is_used(self):
+        self.assertEqual(self.ask("used", word="μῆνις")["times"], 0)
+        self.text()
+        its = self.ask("used", word="μῆνις")
+        self.assertEqual((its["times"], [(u["title"], u["times"]) for u in its["uses"]]), (10, [("Iliad", 10)]))
+        self.assertEqual((its["forms"][0]["spelt"], its["forms"][0]["times"]), (["μῆνιν"], 10))
+        self.assertIn("ἀείδω", [b["word"] for b in its["beside"]])
+        self.assertEqual((its["listed"], its["out_of"], its["most"][0]["title"]), (1, 4, "Iliad"))
+
+    def test_rare_words(self):
+        self.text()
+        its = self.ask("rare", urn=ILIAD)
+        self.assertEqual((its["title"], its["others"], its["only"], its["out_of"]), ("Iliad", 0, [], 3))
+        self.assertIn(("μῆνις", 10, "wrath, revengeful temper", 0),
+                      [(w["word"], w["times"], w["gloss"], w["listed"]) for w in its["few"]])
+
+
 class ByItselfTest(LibraryTest):
     def test_a_text_that_nobody_has_read(self):
         where = self.ask("where", urn=MEDEA)
@@ -248,7 +275,7 @@ class ByItselfTest(LibraryTest):
 
 class NamesTest(unittest.TestCase):
     def test_every_question_is_a_method(self):
-        for whose, names in ((Catalogue, LIBRARY), (ByItself, READING), (Searching, SEARCH)):
+        for whose, names in ((Catalogue, LIBRARY), (ByItself, READING), (Searching, SEARCH), (Uses, USES)):
             for name in names:
                 self.assertTrue(getattr(whose, name).__doc__, name)
 
