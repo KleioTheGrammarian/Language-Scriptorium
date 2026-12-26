@@ -267,7 +267,7 @@ class MarksTest(ReadingTest):
     def test_a_quote(self):
         self.assertEqual(self.ask("quote", urn=ILIAD, start=[4, 0], end=[5, 2]), "Homer, Iliad 1.4–5")
         self.ask("mark", urn=ILIAD, start=[50, 0], end=[50, 4], note="later")
-        mark, quote = self.ask("saved")
+        mark, quote = sorted(self.ask("saved"), key=lambda x: x["kind"])        # (they may be as old as each other)
         self.assertEqual((quote["kind"], quote["text"], quote["here"]), ("quote", f"{LINES[3]}\nοἰωνοῖσί", True))
         self.assertTrue(quote["cited"].endswith("— Homer, Iliad 1.4–5"))
         self.assertEqual((mark["kind"], mark["note"], mark["color"]), ("mark", "later", "yellow"))
