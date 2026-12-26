@@ -58,11 +58,10 @@ function headwords({ heads, forms }, text, lang) {
     return [el('p.lead', {}, `Nothing begins with “${text}”`, app.packs.some(p => p.name.endsWith('-forms') && p.lang === lang && !p.here)
       ? [', and forms of words can’t be looked up yet. ', el('button.plain', { onclick: () => app.go({ at: 'packs' }) }, 'Get the word forms')] : '.')];
   }
-  return [
-    forms.length > 0 && el('ul.list', { 'aria-label': 'What it’s a form of' }, forms.map(f =>
-      row(f.head, [word(f.form), ' is a form of it', f.gloss && `: ${f.gloss}`], () => app.go({ at: 'entry', word: f.head, from: f.form })))),
-    heads.length > 0 && el('ul.list', { 'aria-label': 'Headwords' }, heads.map(h => row(h.head, h.gloss, () => app.go({ at: 'entry', word: h.head, ids: h.ids })))),
-  ];
+  const rows = its => its.map(h => row(h.head, h.gloss, () => app.go({ at: 'entry', word: h.head, ids: h.ids })));
+  return el('ul.list', { 'aria-label': 'What there is' }, rows(heads.filter(h => h.whole)), forms.map(f =>
+    row(f.head, [word(f.form), ' is a form of it', f.gloss && `: ${f.gloss}`], () => app.go({ at: 'entry', word: f.head, from: f.form }))),
+  rows(heads.filter(h => !h.whole)));
 }
 
 function meanings(its, text) {

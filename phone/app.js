@@ -109,7 +109,8 @@ function soon(name) {
 async function keepApp() {
   const its = navigator.serviceWorker;
   if (!its) return;
-  const had = !!its.controller;
+  const ours = () => its.controller?.scriptURL === new URL('sw.js', location.href).href;      // (and not a page's that's above this one)
+  const had = ours(), taken = new Promise(done => its.addEventListener('controllerchange', done, { once: true }));
   let going = false;
   its.addEventListener('controllerchange', () => { if (had || going) location.reload(); });
   its.addEventListener('message', ({ data }) => {
@@ -118,7 +119,7 @@ async function keepApp() {
   });
   const reg = await its.register('sw.js', { updateViaCache: 'none' });
   const newer = () => {
-    if (!reg.waiting || !its.controller) return;
+    if (!reg.waiting || !reg.active) return;
     const go = () => { going = true; reg.waiting.postMessage('go on'); };
     if (!touched && performance.now() < 4000) go();    // (nobody has done anything yet)
     else app.say('There’s a new version of the app.', el('button', { onclick: go }, 'Use it'));
@@ -133,6 +134,7 @@ async function keepApp() {
   });
   const first = reg.installing;                        // (if it can't be kept, say for want of room, it still works with the internet)
   await Promise.race([its.ready, new Promise(done => first?.addEventListener('statechange', () => { if (first.state === 'redundant') done(); }))]);
+  if (!ours()) await Promise.race([taken, new Promise(done => setTimeout(done, 3000))]);        // (so that Python comes from there)
 }
 
 async function start(take = false) {

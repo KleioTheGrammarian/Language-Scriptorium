@@ -195,6 +195,12 @@ def forms_typed(lex: Lexicon, d: str, text: str, most: int = 8) -> list[tuple[st
     return list(dict.fromkeys(out))[:most]
 
 
+def spelled(d: str, text: str, head: str) -> bool:
+    """Whether a headword is just what's typed, but for its accents."""
+    letters = bare(head)
+    return any(len(way) == len(letters) and all(c in its for c, its in zip(letters, way)) for way in _ways(d, text))
+
+
 def has_rough(word: str) -> bool:
     """Whether a Greek word begins with a rough breathing: ὁδός, not ὀδός."""
     return "\u0314" in unicodedata.normalize("NFD", word[:2])

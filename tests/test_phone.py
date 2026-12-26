@@ -91,6 +91,8 @@ class AskedTest(Folder):
         its = self.ask(phone, "typed", text="andron", lang="grc")           # (it's a headword, and a form of a commoner one)
         self.assertEqual(([h["head"] for h in its["heads"]], [(f["head"], f["form"]) for f in its["forms"]]),
                          (["ἀνδρών"], [("ἀνήρ", "ἀνδρῶν")]))
+        self.assertEqual([h["whole"] for h in its["heads"]], [True])
+        self.assertEqual([h["whole"] for h in self.ask(phone, "typed", text="andr", lang="grc")["heads"]], [False])
         self.assertEqual(self.ask(phone, "typed", text="  ", lang="grc"), {"heads": [], "forms": []})
 
     def test_the_meaning_that_may_be_passed_on(self):

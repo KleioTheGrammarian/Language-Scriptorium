@@ -47,13 +47,14 @@ class Words:
         self._commonest.pop(lang, None)
 
     def typed(self, text: str, lang: str) -> dict:
-        """What to list for what's been typed so far: {"heads": headwords that begin so, "forms": the words it's a form of}."""
+        """What to list for what's been typed so far: {"heads": headwords that begin so (`whole`: it's just that), "forms":
+        the words it's a form of}."""
         d = self._first(lang)
         if not d or not text.strip():
             return {"heads": [], "forms": []}
         heads: dict[str, dict] = {}
         for entry, head, _hom, gloss in looking_up.beginning(self.lex, d, text, MOST):
-            its = heads.setdefault(head, {"head": head, "gloss": "", "ids": []})
+            its = heads.setdefault(head, {"head": head, "gloss": "", "ids": [], "whole": looking_up.spelled(d, text, head)})
             its["ids"].append(entry)
             its["gloss"] = its["gloss"] or self.lex.short(head) or gloss
         forms: dict[str, dict] = {}
