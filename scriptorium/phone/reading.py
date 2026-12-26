@@ -253,7 +253,8 @@ class Reading:
     def choose_form(self, urn: str, p: int, s: int, pos: str = "", feats: str = "", everywhere: bool = False) -> None:
         """Say what form it's in: only here, or wherever it was read the same way. With none, it's as it was read again."""
         text = self._open(urn)
-        choose_parse(self._store, self._words_of(text), urn, self._info(text, p, s), (pos, feats) if pos else None, not everywhere)
+        parse, info = (pos, feats) if pos else None, self._info(text, p, s)
+        choose_parse(self._store, self._words_of(text), urn, info, parse, not everywhere)
         self._vocab.refresh()
 
     # ------------------------------------------------------------ marks and quotes

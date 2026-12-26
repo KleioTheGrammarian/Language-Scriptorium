@@ -281,6 +281,13 @@ class BuildTest(Folder):
                              (t["size"], b"SQLite format 3", True), t["title"])
             self.assertTrue(t["credit"] and t["license"] and t["link"].startswith("https://"))
 
+    def test_your_own_texts_stay_on_your_computer(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            phone_data.text(tmp, phone_data.ILIAD)
+            phone_data.text(tmp, phone_data.GALLIC, source="own")
+            its = build_phone.texts(os.path.join(tmp, "library.db"), os.path.join(tmp, "texts"))
+        self.assertEqual([t["title"] for t in its], ["Iliad"])
+
     def test_only_what_may_be_passed_on(self):
         every = b""
         for pack in build_phone.PACKS:

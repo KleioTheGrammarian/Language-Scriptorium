@@ -35,6 +35,7 @@ from dataclasses import dataclass
 
 from scriptorium import net
 from scriptorium.lang.greek import nfc
+from scriptorium.importing.repositories import SOURCES
 from scriptorium.lang.languages import bare, lang_of_urn, match_key
 from scriptorium.texts import translations
 from scriptorium.texts.library import Library
@@ -54,8 +55,10 @@ NOT_THESE = ("tools", "ui")                             # what only a computer d
 # what the core reads of resources/
 RESOURCES = ("lengths", "other_headwords.tsv", "decks", "principal_parts", "names", "translations")
 WORDS_LICENSE = "Creative Commons Attribution-NonCommercial 4.0"
-TEXT_CREDIT = ("Perseus Digital Library, Tufts University; its words read with OdyCy or LatinCy and Morpheus or Whitaker’s Words",
-               "First Thousand Years of Greek, Harvard and Leipzig; its words read with OdyCy and Morpheus")
+# whose the texts are, and whose their headwords, by language
+TEXT_CREDIT = {"first1k": "First Thousand Years of Greek, Harvard and Leipzig", "": "Perseus Digital Library, Tufts University"}
+WORDS_CREDIT = {"grc": ("OdyCy and Morpheus", WORDS_LICENSE),
+                "la": ("LatinCy and Whitaker’s Words", "Creative Commons Attribution-NonCommercial-ShareAlike 3.0")}
 ONE_WORD = re.compile(r"([^\W\d_]+)(?=,|$| \()")         # ποτε, of "ποτε (enclitic)"
 NOT_MEANINGS = re.compile(r"[A-Z][\w.]*\.?[\w.]*|\W*|[a-z]'?\"?|\d.*")        # Smp, Il.Parv, h', 2
 SHARE_ALIKE = "Creative Commons Attribution-ShareAlike 4.0"
@@ -221,8 +224,9 @@ def dictionaries(data: str, to: str) -> list[dict]:
 
 # ---------------------------------------------------------------- the texts
 def texts(library: str, to: str) -> list[dict]:
-    """The texts of a library, each a file of its own (texts/taking_in.py), in a folder; without those that should be read again
-    first, as an older version left something out of them. What the app needs to know of each, as packed() has it."""
+    """The texts of a library that are from the collections, and not somebody's own, each a file of its own
+    (texts/taking_in.py), in a folder; without those that should be read again first, as an older version left something out
+    of them. What the app needs to know of each, as packed() has it."""
     shutil.rmtree(to, ignore_errors=True)
     os.makedirs(to)
     out = []
@@ -234,14 +238,17 @@ def texts(library: str, to: str) -> list[dict]:
         with contextlib.closing(sqlite3.connect(library)) as its, contextlib.closing(sqlite3.connect(copy)) as db:
             its.backup(db)
         books = Library(copy)
-        works = [w for w in books.works() if w["urn"] not in books.outdated()]
+        works = [w for w in books.works() if w["source"] in SOURCES and w["urn"] not in books.outdated()]
         books.db.close()
         for w in sorted(works, key=lambda w: (lang_of_urn(w["urn"]), w["author"], w["title"])):
             name = w["urn"].split(":")[-1]
             path = os.path.join(tmp, f"text-{name}.db")
             set_apart(copy, w["urn"], path)
-            pack = Pack(name, lang_of_urn(w["urn"]), f"text-{name}.db", w["title"], w["author"],
-                        TEXT_CREDIT[w["source"] == "first1k"], f"{SHARE_ALIKE}; its headwords {WORDS_LICENSE}", "https://github.com/PerseusDL")
+            lang = lang_of_urn(w["urn"])
+            by, license = WORDS_CREDIT[lang]
+            pack = Pack(name, lang, f"text-{name}.db", w["title"], w["author"],
+                        f"{TEXT_CREDIT.get(w['source'], TEXT_CREDIT[''])}; each word’s headword and form found with {by}",
+                        f"{SHARE_ALIKE}; its headwords {license}", "https://github.com/PerseusDL")
             its = packed(pack, path, to) | {"kind": "text", "urn": w["urn"], "words": w["n_tokens"],
                                             "english": bool(translations.shared().of(w["urn"]))}
             out.append(its)

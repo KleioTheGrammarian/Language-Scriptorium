@@ -48,7 +48,7 @@ export function about() {
       el('section', {}, el('h2', {}, 'Whose work is in it'), app.packs.filter(p => p.kind === 'dictionary').map(p => el('p.small', { style: { margin: '0 0 .7rem' } },
         el('b', {}, p.title.split(' · ')[0]), `: ${p.credit}. `, link(p.link, p.license))),
       [...new Map(app.packs.filter(p => p.kind === 'text').map(p => [p.credit, p])).values()].map(p => el('p.small', { style: { margin: '0 0 .7rem' } },
-        el('b', {}, 'The texts'), `: ${p.credit}. `, link(p.link, p.license))),
+        el('b', {}, p.lang === 'la' ? 'Latin texts' : 'Greek texts'), `: ${p.credit}. `, link(p.link, p.license))),
       el('p.small', { style: { margin: '0 0 .7rem' } }, el('b', {}, 'The translations'), ': each says whose it is. From the Perseus Digital Library’s collections. ',
         link('https://creativecommons.org/licenses/by-sa/4.0/', 'Creative Commons Attribution-ShareAlike 4.0')),
       el('p.small', { style: { margin: '0 0 .7rem' } }, el('b', {}, 'Greek and Latin Top 1000'), ': the core vocabularies of Dickinson College Commentaries '

@@ -228,7 +228,8 @@ class WordTest(ReadingTest):
         nominative = {"pos": "NOUN", "feats": "Case=Nom|Gender=Fem|Number=Sing"}
         self.ask("choose_form", urn=ILIAD, p=1, s=0, **nominative)
         self.assertEqual([(self.word(p)["parse"], self.pieces(self.page(), p)[0][1]) for p in (1, 8)],
-                         [("noun · nominative feminine singular", "L0 Nom NOUN"), ("noun · accusative feminine singular", "L0 Acc NOUN")])
+                         [("noun · nominative feminine singular", "L0 Nom NOUN"),
+                          ("noun · accusative feminine singular", "L0 Acc NOUN")])
         its = self.ask("forms", urn=ILIAD, p=1, s=0)
         self.assertEqual((its["read"], its["fixed"]), ("noun · accusative feminine singular", "here"))
         self.ask("choose_form", urn=ILIAD, p=1, s=0)

@@ -80,7 +80,7 @@ def parsed(form: str, lang: str) -> tuple[str, str, str]:
     return WORDS.get(form) or (form, "PROPN" if form[0].isupper() and lang == "grc" else "NOUN", "")
 
 
-def text(folder: str, urn: str, passages: list[tuple[str, str, str]] | None = None, sections: dict | None = None):
+def text(folder: str, urn: str, passages: list[tuple[str, str, str]] | None = None, sections: dict | None = None, source: str = ""):
     """Import a text into the folder's library.db, as a computer does."""
     lang, author, title, its = TEXTS[urn]
     if passages is None:
@@ -89,7 +89,8 @@ def text(folder: str, urn: str, passages: list[tuple[str, str, str]] | None = No
     with contextlib.closing(writer.db):
         words = [[(m.start(), m.end(), m[0], *parsed(m[0], lang)) for m in re.finditer(r"[^\W\d_]+’?", line)]
                  for _, _, line in passages]
-        writer.save_work(urn, {"author": author, "title": title}, "ed", "greekLit" if lang == "grc" else "latinLit", passages,
+        writer.save_work(urn, {"author": author, "title": title}, "ed",
+                         source or ("greekLit" if lang == "grc" else "latinLit"), passages,
                          words, "lookup", sections)
 
 
