@@ -340,6 +340,7 @@ DEFAULT_SETTINGS = {
     "sync_texts": "{}",         # the texts there were in the library then (sync_tables.Files.texts)
     "sync_library": "",         # and which library.db that was
     "sync_last": "0",           # when it was last done
+    "phone_name": "",           # what the others are to call this phone (phone/together.py)
 }
 
 STATE_FIELDS = [f.name for f in fields(CardState)]

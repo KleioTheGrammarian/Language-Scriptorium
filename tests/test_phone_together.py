@@ -272,14 +272,49 @@ class TogetherTest(unittest.TestCase):
                 self.take()
                 self.assertEqual(len(self.on_the_desk()), left)
 
-    def test_a_copy_that_somebody_opens(self):
+    def test_a_copy_of_its_own_is_opened(self):
+        """It's still the same phone, and asks what counts."""
+        self.card("ὁ λόγος", "word")
+        name = self.ask("copy")["name"]                 # (from before it was ever turned on)
+        self.take()
+        self.card("ὁ νόμος", "law")
+        self.take()
+        its = self.ask("step_state")["mine"]
+        for back, left in (("theirs", 2), ("mine", 1)):
+            with self.subTest(back=back):
+                self.ask("go_back", name=name)
+                self.assertEqual((self.ask("step_state")["on"], self.ask("step_state")["mine"]), (True, its))
+                self.assertEqual(self.ask("step_round"), {"older": True})
+                self.ask("step_round", back=back)
+                self.take()
+                self.assertEqual((len(self.cards()), len(self.on_the_desk())), (left, left))
+        self.assertEqual([n for n in os.listdir(self.desk.step.folder) if n.startswith("Phone")], [its])
+
+    def test_a_copy_from_the_computer_is_opened(self):
+        """While they're in step: what's there comes back, and nothing is deleted anywhere."""
         self.card("ὁ λόγος", "word")
         self.take()
-        name = self.ask("copy")["name"]
-        self.ask("go_back", name=name)
-        self.assertFalse(self.ask("step_state")["on"])
-        its = self.ask("step_look")
-        self.assertEqual((its["together"]["cards"], its["differ"]), (1, 0))
+        self.desk.card("ἡ ὁδός", "way")
+        self.desk.sync()
+        its = self.ask("step_state")["mine"]
+        self.copied(self.phone, known=True)
+        self.assertEqual(self.ask("step_state")["mine"], its)
+        self.desk.card("ὁ νόμος", "law")
+        self.bring()
+        self.assertNotIn("older", self.ask("step_round"))
+        self.take()
+        self.assertEqual((len(self.cards()), len(self.on_the_desk())), (3, 3))
+        self.assertEqual([n for n in os.listdir(self.desk.step.folder) if n.startswith("Phone")], [its])
+
+    def test_another_name_the_second_time(self):
+        self.card("ὁ λόγος", "word")
+        self.take()
+        its = self.ask("step_state")["mine"]
+        self.ask("step_off")
+        self.assertEqual(self.ask("step_name", name="Pixel")["name"], "Pixel")
+        self.assertEqual(self.take(), ["Pixel"])
+        self.assertEqual(self.ask("step_state")["mine"], its)           # (its folder keeps its name)
+        self.assertEqual([c.name for c in sync.computers(self.desk.step.folder)], ["Desk", "Pixel"])
 
     def test_turned_off_and_on_again(self):
         self.card("ὁ λόγος", "word")

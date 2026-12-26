@@ -485,7 +485,8 @@ class InStep:
         missing = {its_sum: name for name, its_sum in done.sums.items() if its_sum not in there}
         everywhere = {p for c in os.listdir(done.folder) for p in _listed(os.path.join(done.folder, c, PICTURES))}
         pictures = pictures_in(done.state) - everywhere
-        if mine and not missing and not pictures and mine.pieces == done.sums and mine.serial <= done.serial:
+        same = mine is not None and (mine.pieces, mine.name) == (done.sums, done.me[1])
+        if same and not missing and not pictures and mine.serial <= done.serial:
             return False
         for name in pictures:
             data = done.files.picture(name)

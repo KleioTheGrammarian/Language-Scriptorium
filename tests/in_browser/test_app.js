@@ -197,9 +197,31 @@ export const tests = {
     await desk('fail', { what: 'files/list_folder/continue', status: 401, times: 1, said: 'invalid_access_token/' });
     await stepped(true).catch(() => {});
     await until('that somebody has to sign in again', () => button('Connect Dropbox') && /Sign in once more/.test(said()));
+    await click('Today', () => $('[data-tab=today]'));
+    await until('that it is said there too', () => /This phone isn’t in step with your computer/.test(said()) && /Dropbox wants you to sign in again/.test(said()));
+    await click('look at it', () => button('Look at it'));
     await click('again', () => button('Connect Dropbox'));
     await until('back, and in step', () => /In step with Desk/.test(said()) && /It’s connected/.test(said()), 90);
     await decks(3, 2);
+    await click('Today', () => $('[data-tab=today]'));
+    await until('today', () => /Review/.test(said()));
+    same(/isn’t in step/.test(said()), false);
+  },
+
+  async 'an answer goes there when the reviewing is over'() {
+    await desk('asked');
+    await click('review', () => $('.duty button.primary'));
+    await click('the answer', () => button('Show answer'));
+    const front = $('.r-front').innerText;
+    all('.rate')[3].click();
+    await until('the next one, or the end', () => $('.r-front')?.innerText !== front || /You answered/.test($('.review').innerText));
+    same((await desk('asked')).length, 0, 'not while cards are up:');
+    await click('close', () => button('Close') ?? $('.review [aria-label=Close]') ?? $('.review [aria-label="Stop reviewing"]'));
+    let sent = false;
+    for (let k = 0; k < 40 && !sent; k++) { await pause(250); sent = (await desk('asked')).some(x => x.startsWith('files/upload')); }
+    same(sent, true, 'it was sent:');
+    await desk('round');
+    same((await desk('cards')).some(c => c[0] === front && c[3] > 0), true, JSON.stringify(await desk('cards')));
   },
 
   async 'a text is downloaded, and read'() {

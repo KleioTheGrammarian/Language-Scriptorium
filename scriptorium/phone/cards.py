@@ -367,15 +367,20 @@ class Cards:
 
     def go_back(self, name: str) -> dict:
         """Have a copy take the place of the cards here. What there is now is copied first."""
-        copy = self._copy(name)
+        copy, store = self._copy(name), self.store
+        mine = {key: store.setting(key) for key in ("sync_on", "sync_folder", "sync_me", "phone_name")}     # which device this is
+        serial = int(store.setting("sync_serial") or 0)
         backups.go_back(copy, self.path)                # (it's put beside the other, before anything else is written)
         if self.store.counts(time.time())[0]:
             self.store.backup(self.copies_folder, "cards-before-going-back")
         self.close()
         store = self.store                              # (it takes its place as it's opened)
-        for key, value in ITS_OWN.items():              # (this isn't the computer that it's from)
+        for key, value in (ITS_OWN | {k: v for k, v in mine.items() if v}).items():     # (not the computer that it's from)
             store.set_setting(key, value)
         if name == CAME:
+            # (with a copy of the phone's own, it's asked what counts, as that's older than what the others know of this phone. This
+            # one is a computer's, so it's just the state from which this phone goes on.)
+            store.set_setting("sync_serial", str(max(serial, int(store.setting("sync_serial") or 0))))
             os.remove(copy)
         return self.today()
 

@@ -147,6 +147,6 @@ Phones show polytonic Greek in a font of their own. To have one come with the ap
 What the pages ask and what's built; the storage, and the whole app used in a browser; and the core's tests with their files in the
 phone's storage:
 
-    python -m unittest tests.test_phone tests.test_phone_cards tests.test_phone_reading tests.test_phone_library
-    python -m tests.in_browser files app
+    python -m unittest tests.test_phone tests.test_phone_cards tests.test_phone_reading tests.test_phone_library tests.test_phone_together
+    python -m tests.in_browser files app dropbox
     python -m tests.in_browser --stored

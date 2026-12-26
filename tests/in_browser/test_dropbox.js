@@ -152,7 +152,7 @@ export const tests = {
     await desk('forget');
     dropbox.until = 0;
     await fails('SignedOut', round);
-    same([dropbox.on, kept], [false, {}]);
+    same([dropbox.on, dropbox.lost], [false, true]);
   },
 
   async 'taking it back'() {

@@ -128,6 +128,10 @@ function today() {
     out.push(el('div.card', {}, el('h2', {}, 'Save a copy of your cards'), el('p', {}, `They’re only on this phone. The last copy was ${days} days ago.`),
       el('button', { onclick: () => app.go({ at: 'copies' }) }, 'Save one')));
   }
+  if (app.step.older || app.step.lost) {
+    out.push(el('div.card', {}, el('h2', {}, 'This phone isn’t in step with your computer'), el('p', {}, app.step.older ? 'An older copy of your cards was put back. Say what is to count.' : 'Dropbox wants you to sign in again.'),
+      el('button', { onclick: () => app.go({ at: 'together', tab: 'more' }) }, 'Look at it')));
+  }
   if (app.ready && none) {
     out.push(el('p.lead', {}, 'Start with a dictionary. It stays on your phone and needs no internet, and you can look up any form you meet.'),
       pair('Greek', 'LSJ, the great Greek–English dictionary, and the forms of the words.', ['lsj', 'greek-forms']),
@@ -218,7 +222,11 @@ async function start(take = false) {
 }
 
 listen(({ pack: its, here, elsewhere, texts, gone, reading, catalogue, step, cards }) => {
-  if (step) app.step = step;
+  if (step) {
+    const was = app.step;
+    app.step = step;
+    if (now.at === 'today' && (was.older !== step.older || was.lost !== step.lost)) redraw();
+  }
   if (cards) { app.dayNow().then(() => { if (AFTER_STEP.includes(now.at)) redraw(); }, () => {}); }
   if (gone) app.gone(texts);
   if (reading) app.readings.set(reading.urn, reading);

@@ -4,6 +4,7 @@ that each writes its own part of. The phone has that folder in its own storage. 
 there the same."""
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import time
@@ -44,8 +45,7 @@ class Together:
         return self._step
 
     def _name(self) -> str:
-        row = self._store.q("SELECT value FROM settings WHERE key = ?", (SETTING,)).fetchone()
-        return row[0] if row and row[0] else NAME
+        return self._store.setting(SETTING) or NAME
 
     @property
     def _there(self) -> str:
@@ -57,10 +57,12 @@ class Together:
     def step_state(self) -> dict:
         """Whether it's on, with whom, and what there is to say about it."""
         step, last = self.step, self._last
-        others = [c for c in sync.computers(step.folder) if c.id != step.me[0]] if step.on else []
+        there = sync.computers(step.folder) if step.on else []
+        others, mine = [c for c in there if c.id != step.me[0]], next((c for c in there if c.id == step.me[0]), None)
+        its_folder = os.path.basename(mine.folder) if mine else f"{sync.safe_name(step.me[1])}-{step.me[0]}"
         langs, here = self._store.languages(), {w["urn"] for w in self.reading.library.works()}
         texts = {u for c in others for u in c.texts if u not in here and not is_own(u) and lang_of_urn(u) in langs}
-        return {"on": step.on, "name": self._name(), "mine": f"{sync.safe_name(step.me[1])}-{step.me[0]}" if step.on else "",
+        return {"on": step.on, "name": self._name(), "mine": its_folder if step.on else "",
                 "last": step.last, "changed": step.on and (step.changed_here or step.to_send), "kept": len(step.kept()),
                 "others": [{"name": c.name, "when": c.time} for c in others],
                 "waiting": last.waiting if last else [], "newer": last.newer if last else [], "texts": sorted(texts)}
@@ -68,7 +70,11 @@ class Together:
     def step_name(self, name: str) -> dict:
         """What the others are to call this phone. Only before it's on: they know it by that name then."""
         if name.strip() and not self.step.on:
-            self._store.set_setting(SETTING, " ".join(sync.safe_name(name).split()))
+            name, store = " ".join(sync.safe_name(name).split()), self._store
+            store.set_setting(SETTING, name)
+            if self.step.me[0]:                         # (it was on once: it's still the same phone)
+                its_id, _, place = json.loads(store.setting("sync_me"))
+                store.set_setting("sync_me", json.dumps([its_id, name, place]))
             self._step = None
         return self.step_state()
 

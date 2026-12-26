@@ -266,6 +266,7 @@ const step = {
     files.write(f, bytes, 0);
     files.save(f);
     if (up.folder.has(name)) { files.move(f, up, name); seen.changed(`step/${path}`); } else files.move(f, up, name);
+    arrived = true;
   },
   list: folder => [...files.find(`step/${folder}`)?.folder?.keys() ?? []].filter(n => /^[0-9a-f]{64}$/.test(n)),
   /** A file, or a folder with all that's in it. */
@@ -275,27 +276,26 @@ const step = {
     for (const name of [...its.folder?.keys() ?? []]) step.remove(`${path}/${name}`);
     files.remove(its);
     seen.changed(`step/${path}`);
+    arrived = true;
   },
 };
-let stepping = null, turn = Promise.resolve(), trouble = '', older = false;
+let stepping = null, turn = Promise.resolve(), trouble = '', older = false, arrived = false;       // (something came that isn't put together yet)
 /** What has to do with the folder is done one after the other. */
 const inTurn = fn => { const its = turn.then(fn); turn = its.catch(() => {}); return its; };
 const ITS_TURN = ['step_look', 'step_begin', 'step_off', 'step_file', 'step_bring', 'go_back'];
 
 /** Tell the page how it stands. */
-const stepNews = (more = {}) => files && postMessage({ step: { dropbox: dropbox.on, can: dropbox.can, trouble, older, ...more } });
+const stepNews = (more = {}) => files && postMessage({ step: { dropbox: dropbox.on, can: dropbox.can, lost: dropbox.lost, trouble, older, ...more } });
 
-/** Bring what the others have written to Dropbox. Whether there was anything. */
+/** Bring what the others have written to Dropbox. */
 async function bringStep(mine) {
-  let came = false;
   for (let tries = 1; tries < 4; tries++) {
     await dropbox.look();
-    came = await dropbox.bring(mine, (n, all) => stepNews({ busy: `Bringing what’s new: ${n} of ${all}…` })) || came;
+    await dropbox.bring(mine, (n, all) => stepNews({ busy: `Bringing what’s new: ${n} of ${all}…` }));
     await files.settle();
     if (!dropbox.missed) break;
     await pause(1000 * tries);
   }
-  return came;
 }
 
 /** Cards, marks or texts of somebody's own have come from another device. */
@@ -303,18 +303,21 @@ function stepCame(done) { if (done?.changed?.length) { postMessage({ cards: done
 
 /** Once round: bring what the others have written, put it together with what's here, and send what's new. Asked for again meanwhile,
  * it's the same round. always: also if nothing seems to have changed. back: what to do with older cards (Together.step_round). */
-function keepStep({ always = false, back = '' } = {}) {
+async function keepStep({ always = false, back = '' } = {}) {
+  if (back) await stepping?.catch(() => {});            // (that one doesn't know of it)
   return stepping ??= inTurn(async () => {
     const its = asked('step_state');
     if (!its.on) return null;
     let done = null;
     try {
       stepNews({ busy: 'Looking what’s new…' });
-      const came = dropbox.on && await bringStep(its.mine);
-      if (came || its.changed || always || back || older) {
+      if (dropbox.on) await bringStep(its.mine);
+      if (arrived || its.changed || always || back || older) {
         stepNews({ busy: 'Putting it together…' });
+        arrived = false;
         done = await answered('step_round', { back });
         older = !!done.older;
+        arrived ||= !!done.later;
         stepCame(done);
       }
       if (dropbox.on && !older) await dropbox.give(its.mine, (n, all) => stepNews({ busy: `Sending what’s new: ${n} of ${all}…` }));
@@ -343,11 +346,13 @@ const does = {
     beside();
     await files.settle();
     if (Object.values(here).some(x => x.length)) readUnread();
-    return { version, here, packs: packs.map(state), took: performance.now() - t, step: { dropbox: dropbox.on, can: dropbox.can } };
+    return { version, here, packs: packs.map(state), took: performance.now() - t, step: { dropbox: dropbox.on, can: dropbox.can, lost: dropbox.lost } };
   },
   async ask({ what, its, id }) {
     const now = () => answered(what, its, sofar => postMessage({ id, sofar })), answer = await (ITS_TURN.includes(what) ? inTurn(now) : now());
     if (what === 'step_begin') stepCame(answer);
+    if (what === 'step_bring') arrived = true;
+    if (what === 'step_off') older = false;
     if (what === 'go_back') readUnread();              // (the cards of a computer can have texts of somebody's own with them)
     return answer;
   },
@@ -416,7 +421,7 @@ const does = {
   },
   /** Bring what's in Dropbox, before it's put together the first time. */
   async there() { try { await inTurn(() => bringStep('')); trouble = ''; } finally { stepNews(); } },
-  async undropbox() { await dropbox.disconnect(); await files.settle(); stepNews(); },
+  async undropbox() { await inTurn(() => dropbox.disconnect()); trouble = ''; await files.settle(); stepNews(); },
   async room() { return { ...await navigator.storage.estimate(), kept: await navigator.storage.persisted() }; },
 };
 

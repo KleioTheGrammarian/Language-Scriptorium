@@ -45,7 +45,7 @@ async function toDropbox(code) {
 
 // ---------------------------------------------------------------- the page
 export function together() {
-  const body = el('div'), busy = el('div', { role: 'status' });
+  const body = el('div.step'), busy = el('div', { role: 'status' });
   let its = null, look = null, given = null, said = '', looking = false, drawn = false;
 
   const again = async () => {
@@ -62,7 +62,7 @@ export function together() {
     } catch (e) { fill(body, app.trouble(e)); }
     looking = false;
   };
-  const working = () => fill(busy, app.step.busy ? el('p.note', {}, app.step.busy) : app.step.trouble && el('p.note.wrong', {}, app.step.trouble));
+  const working = () => fill(busy, app.step.busy ? el('p.note', {}, app.step.busy) : (app.step.trouble || app.step.lost) && el('p.note.wrong', {}, app.step.trouble || 'Dropbox wants you to sign in again.'));
 
   /** Do something that takes a while, and show how it stands then. */
   const act = (button, fn) => doing(button, async () => { said = ''; try { await fn(); } finally { await again(); } });

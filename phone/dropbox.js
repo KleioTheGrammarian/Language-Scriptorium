@@ -39,6 +39,8 @@ export class Dropbox {
 
   get can() { return !!this.key; }
   get on() { return !!this.kept.get().refresh; }
+  /** Whether it was, till Dropbox wanted somebody to sign in again. */
+  get lost() { return !!this.kept.get().lost; }
 
   // ---------------------------------------------------------------- signing in
   async tokens(its) {
@@ -76,7 +78,9 @@ export class Dropbox {
       let r;
       try { r = await fetch(`${to}/2/${what}`, { method: 'POST', headers, body: body ?? (raw || arg === null ? undefined : JSON.stringify(arg)) }); }
       catch { throw wrong('Offline', 'Dropbox can’t be reached just now.'); }
-      if (r.ok) return raw ? new Uint8Array(await r.arrayBuffer()) : r.json().catch(() => null);
+      if (r.ok) {
+        try { return raw ? new Uint8Array(await r.arrayBuffer()) : await r.json(); } catch { throw wrong('Offline', 'The connection to Dropbox was lost.'); }
+      }
       const said = await r.text(), summary = (() => { try { return JSON.parse(said).error_summary ?? ''; } catch { return ''; } })();
       if (r.status === 401 && tries < 3) { this.until = 0; continue; }
       if ((r.status === 429 || r.status >= 500) && tries < TRIES) { await pause(Math.min(60, +(r.headers.get('Retry-After') ?? 2 ** tries)) * 1000 + 100); continue; }
@@ -89,7 +93,7 @@ export class Dropbox {
     const { refresh } = this.kept.get();
     if (!refresh) throw wrong('SignedOut', 'You’re not signed in to Dropbox.');
     try { await this.tokens({ grant_type: 'refresh_token', refresh_token: refresh }); }
-    catch (e) { if (e.name === 'SignedOut') this.kept.set({}); throw e; }
+    catch (e) { if (e.name === 'SignedOut') this.kept.set({ lost: true }); throw e; }
   }
 
   // ---------------------------------------------------------------- what's there
