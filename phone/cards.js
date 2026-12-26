@@ -150,60 +150,78 @@ export function deck(state) {
 }
 
 // ---------------------------------------------------------------- one card
-export function card(state) {
-  const box = el('div'), title = state.card ? 'Card' : 'Add a card', KEYS = ['front', 'back', 'deck', 'hint'];
-  const field = (name, says, lines) => {
-    const f = lines ? el('textarea', { rows: lines, id: `f-${name}` }) : el('input', { type: 'text', id: `f-${name}`, autocomplete: 'off', list: name === 'deck' ? 'decks' : null });
-    f.addEventListener('input', () => {
-      app.remember({ [name]: f.value });
-      if (!state.card) kept.set('draft', Object.fromEntries(KEYS.map(k => [k, state[k] ?? '']).concat([['unit', state.unit ?? '']])));
-    });
-    return [f, el('div.field', {}, el('label', { for: f.id }, says), f, lines && greekRow(f))];
-  };
+const FIELDS = { front: ['Front', 2], back: ['Back', 3], deck: ['Deck'], hint: ['Your own hint'] };       // each with its lines, if it's more than one
 
-  function draw(its, decks) {
-    const said = el('div', { role: 'status' }), draft = !state.card && state.front === undefined ? kept.get('draft', {}) : {};
-    const [front, one] = field('front', 'Front', 2), [back, two] = field('back', 'Back', 3), [where, three] = field('deck', 'Deck'), [hint, four] = field('hint', 'Your own hint');
-    Object.assign(state, { unit: state.unit ?? draft.unit });
-    for (const [f, name, usual] of [[front, 'front', ''], [back, 'back', ''], [where, 'deck', kept.get('deck', 'My words')], [hint, 'hint', '']]) f.value = state[name] ?? draft[name] ?? its?.[name] ?? usual;
-    const save = async sureOfIt => {
-      const got = await ask('save', { front: front.value, back: back.value, deck: where.value, hint: hint.value, card: state.card ?? 0, unit: state.unit ?? '', sure: sureOfIt === true });
-      if (got.trouble) { fill(said, el('p.wrong', {}, got.trouble)); return; }
-      if (got.already) {
-        const a = got.already;
-        fill(said, el('p.note', {}, `You have one like this in ${a.deck}: ${a.front} / ${a.back}`), el('div.row', {}, el('button', { onclick: () => save(true) }, 'Add it all the same'),
-          el('button', { onclick: () => app.swap({ at: 'card', card: a.id }) }, 'Go to that one')));
-        return;
-      }
-      kept.set('deck', where.value);
-      app.dayNow();
-      if (state.card || state.unit) { app.leave(); return; }
-      kept.set('draft', {});
-      app.swap({ at: 'card', deck: where.value, front: '', saved: front.value.split('\n')[0] || 'the card' });
-    };
-    fill(box, state.saved && el('p.note', { role: 'status' }, `Saved: ${state.saved}`), its && !its.front && side(its, 'front'), one, its && its.images.back && side({ ...its, back: '' }, 'back'), two, three,
-      el('datalist', { id: 'decks' }, decks.map(d => el('option', { value: d.deck }))), four, said,
-      el('div.row.actions', {}, el('button.primary', { onclick: save }, state.card ? 'Save' : 'Add it')), its && about(its));
-    if (!state.card && !front.value) front.focus({ preventScroll: true });
+export function card(state) {
+  const box = el('div'), title = state.card ? 'Card' : 'Add a card';
+
+  /** What's written is kept as it's written: a new card's even if the app is closed. */
+  function keep(name, text) {
+    app.remember({ [name]: text });
+    if (!state.card) kept.set('draft', Object.fromEntries([...Object.keys(FIELDS), 'unit'].map(k => [k, state[k] ?? ''])));
   }
 
+  function field(name, text) {
+    const [says, lines] = FIELDS[name], id = `f-${name}`, on = { id, oninput: e => keep(name, e.target.value) };
+    const f = lines ? el('textarea', { rows: lines, ...on }) : el('input', { type: 'text', autocomplete: 'off', list: name === 'deck' ? 'decks' : null, ...on });
+    f.value = text;
+    return el('div.field', {}, el('label', { for: id }, says), f, lines && greekRow(f));
+  }
+
+  function draw(its, decks) {
+    const draft = !state.card && state.front === undefined ? kept.get('draft', {}) : {}, usual = { deck: kept.get('deck', 'My words') };
+    state.unit ??= draft.unit;
+    const [front, back, deck, hint] = Object.keys(FIELDS).map(k => field(k, state[k] ?? draft[k] ?? its?.[k] ?? usual[k] ?? ''));
+    const said = el('div', { role: 'status' }), save = el('button.primary', { onclick: () => doing(save, () => saved(said)) }, state.card ? 'Save' : 'Add it');
+    fill(box, state.saved && el('p.note', { role: 'status' }, `Saved: ${state.saved}`),
+      its && !its.front && side(its, 'front'), front, its?.images.back && side({ ...its, back: '' }, 'back'), back, deck, hint,
+      el('datalist', { id: 'decks' }, decks.map(d => el('option', { value: d.deck }))), said, el('div.row.actions', {}, save), its && about(its));
+    const first = front.querySelector('textarea');
+    if (!state.card && !first.value) first.focus({ preventScroll: true });
+  }
+
+  /** Save it, unless there's something to say first. */
+  async function saved(said, sure = false) {
+    const its = Object.fromEntries(Object.keys(FIELDS).map(k => [k, box.querySelector(`#f-${k}`).value]));
+    const got = await ask('save', { ...its, card: state.card ?? 0, unit: state.unit ?? '', sure });
+    if (got.trouble) { fill(said, el('p.wrong', {}, got.trouble)); return; }
+    if (got.already) {
+      const { id, deck, front, back } = got.already, all = el('button', { onclick: () => doing(all, () => saved(said, true)) }, 'Add it all the same');
+      fill(said, el('p.note', {}, `You have one like this in ${deck}: ${front} / ${back}`),
+        el('div.row', {}, all, el('button', { onclick: () => app.swap({ at: 'card', card: id }) }, 'Go to that one')));
+      return;
+    }
+    kept.set('deck', its.deck);
+    await app.dayNow();
+    if (!state.card) kept.set('draft', {});
+    if (state.card || state.unit) app.leave();
+    else app.swap({ at: 'card', deck: its.deck, front: '', saved: its.front.split('\n')[0] || 'the card' });         // (and on to another)
+  }
+
+  /** What's known of a card that you have, and what can be done with it. */
   function about(its) {
-    const act = what => async () => { await ask(what, { card: its.id }); app.dayNow(); show(); };
-    const studied = its.state !== 'new';
-    return [el('section', {}, el('h2', {}, its.when === 'off' ? 'It’s turned off' : its.when === 'new' ? 'You haven’t studied it yet' : its.when === 'due' ? 'It’s due' : `It comes up ${its.when}`),
-      studied && el('p.small', {}, [its.chance !== null && `You’d remember it now with a chance of ${its.chance} %.`, its.lapses > 0 && ` Forgotten ${its.lapses} time${its.lapses === 1 ? '' : 's'}.`].filter(Boolean).join('')),
+    const studied = its.state !== 'new', times = `${its.lapses} time${its.lapses === 1 ? '' : 's'}`;
+    const when = { off: 'It’s turned off', new: 'You haven’t studied it yet', due: 'It’s due' }[its.when] ?? `It comes up ${its.when}`;
+    const act = (what, more = {}) => e => doing(e.target, async () => { await ask(what, { card: its.id, ...more }); await app.dayNow(); await show(); });
+    const drop = async () => { await ask('delete', { card: its.id }); await app.dayNow(); app.leave(); };
+    return [
+      el('section', {}, el('h2', {}, when), studied && el('p.small', {}, its.chance !== null && `You’d remember it now with a chance of ${its.chance} %. `,
+        its.lapses > 0 && `Forgotten ${times}.`),
       its.gap && el('p.small', {}, 'On your computer it’s shown as a sentence with its word missing. Here it’s as it’s written, until the texts are here too.')),
-    el('div.row.actions', {}, el('button', { onclick: async () => { await ask('turn', { card: its.id, off: !its.off }); app.dayNow(); show(); } }, its.off ? 'Turn it on' : 'Turn it off'),
-      studied && el('button', { onclick: act('forget') }, 'I’ve forgotten it'), studied && el('button', { onclick: e => sure(e.target, act('reset'), 'Make it new?') }, 'Start it again'),
-      el('button', { onclick: e => sure(e.target, async () => { await ask('delete', { card: its.id }); app.dayNow(); app.leave(); }) }, 'Delete')),
-    its.history.length > 0 && el('section', {}, el('h2', {}, 'Your answers'), el('ul.answers', {}, its.history.map(h => el('li', {}, el('span', { 'data-rating': h.rating }, h.marked ? '–' : h.rating),
-      el('span', {}, h.when), el('span.small', {}, h.marked ? 'marked as forgotten' : [h.band, h.gap && `, back in ${h.gap}`])))))];
+      el('div.row.actions', {}, el('button', { onclick: act('turn', { off: !its.off }) }, its.off ? 'Turn it on' : 'Turn it off'),
+        studied && el('button', { onclick: act('forget') }, 'I’ve forgotten it'),
+        studied && el('button', { onclick: e => sure(e.target, () => act('reset')(e), 'Make it new?') }, 'Start it again'),
+        el('button', { onclick: e => sure(e.target, () => doing(e.target, drop)) }, 'Delete')),
+      its.history.length > 0 && el('section', {}, el('h2', {}, 'Your answers'), el('ul.answers', {}, its.history.map(h => el('li', {},
+        el('span', { 'data-rating': h.rating }, h.marked ? '–' : h.rating), el('span', {}, h.when),
+        el('span.small', {}, h.marked ? 'marked as forgotten' : [h.band, h.gap && `, back in ${h.gap}`]))))),
+    ];
   }
 
   async function show() {
     if (!app.ready) { fill(box, el('p.small', {}, 'One moment…')); return; }
     try {
-      const [its, decks] = [state.card ? await ask('card', { card: state.card }) : null, await ask('decks')];
+      const its = state.card ? await ask('card', { card: state.card }) : null, decks = await ask('decks');
       if (state.card && !its) { fill(box, el('p.lead', {}, 'This card is gone.')); return; }
       draw(its, decks);
       app.settled();
@@ -213,34 +231,57 @@ export function card(state) {
   return { title, page: [app.top(title), box], again: () => { if (!box.querySelector('textarea')) show(); } };
 }
 
+/** Do something that a button asks for. It can't be pressed again meanwhile, and if it goes wrong, that's said. */
+export async function doing(button, fn) {
+  button.disabled = true;
+  try { await fn(); } catch (e) { app.say(`That didn’t work: ${e.message}`, el('button', { onclick: () => app.say('') }, 'Close')); }
+  button.disabled = false;
+}
+
 // ---------------------------------------------------------------- the statistics
+/** A row of bars. A tap on one says what it is, under them. */
+function bars(its, about) {
+  const most = Math.max(1, ...its.map(x => x.n)), told = el('p.small', { role: 'status' }, about);
+  return el('figure.bars', {}, el('div.plot', {}, its.map(({ day, n }) => {
+    const says = `${day}: ${n}`;
+    return el('button', { 'aria-label': says, title: says, onclick: () => fill(told, says) }, el('span', { style: { height: `${100 * n / most}%` } }));
+  })), told);
+}
+
 export function stats() {
-  const bars = (its, about, says) => {
-    const most = Math.max(1, ...its.map(x => x.n)), told = el('p.small', { role: 'status' }, about);
-    return el('figure.bars', {}, el('div.plot', {}, its.map(x => el('button', { 'aria-label': says(x), title: says(x), onclick: () => fill(told, says(x)) },
-      el('span', { style: { height: `${100 * x.n / most}%` } })))), told);
-  };
-  return asking('Statistics', 'statistics', {}, its => {
-    const known = its.recall === null ? '–' : `${its.recall} %`;
-    const tile = (n, says) => el('div', {}, el('b', {}, typeof n === 'number' ? n.toLocaleString('en') : n), el('span.small', {}, says));
-    return [el('div.tiles', {}, tile(its.reviewed_today, 'answers today'), tile(its.streak, its.streak === 1 ? 'day in a row' : 'days in a row'), tile(known, `remembered, of ${its.recall_n.toLocaleString('en')} in 30 days. You aim for ${its.aim} %`)),
-      el('section', {}, el('h2', {}, 'Answers a day'), bars(its.days.map(d => ({ n: d.answers, day: d.day })), 'The last 30 days. Tap one for its number.', x => `${x.day}: ${x.n}`)),
-      el('section', {}, el('h2', {}, 'Cards coming up'), bars(its.forecast.map((n, i) => ({ n, day: i ? i === 1 ? 'Tomorrow' : `In ${i} days` : 'Today' })), 'The next 14 days, without new ones.', x => `${x.day}: ${x.n}`)),
-      el('section', {}, el('h2', {}, 'Your cards'), el('div.tiles', {}, tile(its.review, 'learned'), tile(its.learning, 'being learned'), tile(its.new, 'not started')))];
-  });
+  const number = n => n.toLocaleString('en'), tile = (n, says) => el('div', {}, el('b', {}, n), el('span.small', {}, says));
+  const on = i => i > 1 ? `In ${i} days` : i ? 'Tomorrow' : 'Today';
+  return asking('Statistics', 'statistics', {}, its => [
+    el('div.tiles', {}, tile(number(its.reviewed_today), 'answers today'), tile(number(its.streak), its.streak === 1 ? 'day in a row' : 'days in a row'),
+      tile(its.recall === null ? '–' : `${its.recall} %`, `remembered, of ${number(its.recall_n)} in 30 days. You aim for ${its.aim} %`)),
+    el('section', {}, el('h2', {}, 'Answers a day'), bars(its.days.map(d => ({ day: d.day, n: d.answers })), 'The last 30 days. Tap one for its number.')),
+    el('section', {}, el('h2', {}, 'Cards coming up'), bars(its.forecast.map((n, i) => ({ day: on(i), n })), 'The next 14 days, without new ones.')),
+    el('section', {}, el('h2', {}, 'Your cards'),
+      el('div.tiles', {}, tile(number(its.review), 'learned'), tile(number(its.learning), 'being learned'), tile(number(its.new), 'not started'))),
+  ]);
 }
 
 // ---------------------------------------------------------------- how cards come up
 export function rules() {
   return asking('Cards', 'settings', {}, function draw(its) {
-    const set = (name, value, lang = '') => async e => { const now = await ask('set', { name, value, lang }); fill(e.target.closest('.rules'), draw(now)); app.dayNow(); };
-    const steps = (name, says, by, about, value = its[name], lang = '') => el('div.setting.steps', {}, el('span', {}, says, about && el('div.small', {}, about)),
-      el('button', { 'aria-label': `${says}: fewer`, onclick: set(name, value - by, lang) }, '−'), el('b', {}, value), el('button', { 'aria-label': `${says}: more`, onclick: set(name, value + by, lang) }, '+'));
-    const tick = (on, says, about, change) => el('label.tick', {}, el('input', { type: 'checkbox', checked: on, onchange: change }), el('span', {}, says, about && el('div.small', {}, about)));
-    return el('div.rules', {}, its.limits.length ? its.limits.map(l => steps('new_per_day', `New cards a day, ${l.name}`, 1, '', l.new, l.lang)) : steps('new_per_day', 'New cards a day', 1),
-      steps('retention', 'Aim to remember', 1, 'Percent of the cards that come up. More means more reviews.'), steps('popup_minutes', 'A forgotten card is back in', 5, 'Minutes'),
-      tick(!!its.type_answers, 'Type the answers', 'What you type is checked, and a rating suggested.', e => set('type_answers', e.target.checked ? 1 : 0)(e)),
-      !!its.type_answers && tick(!!its.type_accents, 'Accents and breathings count', '', e => set('type_accents', e.target.checked ? 1 : 0)(e)),
-      tick(kept.get('numbers', false), 'Rate from 1 to 10', 'As on the computer, in place of the four buttons. (Each of the four can be held for its numbers, too.)', e => kept.set('numbers', e.target.checked)));
+    const set = async (e, name, value, lang = '') => {
+      const box = e.target.closest('.rules'), now = await ask('set', { name, value, lang });
+      box.replaceWith(draw(now));
+      app.dayNow();
+    };
+    const about = (says, more) => el('span', {}, says, more && el('div.small', {}, more));
+    const steps = (says, more, by, name, value = its[name], lang = '') => el('div.setting.steps', {}, about(says, more),
+      el('button', { 'aria-label': `${says}: less`, onclick: e => set(e, name, value - by, lang) }, '−'), el('b', {}, value),
+      el('button', { 'aria-label': `${says}: more`, onclick: e => set(e, name, value + by, lang) }, '+'));
+    const tick = (says, more, on, change) => el('label.tick', {}, el('input', { type: 'checkbox', checked: on, onchange: change }), about(says, more));
+    const ticked = (says, more, name) => tick(says, more, !!its[name], e => set(e, name, +e.target.checked));
+    return el('div.rules', {},
+      its.limits.length ? its.limits.map(l => steps(`New cards a day, ${l.name}`, '', 1, 'new_per_day', l.new, l.lang)) : steps('New cards a day', '', 1, 'new_per_day'),
+      steps('Aim to remember', 'Percent of the cards that come up. More means more reviews.', 1, 'retention'),
+      steps('A forgotten card is back in', 'Minutes', 5, 'popup_minutes'),
+      ticked('Type the answers', 'What you type is checked, and a rating suggested.', 'type_answers'),
+      !!its.type_answers && ticked('Accents and breathings count', '', 'type_accents'),
+      tick('Rate from 1 to 10', 'As on the computer, in place of the four buttons. (Each of the four can be held for its numbers, too.)',
+        kept.get('numbers', false), e => kept.set('numbers', e.target.checked)));
   });
 }
