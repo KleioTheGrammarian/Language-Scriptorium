@@ -126,7 +126,8 @@ PACKS = (
 SHIPPED = {"greek_latin/across.db": Pack(
     "greek-latin", "both", "across.db", "Greek and Latin",
     "Greek words in Latin and Latin words in Greek, and the Bible in both, for those who study both. The exercises with Greek and Latin "
-    "together go by it.", "Made for Scriptorium from LSJ, Lewis & Short and the Greek and Latin Bibles", SHARE_ALIKE,
+    "together go by it.", "The Scriptorium authors, from Middle Liddell, LSJ, Lewis and Lewis & Short (Perseus Digital Library), the "
+    "Dickinson College core vocabulary and Wilfred Major’s list, and by matching the verses of the Greek and the Latin Bible", SHARE_ALIKE,
     "https://github.com/PerseusDL/lexica")}
 
 
