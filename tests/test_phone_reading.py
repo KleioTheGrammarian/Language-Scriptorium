@@ -64,6 +64,8 @@ class ShelfTest(ReadingTest):
         self.page()
         self.assertEqual(self.ask("shelf")[0]["title"], "Iliad")            # (what was read last)
         self.assertEqual([t["title"] for t in self.ask("remove", urn=ILIAD)], ["Gallic War"])
+        with self.assertRaisesRegex(LookupError, "isn’t on the phone any more"):
+            self.page()
 
     def test_word_for_word(self):
         with tempfile.TemporaryDirectory() as tmp:

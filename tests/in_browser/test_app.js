@@ -128,6 +128,19 @@ export const tests = {
     await click('book 2', () => $('.books button:last-child'));
     await click('its page', () => /^2\.1–3/.test($('.pages').innerText) && $('.pages button'));
     await until('book 2', () => /Iliad 2\.1–3/.test($('.r-title').innerText));
+    $('.r-title').click();
+    await until('the field', () => $('.sheet input[type=search]'));
+    for (const [typed, where] of [['1.50', /Iliad 1\.46–60/], ['2.1', /Iliad 2\.1–3/]]) {
+      if (!$('.sheet input')) { $('.r-title').click(); await until('the field again', () => $('.sheet input[type=search]')); }
+      $('.sheet input').value = typed;
+      $('.sheet input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await until(typed, () => where.test($('.r-title').innerText) && $('.sheet').hidden);
+      await pause(200);
+      $('.r-title').click();
+      await until('the field once more', () => !$('.sheet').hidden && $('.sheet input[type=search]'));
+    }
+    $('.sheet [aria-label=Close]').click();
+    await pause(200);
     its.back();
     await until('the list of texts', () => $('[data-pack="tlg0012.tlg001"]'));
   },

@@ -98,6 +98,8 @@ class Reading:
 
     def _open(self, urn: str) -> Text:
         if self._text is None or self._text[0] != self.library.stamp or self._text[1].urn != urn:
+            if self.library.work(urn) is None:
+                raise LookupError("This text isn’t on the phone any more.")
             self._text = self.library.stamp, Text(self.library, urn)
         return self._text[1]
 

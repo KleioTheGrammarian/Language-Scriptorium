@@ -16,10 +16,12 @@ const COLORS = { yellow: 'Yellow', green: 'Green', blue: 'Blue', pink: 'Pink' };
 const LARGE = 19.2, SMALL = 15.2, GUTTER = 27;         // of the letters, in pixels, and what a line's number takes
 const IDLE = 300e3, SWIPE = 55;                        // milliseconds without a touch after which nobody's reading; pixels that turn a page
 
+let stayed = null;                                     // how long somebody was on the page that was left last, for when they come back to it
+
 export function reader(state) {
-  const body = el('div.page', { tabindex: -1 }), title = el('button.plain.r-title', { onclick: () => contents() }, '…'), foot = el('div.r-foot'), sheet = el('div.sheet', { hidden: true });
+  const body = el('div.page', { tabindex: -1 }), title = el('button.plain.r-title', { onclick: () => page && contents().catch(e => say(e.message)) }, '…'), foot = el('div.r-foot'), sheet = el('div.sheet', { hidden: true });
   const box = el('div.reader', {}, el('div.p-top', {}, el('button.icon', { 'aria-label': 'Close the text', onclick: leave }, icon('back')), title,
-    el('button.icon', { 'aria-label': 'How the page looks', onclick: () => looks() }, icon('text'))), body, foot, sheet);
+    el('button.icon', { 'aria-label': 'How the page looks', onclick: () => page && looks() }, icon('text'))), body, foot, sheet);
   let page = null, ahead = null, asked = 0, by = '1', scan = kept.get('reading-scan', false), here = null, english = !!state.english, busy = false, fit = null;
 
   // -------------------------------------------------------------- time spent reading, for the log
@@ -44,6 +46,7 @@ export function reader(state) {
     const its = page, spent = Math.round(seconds), had = before;
     if (staying && had + spent < 20) return;           // (too little for the log yet)
     [seconds, before] = [0, staying ? had + spent : 0];
+    stayed = goingOn ? null : { urn: its.urn, page: its.page, seconds: had + spent };
     if (spent + (goingOn ? had : 0) < 1) return;
     ask('leave', { urn: its.urn, page: its.page, seconds: spent, before: had, going_on: goingOn }).then(done => {
       if (done) say(`${done.label} is finished: ${done.words} words in ${done.time}`);
@@ -75,6 +78,7 @@ export function reader(state) {
       const its = ahead?.page === n ? ahead : await ask('page', wants(n));
       if (its === ahead) ask('stay', { urn: state.urn, page: n });
       page = its;
+      before = stayed?.urn === its.urn && stayed.page === its.page ? stayed.seconds : 0;
       close();
       app.remember({ page: page.page, english });
       kept.set('reading', { urn: page.urn, title: page.title, label: page.label, known: kept.get('known', {})[page.urn] });
@@ -270,7 +274,7 @@ export function reader(state) {
       await refresh();
       await tap(its.p, its.s);
     };
-    const high = what => () => { sheet.classList.add('high'); what(more); };
+    const high = what => () => { sheet.classList.add('high'); what(more).catch(e => fill(more, app.trouble(e))); };
     open(el('div.r-head', {}, el('span.word.r-form', { lang: page.lang }, its.form), el('button.icon', { 'aria-label': 'The word before', onclick: () => next(-1) }, icon('back')),
       el('button.icon', { 'aria-label': 'The next word', onclick: () => next(1) }, icon('on')), el('button.icon', { 'aria-label': 'Close', onclick: close }, icon('close'))),
     el('p.r-from', {}, its.lemma && ['from ', el('span.word', { lang: langOf(its.lemma) }, its.lemma), its.parse && ' · '], el('span', {}, its.parse), its.fixed && ' (your choice)'),
@@ -400,7 +404,9 @@ export function reader(state) {
 
   /** Go to a page, and to a word on it. */
   async function jump(n, place, line = false) {
-    if (n !== page?.page) { left(false); await show(n); } else close();
+    const other = place && english;                    // (the place is one in the original)
+    if (other) english = false;
+    if (n !== page?.page) { left(false); await show(n); } else { close(); if (other) await draw(0); }
     if (!place) return;
     const row = rowAt(place[0]);
     row?.scrollIntoView({ block: 'center' });
