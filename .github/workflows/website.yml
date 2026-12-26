@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: KleioTheGrammarian/Scriptorium-phone-test
-          ref: 79a3ba5590d33716f439ad7bab998d23cbbfee23
+          ref: 1dc33ae8ed1ab6c1b4cdb66a12286006b7835de8
           path: built-before
           sparse-checkout: |
             app/dictionaries
