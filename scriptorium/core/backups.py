@@ -22,6 +22,7 @@ from collections.abc import Generator
 from datetime import datetime
 from typing import NamedTuple
 
+from scriptorium.place import IN_BROWSER
 from scriptorium.turns import Job, in_background
 
 KEEP = 10                       # how many automatic copies are kept, the newest
@@ -32,7 +33,8 @@ NAME = re.compile(r"cards-auto-(\d{8}-\d{6})\.db")
 NOTES = re.compile(r"notes-auto-(\d{8}-\d{6})\.zip")
 STAMP = "%Y%m%d-%H%M%S"
 PART, NOTES_PART = "cards-auto.part", "notes-auto.part"     # one that isn't finished, or was cut short
-MOST, LEAST_COPIES = 1024 ** 3, 3       # the copies of each may take a gigabyte in all; but three are kept
+# the copies of each may take a gigabyte in all, and on a phone a tenth of that; but three are kept
+MOST, LEAST_COPIES = 1024 ** 3 // (10 if IN_BROWSER else 1), 3
 NEXT = ".next"                  # after cards.db: the copy that's to take its place
 PACKED = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".zip", ".mp3", ".pdf")     # what a .zip can't make smaller
 

@@ -340,13 +340,18 @@ class PythonTest(unittest.TestCase):
 class PagesTest(unittest.TestCase):
     def test_the_colours_are_the_programs(self):
         with open(os.path.join(build_phone.ROOT, "scriptorium", "ui", "theme.py"), encoding="utf-8") as f:
-            theme = {n: (d, l) for n, d, l in re.findall(r'^(\w+) = pick\("(#\w+)", "(#\w+)"\)', f.read(), re.M)}
+            text = f.read()
+        theme = {n: (d, l) for n, d, l in re.findall(r'^(\w+) = pick\("(#\w+)", "(#\w+)"\)', text, re.M)}
+        ratings = re.findall(r'\b(\d+): pick\("(#\w+)", "(#\w+)"\)', text)
+        self.assertEqual(len(ratings), 10)
         dark, light = (dict(re.findall(r"--([\w-]+): (#\w{6});", block))
                        for block in read("style.css").split(":root[data-theme=light]"))
         for name in ("bg", "sidebar", "surface", "surface-hi", "hover", "line", "text", "text-dim", "muted", "warn", "good", "gold",
                      "accent", "accent-hi"):
             self.assertEqual((dark[name], light[name]), theme[name.replace("-", "_").upper()], name)
         self.assertEqual((dark["select"], light["select"]), theme["SELECT_BG"])
+        for n, dark_one, light_one in ratings:
+            self.assertEqual((dark[f"r{n}"], light[f"r{n}"]), (dark_one, light_one), n)
 
     def test_nothing_from_elsewhere(self):
         for name in os.listdir(PAGES):

@@ -22,7 +22,7 @@ Inside `scriptorium/`:
 | Folder | What's in it | May import |
 |---|---|---|
 | `lang/` | The languages: spelling, forms, metre, how hard a text is | nothing else |
-| `core/` | Cards: the scheduler, the card file, the words your cards teach, Anki files, the typing test; the theme | `lang`, `texts`, `forms` |
+| `core/` | Cards: the scheduler, the card file, answering and undoing, the words your cards teach, Anki files, the typing test; the theme | `lang`, `texts`, `forms` |
 | `texts/` | The library: its tables, dictionaries, passages, citations, finding words, lining up a translation | `lang`, `core` |
 | `grammar/` | Smyth and Allen & Greenough, and their links with your texts | `lang`, `texts` |
 | `forms/` | A word's forms: Greek and Latin paradigms, and what a form can be | `lang`, `texts` |
@@ -35,7 +35,7 @@ Inside `scriptorium/`:
 | `tools/` | The programs run in the background: each has a `main()` | `lang`, `core`, `texts`, `grammar`, `importing`, `scripting` |
 | `jobs/` | Starting those programs from the app, setting a language up, and asking GitHub for a newer version | `lang` |
 | `ui/` | Every window and page | all of the above but `tools` |
-| `phone/` | What the phone app's screens ask of the rest ([phone.md](phone.md)) | `lang`, `texts` |
+| `phone/` | What the phone app's screens ask of the rest ([phone.md](phone.md)) | `lang`, `texts`, `core` |
 
 At the top are `start.py` (chooses the theme, then starts the app), `app.py` (puts it all together),
 `paths.py` (where files go), `upstream.py` (which version of the dictionaries is downloaded), `place.py` (what the place it

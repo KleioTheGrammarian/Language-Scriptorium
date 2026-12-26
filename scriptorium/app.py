@@ -15,9 +15,9 @@ import sys
 import time
 import tkinter as tk
 import traceback
-from collections import deque
 
-from scriptorium.core import backups, log, look, scheduler, shipped_decks, typed
+from scriptorium.core import answers, backups, log, look, scheduler, shipped_decks, typed
+from scriptorium.core.answers import new_answers
 from scriptorium.core.carry import carry_over
 from scriptorium.core.reading import ReadingLog
 from scriptorium.core.store import Answered, Store, correct_welcome, seed_welcome
@@ -52,15 +52,9 @@ MAX_WAIT_FOR_PAUSE_S = 90       # ...but not forever
 FIRST_POPUP_AFTER_S = 20
 AGAIN = "--again"               # started by a copy that's about to end (App.restart)
 EVERYWHERE = {system.HOTKEY_REVIEW: "anywhere.review", system.HOTKEY_ADD: "anywhere.add"}   # the shortcuts from any program
-MOST_UNDO = 50                  # how many answers can be taken back, one after another
 
 MENU_REVIEW, MENU_ADD, MENU_MANAGE, MENU_PAUSE, MENU_REVIEW_SEEN, MENU_UPDATE, MENU_UNDO, MENU_QUIT = (
     1, 2, 3, 4, 5, 6, 7, 9)
-
-
-def new_answers() -> deque[Answered]:
-    """An empty list of the answers given since the app started, the latest last; the oldest drop out."""
-    return deque(maxlen=MOST_UNDO)
 
 
 class App:
@@ -473,11 +467,7 @@ class App:
     def record(self, card, rating: int):
         """Save the answer to a card and when it comes up next. Practice only goes into the practice log: the
         card stays due when it was."""
-        store = self.store
-        if card.practice:                   # practice: when it's due stays as it was
-            self.answers.append(store.save_practice(card, rating, time.time()))
-        else:
-            self.answers.append(store.save_review(card, store.after_answer(card, rating, time.time()), rating))
+        answers.record(self.store, self.answers, card, rating, time.time())
         self.changed(answered=card.id)
 
     def use_schedule(self, own: str):
@@ -492,18 +482,15 @@ class App:
     def last_answer(self) -> Answered | None:
         """The last answer you gave, if it can still be undone: None if there's none since the app started, or its
         card has changed since."""
-        return self.answers[-1] if self.answers and self.store.can_undo(self.answers[-1]) else None
+        return answers.last_answer(self.store, self.answers)
 
     def undo_answer(self) -> bool:
         """Take back the last answer (the pop-up's Undo, the tray menu, the Cards page), and show its card in the
         pop-up again with the ratings, to give the right one. Again, and it's the answer before that. False if
         there's nothing to undo."""
-        last = self.last_answer()
-        if last is None or not self.store.undo_answer(last):
+        card = answers.take_back(self.store, self.answers)
+        if card is None:
             return False
-        self.answers.pop()
-        card = self.store.get(last.card_id)
-        card.practice = last.practice
         self.overlay.take_back(card)
         self.changed()
         return True

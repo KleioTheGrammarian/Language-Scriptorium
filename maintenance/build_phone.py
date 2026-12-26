@@ -48,7 +48,7 @@ PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/"             # where 
 MAGIC = 3627                                            # what files compiled by Python 3.14 begin with
 PART = 4 * 1024 * 1024                                  # bytes of a dictionary downloaded at a time, before they're packed
 NOT_THESE = ("tools", "ui")                             # what only a computer does
-RESOURCES = ("lengths", "other_headwords.tsv")          # what the core reads of resources/
+RESOURCES = ("lengths", "other_headwords.tsv", "decks", "principal_parts")            # what the core reads of resources/
 WORDS_LICENSE = "Creative Commons Attribution-NonCommercial 4.0"
 ONE_WORD = re.compile(r"([^\W\d_]+)(?=,|$| \()")         # ποτε, of "ποτε (enclitic)"
 SHARE_ALIKE = "Creative Commons Attribution-ShareAlike 4.0"

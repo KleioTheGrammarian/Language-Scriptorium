@@ -2,7 +2,8 @@
 
 One app for iPhones and Android: a website of plain files, which the phone keeps and then needs no internet for. Its pages are new
 (`phone/`). What they show comes from the same core as on the computer, which runs in the phone's browser, in
-[Pyodide](https://pyodide.org). It's being built in stages. So far it has the dictionaries.
+[Pyodide](https://pyodide.org). It's being built in stages. So far it has the dictionaries and
+your cards.
 
 ## Build it and try it
 
@@ -24,13 +25,16 @@ addresses.
 | `index.html`, `style.css`, `theme.js` | The page, in the program's colours |
 | `app.js` | The five parts, going from page to page and back, new versions |
 | `words.js`, `packs.js`, `more.js` | The pages: looking up, the dictionaries, appearance and credits |
+| `review.js`, `cards.js`, `copies.js` | Reviewing; the decks, a card, statistics, catching up and settings; copies of the cards |
+| `greek.js` | Accents, and Greek letters from Latin ones, under every field to write in |
 | `parts.js`, `python.js` | Small pieces, and the way to the worker |
 | `worker.js` | Runs Python, downloads dictionaries, has the files |
 | `files.js`, `mount.js` | The phone's storage, and how Python sees it as a folder |
 | `sw.js` | Keeps the app on the phone |
 | `python.json` | Which files of Pyodide it needs, and what they must add up to. They're downloaded once, into `phone/_python` |
 
-On Python's side, `scriptorium/phone/` answers what the pages ask, by name, in JSON (`asked.py`).
+On Python's side, `scriptorium/phone/` answers what the pages ask, by name, in JSON (`asked.py`). What takes long is answered in small
+steps, and the page gets the answer when it's there.
 
 ## Three things to know before changing something
 
@@ -38,6 +42,18 @@ On Python's side, `scriptorium/phone/` answers what the pages ask, by name, in J
    after one of the last changes. Its tests cut the power hundreds of times.
 2. **A new version is taken whole.** `sw.js` fetches it beside the old one, checks every file, and changes over when the app starts.
 3. **Nothing in the core may take long.** While Python works, nothing else does. Long work is written in steps (`turns.py`).
+
+## Cards
+
+They're in `cards.db`, the same file as on a computer, with the same rules (`core/store.py`, `core/answers.py`). So a copy made on the
+one can be opened on the other. It takes the place of what's there: the two aren't put together yet. What belongs to one computer
+only, such as whether it's kept in step with another, isn't taken over (`ITS_OWN` in `phone/cards.py`).
+
+A phone answers with four buttons for the ten numbers: Forgot gives 2, Hard 5, Good 7 and Easy 10. Held for a moment, a button shows
+its own numbers, and Settings has all ten for those who want them.
+
+An answer is sent with how often its card had been answered before. If the phone goes off after saving it and it's sent again, it
+counts once.
 
 ## Dictionaries
 
@@ -54,6 +70,6 @@ Phones show polytonic Greek in a font of their own. To have one come with the ap
 
 ## Tests
 
-    python -m unittest tests.test_phone           what the pages ask, and what's built
+    python -m unittest tests.test_phone tests.test_phone_cards      what the pages ask, and what's built
     python -m tests.in_browser files app          the storage, and the whole app used in a browser
     python -m tests.in_browser --stored           the core's tests, with their files in the phone's storage

@@ -285,6 +285,7 @@ class Vocab:
         self.fixes: dict[tuple[str, str], tuple[str, str]] = {}
         self.fixes_here: dict[tuple[str, int, int], tuple[str, str, str, str]] = {}
         self.fixed = Fixes()                    # these two, and your parse fixes too
+        self._guessed: dict[tuple[str, str], str] = {}
         self._parsed: dict[str, tuple] = {}
         self._cov: dict[str, Coverage] = {}
         # each text's word counts, which don't depend on your cards: kept while the
@@ -361,13 +362,21 @@ class Vocab:
         gloss = self.lexicon.gloss(head) if head else ""
         return bool(_meanings(gloss) & _meanings(other))
 
+    def _guess(self, front: str, back: str) -> str:
+        """card_word(). Without a library it isn't written down (refresh), so it's kept here, as long as the app runs."""
+        if self.library.available:
+            return self.card_word(front, back)
+        if (front, back) not in self._guessed:
+            self._guessed[front, back] = self.card_word(front, back)
+        return self._guessed[front, back]
+
     def _work_out(self, rows) -> dict[int, str]:
         """The words these cards teach, {card id: word}: of `rows` (Store.word_rows), those that haven't been worked out. A
         card that could be in English counts if most of its deck is about Latin, or there's hardly anything else in it."""
         out, unsure = {}, []
         for r in rows:
             if r["word"] is None:
-                w = self.card_word(r["front"], r["back"]) if r["kind"] == "word" else ""    # (a form isn't a word known)
+                w = self._guess(r["front"], r["back"]) if r["kind"] == "word" else ""       # (a form isn't a word known)
                 out[r["id"]] = w
                 if w and LANGUAGES[lang_of(parse_unit(w)[0])].any_letters and not self.about_latin(r["front"], r["back"], w):
                     unsure.append(r)

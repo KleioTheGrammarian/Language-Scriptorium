@@ -57,8 +57,47 @@ export const tests = {
     same(all('.sense > .n').map(n => n.innerText), ['I.', '1.', 'II.']);
   },
 
+  async 'a card is made from it, and answered'() {
+    await click('make one', () => button('Make a card'));
+    await until('its two sides', () => $('#f-front')?.value.includes('λόγος') && $('#f-back').value);
+    $('#f-back').value = 'word';
+    await click('add it', () => button('Add it'));
+    await until('back at the entry', () => $('.entry'));
+    await click('Train', () => $('[data-tab=train]'));
+    await click('review', () => $('.duty button.primary'));
+    await until('the question', () => $('.r-front'));
+    same([$('.r-back'), all('.rate').length], [null, 0]);
+    await click('the answer', () => button('Show answer'));
+    same([$('.r-back').innerText, all('.rate').map(b => b.innerText.split('\n')[0])], ['word', ['Forgot', 'Hard', 'Good', 'Easy']]);
+    all('.rate')[2].click();
+    await until('the end', () => /You answered 1 card and knew all of them/.test($('.review').innerText));
+    await click('undo', () => button('Undo'));
+    await until('the ratings again', () => all('.rate').length === 4);
+    all('.rate')[0].click();
+    await until('the end again', () => /knew 0/.test($('.review').innerText));
+    await click('close', () => button('Close'));
+    await until('Train', () => /1 card answered/.test(said()));
+  },
+
+  async 'a copy is made, and opened again'() {
+    await click('More', () => $('[data-tab=more]'));
+    await click('Copies', () => button('Copies of your cards'));
+    await click('make one', () => button('Make a copy'));
+    const link = await until('the file', () => $('a[download]'));
+    same(/^cards-\d{8}-\d{6}\.db$/.test(link.download), true, link.download);
+    const blob = await (await fetch(link.href)).blob(), field = $('input[type=file]'), its = new DataTransfer();
+    its.items.add(new File([blob], 'cards.db'));
+    field.files = its.files;
+    field.dispatchEvent(new Event('change'));
+    await until('what is in it', () => /It has 1 card and 1 answer/.test(said()));
+    await click('use it', () => button('Replace the cards here'));
+    await click('really', () => button('Really replace them?'));
+    await until('Train', () => /1 card answered/.test(said()));
+  },
+
   async 'by its meaning in English, and in a language that is not there'() {
-    await click('the search', () => $('.top .icon:last-child'));
+    await click('Today', () => $('[data-tab=today]'));
+    await click('the search', () => $('.opens'));
     await click('English', () => $('[data-lang=en]'));
     await type('horse');
     await until('the horses', () => all('.list .word').map(w => w.innerText).join() === 'ἵππος,κόττος');

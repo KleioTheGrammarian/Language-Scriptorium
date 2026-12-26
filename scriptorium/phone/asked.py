@@ -4,12 +4,18 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 
+from scriptorium.phone.cards import Cards
 from scriptorium.phone.words import Words
 from scriptorium.texts.dictionaries import Lexicon
 from scriptorium.turns import TURNS
 from scriptorium.version import VERSION
+
+# what can be asked about cards: each is a method of Cards
+CARDS = ("today", "next", "answer", "undo", "check", "decks", "starters", "begin", "due", "pause", "rename", "delete_deck",
+         "find", "card", "save", "offer", "forget", "turn", "reset", "delete", "settings", "set", "ways", "catch_up", "statistics",
+         "copies", "copy", "look_into", "go_back", "daily_copy")
 
 
 class Phone:
@@ -17,14 +23,16 @@ class Phone:
 
     def __init__(self, folder: str):
         self.folder = folder
-        self.words = Words(Lexicon(os.path.join(folder, "lexicon.db")))
+        lex = Lexicon(os.path.join(folder, "lexicon.db"))
+        self.words, self.cards = Words(lex), Cards(folder, lex)
+        self._later, self._said = 0, []                 # answers that take a while: how many there were, and those that are ready
         self.questions: dict[str, Callable] = {
             "start": self.start,
             "came": self.came,
             "typed": self.words.typed,
             "english": self.words.english,
             "entry": self.words.entry,
-        }
+        } | {name: getattr(self.cards, name) for name in CARDS}
 
     def start(self) -> dict:
         """What the pages need to know at the beginning."""
@@ -33,11 +41,25 @@ class Phone:
     def came(self, lang: str) -> dict:
         """A dictionary of a language has come, or gone: open them again."""
         self.words.came(lang)
+        self.cards.dictionaries_changed()
         return self.start()
 
     def ask(self, what: str, its: str = "{}") -> str:
-        """Answer a question, given its name and what it's about, by name: ask("entry", '{"word": "μῆνις"}')."""
-        return json.dumps(self.questions[what](**json.loads(its)), ensure_ascii=False)
+        """Answer a question, given its name and what it's about, by name: ask("entry", '{"word": "μῆνις"}'). One that's
+        answered in small steps gets {"later": its number}, and said() has the answer when it's there."""
+        answer = self.questions[what](**json.loads(its))
+        if isinstance(answer, Generator):
+            self._later += 1
+            n = self._later
+            TURNS.begin(answer, what, done=lambda job: self._said.append(
+                {"n": n, "ok": job.answer} if job.error is None else {"n": n, "no": f"{type(job.error).__name__}: {job.error}"}))
+            answer = {"later": n}
+        return json.dumps(answer, ensure_ascii=False)
+
+    def said(self) -> str:
+        """The answers that have come since it was asked last."""
+        its, self._said = self._said, []
+        return json.dumps(its, ensure_ascii=False)
 
     def go_on(self) -> float | None:
         """Do a little of what's to be done beside the questions. In how many seconds to ask again: turns.Turns.go_on()."""

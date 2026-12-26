@@ -84,10 +84,10 @@ function doing(p) {
 }
 
 /** A button that asks once more before it does something. */
-export function sure(button, then) {
+export function sure(button, then, says = 'Really delete?') {
   if (button.dataset.sure) { then(); return; }
   const was = button.textContent;
   button.dataset.sure = 'yes';
-  button.textContent = 'Really delete?';
+  button.textContent = says;
   setTimeout(() => { delete button.dataset.sure; button.textContent = was; }, 4000);
 }
