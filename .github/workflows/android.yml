@@ -41,6 +41,7 @@ jobs:
         env:
           SCRIPTORIUM_KEY_PASSWORD: ${{ secrets.SCRIPTORIUM_KEY_PASSWORD }}
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'    # (otherwise it isn't signed, and no phone would take it)
         with:
           name: Scriptorium for Android
           path: android/app/build/outputs/apk/release/*.apk

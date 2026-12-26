@@ -33,8 +33,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/"
 LONGEST = 240                                               # seconds that one file may take
-FOLDERS = ("scriptorium", "tests", "resources", "maintenance", "packaging", "docs", "website", ".github")
-NOT_THESE = ("__pycache__", "dist", "build", ".venv", "api", "_site")
+FOLDERS = ("scriptorium", "tests", "resources", "maintenance", "packaging", "docs", "website", "android", ".github")
+NOT_THESE = ("__pycache__", "dist", "build", ".venv", ".gradle", "api", "_site")
 # of the website's and the documents' pictures, only that they're there
 ONLY_NAMES = (".mp4", ".webp", ".png", ".jpg", ".ico")
 OURS = re.compile(r"(?:phone|tests/in_browser)/[\w-]+\.(?:js|html)")         # what the page and its workers may ask for
