@@ -61,6 +61,8 @@ final class Page extends CustomTabsServiceConnection {
     static void open(Activity from, Uri address) {
         if (page != null) page.close();
         page = new Page(from, address);
+        Reminders.plan(page.context);                   // (what was planned is gone if somebody has stopped the app in the phone's settings)
+        PopUps.plan(page.context);
         String browser = browser(from);
         if (browser != null && CustomTabsClient.bindCustomTabsService(page.context, browser, page)) return;
         try { from.startActivity(new Intent(Intent.ACTION_VIEW, address)); }

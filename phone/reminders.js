@@ -89,7 +89,7 @@ function popUps() {
   const does = buttons('popups', pop, () => ({ every: +every.value, cards: +lot.value, from: from.value || '09:00', to: to.value || '21:00', lock: lock.checked }), (_, on) => on ? 'Change it' : 'Turn it on');
   mark();
   return el('section', {}, el('h2', {}, 'Cards that come by themselves'),
-    el('p', {}, 'As on your computer: every now and then a card comes up over whatever you’re doing. Look at the answer and say how well you knew it, without opening the app.'),
+    el('p', {}, 'As on your computer: every now and then a card comes up over whatever you’re doing. Look at the answer and say how well you knew it, without opening the app. The first one comes a few minutes after you’ve turned it on and left the app.'),
     pop?.on && (pop.allowed ? el('p.note', {}, `It’s on: about every ${PACE[pop.every]?.[1] ?? `${pop.every} minutes`}, between ${pop.from} and ${pop.to}, while cards are due.`) : refused()),
     field('', 'About every', every.node), field('', 'Cards at a time', lot.node),
     el('div.row', {}, field('p-from', 'From', from), field('p-to', 'To', to)),

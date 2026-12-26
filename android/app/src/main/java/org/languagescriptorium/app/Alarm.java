@@ -10,11 +10,11 @@ public final class Alarm extends BroadcastReceiver {
     static final String NOW = "org.languagescriptorium.app.NOW", CARD = "org.languagescriptorium.app.CARD";
 
     @Override public void onReceive(Context context, Intent intent) {
-        boolean card = CARD.equals(intent.getAction()), now = NOW.equals(intent.getAction());
-        if (now) Reminders.remind(context);
-        if (card) PopUps.pop(context);
-        if (!card) Reminders.plan(context);
-        if (!now) PopUps.plan(context);
+        String what = String.valueOf(intent.getAction());
+        if (what.equals(CARD)) PopUps.pop(context);
+        else if (what.equals(NOW)) Reminders.remind(context);
+        else PopUps.plan(context);
+        if (!what.equals(CARD)) Reminders.plan(context);
         Widget.show(context);
     }
 }

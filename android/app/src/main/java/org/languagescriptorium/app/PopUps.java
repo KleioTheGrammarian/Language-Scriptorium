@@ -28,7 +28,7 @@ final class PopUps {
     static final String SHOW = "show", RATE = "rate", UNDO = "undo", CARD = "card", RATING = "rating";
     private static final String CHANNEL = "cards", ON = "on", EVERY = "every", CARDS = "cards", FROM = "from", TO = "to", LOCK = "lock",
             RETRY = "retry", LEFT = "left";
-    private static final int NOTICE = 2, UNDO_FOR = 8000;           // (milliseconds that the last answer can be taken back there)
+    private static final int NOTICE = 2, SOON = 2, UNDO_FOR = 8000;             // (minutes; milliseconds that the last answer can be taken back there)
     private static final int[] BUTTONS = {R.id.forgot, R.id.hard, R.id.good, R.id.easy},
             NAMES = {R.string.forgot, R.string.hard, R.string.good, R.string.easy};
 
@@ -105,11 +105,15 @@ final class PopUps {
         kept(context).edit().putBoolean(ON, on).putInt(EVERY, every).putInt(CARDS, cards).putString(FROM, from).putString(TO, to)
                 .putBoolean(LOCK, lock).apply();
         if (!on) notices(context).cancel(NOTICE);
-        plan(context);
+        plan(context, SOON);                            // (so that somebody sees what they've turned on)
     }
 
-    /** Have the next one come. It doesn't wake the phone: if that's asleep, the card is there when somebody takes it up. */
-    static void plan(Context context) {
+    /** Have the next one come at the pace that was chosen. */
+    static void plan(Context context) { plan(context, kept(context).getInt(EVERY, 30)); }
+
+    /** Have the next one come in so many minutes. It doesn't wake the phone: if that's asleep, the card is there when somebody takes it
+     * up. */
+    private static void plan(Context context, int minutes) {
         SharedPreferences its = kept(context);
         AlarmManager clock = context.getSystemService(AlarmManager.class);
         PendingIntent wake = PendingIntent.getBroadcast(context, 0, new Intent(context, Alarm.class).setAction(Alarm.CARD),
@@ -117,16 +121,17 @@ final class PopUps {
         clock.cancel(wake);
         if (!its.getBoolean(ON, false)) return;
         Calendar then = Calendar.getInstance();
-        then.add(Calendar.MINUTE, its.getInt(EVERY, 30));
+        then.add(Calendar.MINUTE, minutes);
         String from = its.getString(FROM, "09:00");
         long when = Due.within(from, its.getString(TO, "21:00"), then) ? then.getTimeInMillis() : Due.next(from, Calendar.getInstance());
         clock.setAndAllowWhileIdle(AlarmManager.RTC, when, wake);
     }
 
     // ---------------------------------------------------------------- the card
-    /** It's time for the next, unless one is still there, or the app is open. */
+    /** It's time for the next, unless one is still there. While the app is open it waits a little. */
     static void pop(Context context) {
         SharedPreferences its = kept(context);
+        plan(context, Page.shown() ? SOON : its.getInt(EVERY, 30));
         if (!its.getBoolean(ON, false) || Page.shown() || !allowed(context)) return;
         if (!Due.within(its.getString(FROM, "09:00"), its.getString(TO, "21:00"), Calendar.getInstance())) return;
         for (StatusBarNotification n : notices(context).getActiveNotifications()) if (n.getId() == NOTICE) return;
@@ -182,10 +187,11 @@ final class PopUps {
     }
 
     private static void front(Context context, Deck.Card card, boolean undo) {
-        Notification.Builder its = one(context).setContentTitle(card.front)
-                .setContentText(card.asks.isEmpty() ? context.getString(R.string.do_you_know) : card.asks)
-                .setStyle(new Notification.BigTextStyle().setBigContentTitle(card.front)
-                        .bigText(card.asks.isEmpty() ? context.getString(R.string.do_you_know) : card.asks))
+        // (a title has room for one line: any others are under it)
+        String[] lines = card.front.split("\n", 2);
+        String asks = card.asks.isEmpty() ? context.getString(R.string.do_you_know) : card.asks, under = lines.length > 1 ? lines[1] + "\n" + asks : asks;
+        Notification.Builder its = one(context).setContentTitle(lines[0]).setContentText(under)
+                .setStyle(new Notification.BigTextStyle().bigText(under))
                 .addAction(button(context, R.string.show_answer, press(context, SHOW, card.id, 0)));
         if (undo) its.addAction(button(context, R.string.undo, press(context, UNDO, "", 0)));
         notices(context).notify(NOTICE, its.build());
