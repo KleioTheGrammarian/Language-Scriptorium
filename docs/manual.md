@@ -2156,7 +2156,8 @@ later change is the one that counts. Use the same version of Scriptorium on both
 until you update the other.
 
 **With the phone app** it works the same way. Under More → Phone and computer it can use a folder in Dropbox: choose the one
-that it names there (Dropbox → Apps) as the folder on your computer. Or do it by hand, without an account. **Open a file from your
+that it names there (Dropbox → Apps) as the folder on your computer. On Android it can also use a folder on the phone, if another
+app, such as Syncthing, keeps that the same on both. Or do it by hand, without an account. **Open a file from your
 phone…** takes in a file that the app has made, and **Save a file for it…** makes one that you open in the app. Your notes and graphs
 don't go to the phone yet.
 

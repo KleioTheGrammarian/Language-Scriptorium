@@ -41,7 +41,8 @@ counts too: with it and without it are two addresses.
 | `uses.js` | A word's family, how your texts use it, and a text's rare words |
 | `review.js`, `cards.js`, `copies.js` | Reviewing; the decks, a card, statistics, catching up and settings; copies of the cards |
 | `reminders.js` | What the page says to the [Android app](../android/README.md) around it, and the page about reminders |
-| `together.js`, `dropbox.js` | Keeping in step with a computer; Dropbox |
+| `together.js` | The page about keeping in step with a computer |
+| `shared.js`, `dropbox.js`, `folder.js` | Bringing and sending what the devices share; where that is: Dropbox, or a folder on the phone |
 | `dropbox.json` | The app's key at Dropbox, which anybody may see, and the name of its folder there. Without a key the app doesn't offer it |
 | `greek.js` | Accents, and Greek letters from Latin ones, under every field to write in |
 | `parts.js`, `python.js` | Small pieces, and the way to the worker |
@@ -122,7 +123,7 @@ A translation is one of Perseus's files. It's downloaded with its text, or when 
 
 The phone is one more of the computers that `core/sync.py` keeps the same ([how](architecture.md#two-computers-in-step)). The folder
 they share is among the phone's own files (`step/Scriptorium in step`), and `phone/together.py` does a round with it as a computer
-does. What's left is to have the others' parts come into that folder, and the phone's own part go out. There are two ways:
+does. What's left is to have the others' parts come into that folder, and the phone's own part go out. There are three ways:
 
 - **A file** (`core/sync_file.py`): a zip of one device's part. On the computer, Settings → Two computers opens and saves them. It's
   the folder as it is, so with a program that has no such buttons (2.0.0) it can be unpacked in the shared folder by hand, and a zip
@@ -130,12 +131,14 @@ does. What's left is to have the others' parts come into that folder, and the ph
   looked at, and only if they are what their names say.
 - **Dropbox** (`phone/dropbox.js`): the computer keeps its shared folder in Dropbox, with Dropbox's own program, and the phone reads
   and writes the same one. Every device writes only its own part, so there's nothing to put together there.
+- **A folder on the phone** (`phone/folder.js`), which another app keeps the same as on the computer. The browser lets a page into a
+  folder that somebody has chosen, on Android from Chrome 132 on, and may want to be asked again the next time.
 
-What `dropbox.js` rests on:
+What the last two rest on (`shared.js`):
 
 - The index of a part names all its pieces, and always goes last, both ways. Whatever is broken off, no index names something that
   isn't there, and the next time only what's missing is sent or brought. `tests/in_browser/test_dropbox.js` breaks it off at every
-  single request.
+  single request, and `test_folder.js` at every step.
 - After the first time it asks Dropbox one thing, what has changed since, so looking costs next to nothing.
 - Signing in is Dropbox's own page, which comes back to the app's address with a code (OAuth with PKCE, so there's no secret in the
   app). Where that doesn't come back into the app, Dropbox shows the code and it's copied. The key that the phone gets for it is in the
@@ -169,5 +172,5 @@ What the pages ask and what's built; the storage, and the whole app used in a br
 phone's storage:
 
     python -m unittest tests.test_phone tests.test_phone_cards tests.test_phone_reading tests.test_phone_library tests.test_phone_together
-    python -m tests.in_browser files app dropbox
+    python -m tests.in_browser files app dropbox folder
     python -m tests.in_browser --stored

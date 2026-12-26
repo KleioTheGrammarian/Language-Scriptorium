@@ -1,7 +1,7 @@
 """The phone and a computer in step: the phone is one more of the computers that core/sync.py keeps the same, through a folder
 that each writes its own part of. The phone has that folder in its own storage. What's in it is carried over in a file
-(core/sync_file.py) or through Dropbox, which is the page's business (phone/dropbox.js): it keeps this folder and the one
-there the same."""
+(core/sync_file.py), or through Dropbox or a folder on the phone, which is the page's business (phone/shared.js): it keeps this
+folder and the one there the same."""
 from __future__ import annotations
 
 import json
