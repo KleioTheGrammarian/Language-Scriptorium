@@ -55,6 +55,9 @@ signs what was built, and asks for the key's password. The first time it makes t
 **If it's lost, the app can never be brought up to date again.** (Or say where it is in `SCRIPTORIUM_KEY` and its password in
 `SCRIPTORIUM_KEY_PASSWORD` before building, and Gradle signs it.)
 
+What people install is `website/files/Scriptorium-<version>.apk`: put a new one there in place of the last, and its name in
+`website/pages/phone.html`. A test says so if the version here is another.
+
 The key's public part is here, `scriptorium-public.pem`. The website says with it that the app is ours, in `/.well-known/assetlinks.json`
 (`maintenance/build_site.py`). Without that Chrome shows its bars above the page, and there are no reminders.
 

@@ -29,6 +29,7 @@ REPO = "https://github.com/KleioTheGrammarian/language-scriptorium"
 NAME = "Language Scriptorium"
 MADE = "made-by-build_site.txt"                         # what says that a folder can be emptied
 NAV = (("home", "index.html", "Home"), ("tour", "tour.html", "Tour"), ("download", "download.html", "Download"),
+       ("phone", "phone.html", "On your phone"),
        ("teachers", "teachers.html", "For teachers"), ("manual", "manual/index.html", "Manual"), ("about", "about.html", "About"))
 # the manual's chapters, as the side column has them; one that isn't named here is under the last
 GROUPS = (
@@ -265,7 +266,7 @@ def build(out: str) -> list[str]:
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, MADE), "w", encoding="utf-8") as f:
         f.write("Everything here is made by maintenance/build_site.py, and is deleted when it's run again.\n")
-    for folder in ("assets", "img", "clips"):
+    for folder in ("assets", "img", "clips", "files"):
         shutil.copytree(os.path.join(WEBSITE, folder), os.path.join(out, folder), ignore=shutil.ignore_patterns("lines.json"))
     pages: list[str] = []
 

@@ -4,6 +4,7 @@ it says.
 
 Run with:  python -m unittest tests.test_website -v
 """
+import base64
 import json
 import os
 import re
@@ -62,7 +63,7 @@ class SiteTest(unittest.TestCase):
                 cls.pages[name] = Page(f.read())
 
     def test_every_page_is_there(self):
-        self.assertLessEqual({"index.html", "tour.html", "download.html", "teachers.html", "about.html", "404.html",
+        self.assertLessEqual({"index.html", "tour.html", "download.html", "phone.html", "teachers.html", "about.html", "404.html",
                               "start.html", "credits.html", "manual/index.html", "manual/notes.html"}, set(self.names))
         its = [h.strip() for h in re.findall(r"^## (.+)$", read("docs", "manual.md"), re.M)]
         self.assertEqual(sum(n.startswith("manual/") for n in self.names), len(its) + 1, "a page for each chapter, and the list of them")
@@ -71,6 +72,8 @@ class SiteTest(unittest.TestCase):
         for name, page in self.pages.items():
             for to in page.links + page.loads:
                 its = urlsplit(to.replace(build_site.SITE + "/", "/") if name == "404.html" else to)
+                if to == "app/":                        # (build_phone.py puts it there: see test_it_publishes_what_is_built)
+                    continue
                 if its.scheme or its.netloc:
                     self.assertEqual(its.scheme, "https", f"{name}: {to}")
                     continue
@@ -213,8 +216,19 @@ class GitHubTest(unittest.TestCase):
         self.assertEqual(there, os.path.exists(build_site.ANDROID_KEY))
         self.assertIn("include-hidden-files: true", read(".github", "workflows", "website.yml"))
 
+    def test_the_android_app_is_the_newest_and_signed_with_our_key(self):
+        version = re.search(r"versionName = '(.+?)'", read("android", "app", "build.gradle"))[1]
+        files = os.listdir(os.path.join(ROOT, "website", "files"))
+        self.assertEqual(files, [f"Scriptorium-{version}.apk"])
+        self.assertIn(f'href="files/{files[0]}"', read("website", "pages", "phone.html"))
+        ours = base64.b64decode("".join(re.search(r"-----BEGIN CERTIFICATE-----(.+?)-----END", read(
+            "android", "scriptorium-public.pem"), re.S)[1].split()))
+        with open(os.path.join(ROOT, "website", "files", files[0]), "rb") as f:
+            self.assertIn(ours, f.read())
+
     def test_it_publishes_what_is_built(self):
         workflow = read(".github", "workflows", "website.yml")
+        self.assertIn("--to website/_site/app", workflow)
         self.assertIn("python -m maintenance.build_site website/_site", workflow)
         self.assertIn("path: website/_site", workflow)
         self.assertIn("/website/_site/", read(".gitignore"))
