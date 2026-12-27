@@ -209,7 +209,7 @@ const long = text => [...text].length, upTo = (text, k) => [...text].slice(0, k)
 
 export function writenote(state) {
   const { path } = state, name = path.split('/').at(-1).replace(/\.md$/i, ''), told = el('span.small', { role: 'status' }), links = el('div.n-links', { hidden: true });
-  const area = el('textarea.n-text', { 'aria-label': 'What’s in the note', autocomplete: 'off', spellcheck: 'false', placeholder: 'Write here…', disabled: true, oninput: typed, onclick: offer, onkeyup: e => { if (e.key.startsWith('Arrow')) offer(); } });
+  const area = el('textarea.n-text', { 'aria-label': 'What’s in the note', autocomplete: 'off', spellcheck: 'false', placeholder: 'Write here…', disabled: true, oninput: typed, onclick: offer, onblur: () => save(), onkeyup: e => { if (e.key.startsWith('Arrow')) offer(); } });
   let had = null, late = 0, saving = null, looks = 0, broken = false;
 
   /** Save what's there, if it isn't saved yet: at once, or if it's just being saved, after that. */

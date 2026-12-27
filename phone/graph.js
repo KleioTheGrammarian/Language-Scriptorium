@@ -27,7 +27,8 @@ const curve = c => `M${c[0]} ${c[1]}C${c.slice(2).join(' ')}`;
 export function graph(state) {
   const { path } = state, name = path.split('/').at(-1).replace(/\.canvas$/i, '');
   const frames = el('div'), lines = svg('svg', { class: 'g-lines' }), labels = el('div'), boxes = el('div'), ink = svg('svg', { class: 'g-ink' });
-  const world = el('div.g-world', {}, frames, lines, labels, boxes, ink), told = el('div.g-told', { role: 'status' });
+  const over = svg('svg', { class: 'g-lines g-over' }), upper = el('div');  // (lines from a word begin in a box, so they lie over the boxes, with their labels)
+  const world = el('div.g-world', {}, frames, lines, labels, boxes, over, upper, ink), told = el('div.g-told', { role: 'status' });
   const view = el('div.g-view', { onpointerdown: down, onpointermove: move, onpointerup: up, onpointercancel: up, onwheel: wheel, onkeydown: key }, world);
   const box = sheet(() => choose(null)), back = el('button.icon', { 'aria-label': 'Undo', disabled: true, onclick: () => change('graph_undo', {}, true) }, icon('undo'));
   let nodes = new Map(), edges = new Map(), cam = null, chosen = null, carried = null, joins = null, its = null, near = [0, 0];
@@ -144,8 +145,8 @@ export function graph(state) {
   }
   function drawLine(e) {
     const had = edges.get(e.id), its = madeLine(e);
-    if (had) { had.node.replaceWith(its.node); had.label?.remove(); } else lines.append(its.node);
-    if (its.label) { labels.append(its.label); its.label.hidden = 12 * cam.k * e.scale < 5; }
+    if (had) { had.node.replaceWith(its.node); had.label?.remove(); } else (e.words ? over : lines).append(its.node);
+    if (its.label) { (e.words ? upper : labels).append(its.label); its.label.hidden = 12 * cam.k * e.scale < 5; }
     its.node.classList.toggle('on', chosen === e.id);
     edges.set(e.id, its);
   }
@@ -177,8 +178,8 @@ export function graph(state) {
     }
     if (!Object.keys(places).length) return;
     for (const e of await ask('graph_words', { places })) drawLine(e);
-    for (const old of lines.querySelectorAll('.g-under')) if (!edges.has(old.dataset.of) || places[old.dataset.of]) old.remove();
-    for (const [id, both] of Object.entries(places)) for (const b of both) if (b) { const u = svg('path', { d: `M${b[0]} ${b[3]}H${b[2]}`, class: 'g-under', 'data-of': id }), c = colour(edges.get(id).color); if (c) u.style.setProperty('--c', c); lines.append(u); }
+    for (const old of over.querySelectorAll('.g-under')) if (!edges.has(old.dataset.of) || places[old.dataset.of]) old.remove();
+    for (const [id, both] of Object.entries(places)) for (const b of both) if (b) { const u = svg('path', { d: `M${b[0]} ${b[3]}H${b[2]}`, class: 'g-under', 'data-of': id }), c = colour(edges.get(id).color); if (c) u.style.setProperty('--c', c); over.append(u); }
   }
   /** Where a word in a box is on the plane: w is the word, and how many of the same are before it. */
   function wordBox(n, [text, before], r) {
@@ -338,7 +339,7 @@ export function graph(state) {
         edges.get(id)?.node.remove();
         edges.get(id)?.label?.remove();
         for (const x of [nodes, edges]) x.delete(id);
-        for (const u of lines.querySelectorAll('.g-under')) if (u.dataset.of === id) u.remove();
+        for (const u of over.querySelectorAll('.g-under')) if (u.dataset.of === id) u.remove();
       }
       for (const n of got.nodes) drawBox(n);
       for (const e of got.lines) drawLine(e);
@@ -438,8 +439,9 @@ export function graph(state) {
       its = await ask('graph', { path });
       if (its.trouble) { fill(told, el('span', {}, its.trouble)); return; }
       watching.disconnect();
-      fill(frames); fill(labels); fill(boxes);
+      for (const x of [frames, labels, boxes, upper]) fill(x);
       lines.replaceChildren();
+      over.replaceChildren();
       [nodes, edges] = [new Map(), new Map()];
       const first = !cam, had = kept.get('graph-views', []).find(v => v[0] === path);
       cam ??= { x: 0, y: 0, k: 1 };
