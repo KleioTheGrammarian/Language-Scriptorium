@@ -430,6 +430,17 @@ class PagesTest(unittest.TestCase):
         self.assertEqual((dark["select"], light["select"]), theme["SELECT_BG"])
         for n, dark_one, light_one in ratings:
             self.assertEqual((dark[f"r{n}"], light[f"r{n}"]), (dark_one, light_one), n)
+        # and a graph's
+        graph = os.path.join(build_phone.ROOT, "scriptorium", "ui", "graph")
+        with open(os.path.join(graph, "colors.py"), encoding="utf-8") as f, open(os.path.join(graph, "painter.py"),
+                                                                                encoding="utf-8") as g:
+            text = f.read() + g.read()
+        six = re.findall(r'"(\d)": pick\("(#\w+)", "(#\w+)"\)', text)
+        self.assertEqual(len(six), 6)
+        named = [(name, *re.search(rf'^{its} = pick\("(#\w+)", "(#\w+)"\)', text, re.M).groups())
+                 for name, its in (("board", "BOARD"), ("note", "CARD"), ("shade", "SHADE"))]
+        for name, *its in [*((f"g{n}", *c) for n, *c in six), *named]:
+            self.assertEqual([dark[name], light[name]], its, name)
 
     def test_nothing_from_elsewhere(self):
         self.assertEqual(set(re.findall(r"https?://[\w./-]+", read("dropbox.js"))),

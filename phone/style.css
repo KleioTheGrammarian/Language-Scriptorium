@@ -10,6 +10,7 @@
   --yellow: #6B5A1E; --green: #2F5B33; --blue: #27507F; --pink: #703050; --spondee: #4FC1C9; --other-foot: #B4B6C4;
   --r1: #E5484D; --r2: #E9634A; --r3: #EE7D45; --r4: #F2A33C; --r5: #E9B93A;
   --r6: #CFC43E; --r7: #A3C74A; --r8: #74BF58; --r9: #4CB567; --r10: #30A46C;
+  --g1: #E5605E; --g2: #E9973F; --g3: #E0C64A; --g4: #5FB46B; --g5: #4FB8BE; --g6: #A585F0; --board: #17181C; --note: #23242B; --shade: #2C2D36;
   --serif: "Gentium Plus", "Gentium Book Plus", "Noto Serif", "Palatino Linotype", Palatino, "Times New Roman", serif;
   --sans: system-ui, -apple-system, Roboto, "Segoe UI", "Noto Sans", sans-serif;
   --side: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));
@@ -26,6 +27,7 @@
   --yellow: #FFE78A; --green: #BDE8BF; --blue: #BBDCFF; --pink: #FFC9DD; --spondee: #007680; --other-foot: #5A5C68;
   --r1: #C0262B; --r2: #BE3F1C; --r3: #B04A0C; --r4: #985400; --r5: #846000;
   --r6: #6C6800; --r7: #4E6E00; --r8: #36741D; --r9: #1E783A; --r10: #0D7350;
+  --g1: #C0322F; --g2: #B35F00; --g3: #8A6D00; --g4: #2E7D3A; --g5: #127A80; --g6: #6D45CF; --board: #FFFFFF; --note: #F7F5F0; --shade: #EBE8DF;
 }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
@@ -398,9 +400,7 @@ h2.m-h { font-size: 1.5em; } h3.m-h { font-size: 1.27em; } h4.m-h { font-size: 1
 .n-bar { flex: none; display: flex; gap: .15rem; overflow-x: auto; margin: 0 calc(-1 * var(--side)); padding: .25rem var(--side) calc(.25rem + env(safe-area-inset-bottom)); background: var(--sidebar); scrollbar-width: none; } .n-bar .greek { flex-wrap: nowrap; margin: 0; } .n-bar mark { background: var(--yellow); color: var(--text); text-decoration: none; padding: 0 .3em; } .n-bar button { flex: none; min-width: 2.75rem; padding: .3rem .5rem; background: none; font-weight: 600; display: grid; place-items: center; }
 .n-links { flex: none; display: flex; gap: .35rem; overflow-x: auto; margin: 0 calc(-1 * var(--side)); padding: .35rem var(--side); background: var(--surface); scrollbar-width: none; } .n-links button { flex: none; font-weight: 400; min-height: 2.5rem; padding: .3rem .8rem; }
 
-/* a graph: its colours are those of the computer's (scriptorium/ui/graph/colors.py) */
-:root { --g1: #E5605E; --g2: #E9973F; --g3: #E0C64A; --g4: #5FB46B; --g5: #4FB8BE; --g6: #A585F0; --board: #17181C; --note: #23242B; --shade: #2C2D36; }
-:root[data-theme=light] { --g1: #C0322F; --g2: #B35F00; --g3: #8A6D00; --g4: #2E7D3A; --g5: #127A80; --g6: #6D45CF; --board: #FFFFFF; --note: #F7F5F0; --shade: #EBE8DF; }
+/* a graph */
 .graph { height: calc(min(100dvh, var(--room, 100dvh)) - env(safe-area-inset-top)); display: flex; flex-direction: column; margin: 0 calc(-1 * var(--side)); position: relative; } .graph .r-top { padding: 0 var(--side); } .graph h1 { font-size: 1.1rem; } .graph button:disabled { opacity: .35; }
 .g-view { flex: 1; min-height: 0; position: relative; overflow: clip; background: var(--board); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
 .g-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; font: 14.4px/1.5 var(--sans); overflow-wrap: anywhere; } .moving .g-world { will-change: transform; } .g-world > div { position: absolute; left: 0; top: 0; }
