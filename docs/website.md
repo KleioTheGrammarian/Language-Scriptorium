@@ -44,3 +44,7 @@ in its folder `/app` ([phone.md](phone.md#build-it-and-try-it)).
 
 An address for mail, such as hello@languagescriptorium.org, can be forwarded to yours by Porkbun (**Email → Email forwarding**). Once it
 works, put it on `website/pages/about.html`.
+
+**Discord and Ko-fi.** Their addresses are `DISCORD` and `KOFI` in `maintenance/build_site.py`, and once more in the `README.md` and
+`.github/FUNDING.yml`. The marks in `website/img/discord.svg` and `kofi.svg` belong to Discord and Ko-fi. Their shapes are as Simple Icons
+(CC0) has them.

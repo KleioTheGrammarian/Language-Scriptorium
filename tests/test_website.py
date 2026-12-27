@@ -216,6 +216,13 @@ class GitHubTest(unittest.TestCase):
         self.assertEqual(there, os.path.exists(build_site.ANDROID_KEY))
         self.assertIn("include-hidden-files: true", read(".github", "workflows", "website.yml"))
 
+    def test_discord_and_ko_fi_are_on_both_front_pages(self):
+        readme, front = read("README.md"), build_site.filled(read("website", "pages", "index.html"))
+        for address, mark in ((build_site.DISCORD, "discord"), (build_site.KOFI, "kofi")):
+            for page in (readme, front):
+                self.assertRegex(page, rf'<a[^>]* href="{re.escape(address)}"><img src="[\w/]*img/{mark}\.svg"')
+        self.assertEqual(read(".github", "FUNDING.yml").strip(), f"ko_fi: {build_site.KOFI.rpartition('/')[2]}")
+
     def test_the_android_app_is_the_newest_and_signed_with_our_key(self):
         version = re.search(r"versionName = '(.+?)'", read("android", "app", "build.gradle"))[1]
         files = os.listdir(os.path.join(ROOT, "website", "files"))

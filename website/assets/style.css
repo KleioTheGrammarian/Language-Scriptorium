@@ -64,3 +64,6 @@ figure{margin:18px 0 8px;background:var(--surface)}figure img,figure video{width
 @media(max-width:560px){.r-head .grow{flex-basis:100%}.r-text{padding:4px 8px 18px;font-size:clamp(13px,4.05vw,20px)}.verse{grid-template-columns:18px minmax(0,1fr)}.verse .n{font-size:12px}.r-head,.legend{padding-left:12px;padding-right:12px}.legend{gap:2px 14px;font-size:13px}.r-panel{padding:16px}.foot{font-size:10px}th,td{padding-right:10px}}
 @media(prefers-reduced-motion:no-preference){.pop{animation:rise .22s ease-out}@keyframes rise{from{transform:translateY(14px);opacity:0}}}
 @media print{.side,.top,.pop,.next{display:none}body{display:block}}
+/* Discord's and Ko-fi's marks: as buttons, and in the side column */
+.button.mark{display:inline-flex;align-items:center;gap:12px;padding:0 18px 0 0}.mark img{display:block}
+.side .marks{display:flex;gap:8px;margin-top:auto;padding:24px 8px 0}.marks img{display:block}.side .marks+footer{margin-top:0;padding-top:12px}

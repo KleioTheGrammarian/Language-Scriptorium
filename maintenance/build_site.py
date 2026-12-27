@@ -26,6 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEBSITE = os.path.join(ROOT, "website")
 SITE = "https://languagescriptorium.org"
 REPO = "https://github.com/KleioTheGrammarian/language-scriptorium"
+DISCORD, KOFI = "https://discord.gg/PMN7QvyKeN", "https://ko-fi.com/languagescriptorium"
 NAME = "Language Scriptorium"
 MADE = "made-by-build_site.txt"                         # what says that a folder can be emptied
 NAV = (("home", "index.html", "Home"), ("tour", "tour.html", "Tour"), ("download", "download.html", "Download"),
@@ -228,6 +229,7 @@ def page(title: str, description: str, nav: str, body: str, path: str, side: str
 <a class="button" href="{up}start.html">First evening</a>
 <nav aria-label="The site"><ul class="nav">{links}<li><a href="{REPO}">Source on GitHub</a></li></ul></nav>
 {side}
+<div class="marks"><a href="{DISCORD}" title="Join the Discord"><img src="{up}img/discord.svg" width="40" height="40" alt="Join the Discord"></a><a href="{KOFI}" title="Support it on Ko-fi"><img src="{up}img/kofi.svg" width="40" height="40" alt="Support it on Ko-fi"></a></div>
 <footer>Free software, GNU GPL 3 or later<br><button type="button" id="theme" hidden>Light theme</button></footer>
 </aside>
 <main id="main">
@@ -243,7 +245,7 @@ def page(title: str, description: str, nav: str, body: str, path: str, side: str
 def filled(text: str) -> str:
     """One of website/pages, with what's written between double braces put in."""
     text = re.sub(r"\{\{clip (\w+) \| (.+?)\}\}", lambda m: clip(m[1], m[2]), text)
-    return text.replace("{{repo}}", REPO).replace("{{site}}", SITE)
+    return text.replace("{{repo}}", REPO).replace("{{site}}", SITE).replace("{{discord}}", DISCORD).replace("{{kofi}}", KOFI)
 
 
 def asset_links(key: str) -> str:

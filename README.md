@@ -6,6 +6,10 @@ Language Scriptorium is a free program for your computer. Open a text, and every
 
 **[Download](../../releases/latest)** · [Website, with a page to try](https://languagescriptorium.org) · [First evening](docs/start.md) · [Manual](docs/manual.md)
 
+<a href="https://discord.gg/PMN7QvyKeN"><img src="website/img/discord.svg" width="40" height="40" alt="Join the Discord"></a> <a href="https://ko-fi.com/languagescriptorium"><img src="website/img/kofi.svg" width="40" height="40" alt="Support Scriptorium on Ko-fi"></a>
+
+[Join the Discord](https://discord.gg/PMN7QvyKeN) to ask, suggest or just talk about reading · [Support it on Ko-fi](https://ko-fi.com/languagescriptorium) if it helps you
+
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/reader-light.png">
   <img src="docs/images/reader-dark.png" alt="The opening of the Iliad in the program. Each word is coloured by how well it's known, the metre is marked above each line, and οὐλομένην has been clicked: its headword, form, meaning and dictionary entry are at the right.">
