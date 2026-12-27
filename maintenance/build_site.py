@@ -38,6 +38,7 @@ GROUPS = (
     ("Reading", ("Reading Greek and Latin texts", "What to read next", "The first weeks", "Greek and Latin together")),
     ("Notes", ("Notes",)),
     ("Practice", ("Letters", "Sentences", "Forms", "Scansion practice", "MnemoType", "Production [EXPERIMENTAL]")),
+    ("On your phone", ("The phone app",)),
     ("The program and your data", ("The manager window", "New versions", "Your reading log, and your week", "Two computers in step",
                                    "Class packs", "Where data lives")),
 )

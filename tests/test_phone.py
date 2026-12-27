@@ -416,6 +416,16 @@ class PythonTest(unittest.TestCase):
 
 @unittest.skipIf(IN_BROWSER, "the pages are read where they're written")
 class PagesTest(unittest.TestCase):
+    def test_the_manual_names_what_there_is(self):
+        """What's in bold in the manual's chapter on the app is what a button or a page says."""
+        with open(os.path.join(build_phone.ROOT, "docs", "manual.md"), encoding="utf-8") as f:
+            its = f.read().partition("\n## The phone app\n")[2].partition("\n## ")[0]
+        said = "".join(read(name) for name in os.listdir(build_phone.PHONE) if name.endswith(".js"))
+        named = {" ".join(x.split()).rstrip(":") for bold in re.findall(r"\*\*(.+?)\*\*", its, re.S) for x in bold.split("→")}
+        ways = {"Tap a word", "Swipe", "Hold a word and drag", "Tap the title", "+"}            # (what a finger does, and a picture)
+        self.assertEqual([x for x in sorted(named - ways) if f"'{x.replace(chr(39), '’')}'" not in said and x not in said], [])
+        self.assertLessEqual(ways, named)
+
     def test_the_colours_are_the_programs(self):
         with open(os.path.join(build_phone.ROOT, "scriptorium", "ui", "theme.py"), encoding="utf-8") as f:
             text = f.read()

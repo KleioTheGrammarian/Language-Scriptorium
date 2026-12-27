@@ -81,6 +81,7 @@ instead of the tray, Ctrl+Option+R and Ctrl+Option+N for the shortcuts, Cmd wher
   - [Writing exercises](#writing-exercises)
 - [Your reading log, and your week](#your-reading-log-and-your-week)
 - [Two computers in step](#two-computers-in-step)
+- [The phone app](#the-phone-app)
 - [Class packs](#class-packs)
 - [Where data lives](#where-data-lives)
   - [Backups](#backups)
@@ -2166,6 +2167,100 @@ that what you did since comes back from the folder, or **Go back everywhere**, o
 
 **Stop** turns it off for this computer. Nothing is deleted anywhere. The folder (*Scriptorium in step*) isn't a backup:
 its files only make sense to Scriptorium.
+
+## The phone app
+
+Scriptorium for Android and iPhone has the dictionaries, your cards, a reader, the exercises and your notes. It works by itself, or
+together with the program on your computer. Once a dictionary or a text is on the phone, it needs no internet.
+
+### Getting the app
+
+[On your phone](https://languagescriptorium.org/phone.html), on the website, says step by step how to put it on an Android phone or an
+iPhone. The first time, the app offers you a dictionary with the forms of its words. Take the ones for your language, over Wi-Fi if you
+can: they're about 50 MB for Greek and 12 MB for Latin. More are under **More → Dictionaries**.
+
+At the bottom are its five parts:
+
+- **Today:** how many cards are due, where you were reading, and the search in the dictionaries.
+- **Read:** your texts, and the Library with all the others.
+- **Train:** your decks and the exercises.
+- **Notes:** your notes and graphs.
+- **More:** dictionaries, settings, copies, and the link with your computer.
+
+The magnifying glass at the top of most pages looks up a word: a headword or a form, in Greek letters or in Latin ones (*logos*), or an
+English meaning. The phone's own way back always takes you one step back, and closes what has come up from below.
+
+### Reviewing on the phone
+
+**Review** on Today begins with the cards that are due. Tap **Show answer**, then say how well you knew it: **Forgot**, **Hard**,
+**Good** or **Easy**. These stand for the [ten numbers](#the-110-scale-and-how-cards-are-scheduled) of the computer. Hold one of them to
+choose the exact number, or have all ten shown with **More → Cards → Rate from 1 to 10**. **Undo** takes your last answer back.
+
+To begin without cards from a computer, tap **Train** and then **Start with the commonest words**. **Add a card** there makes one of
+your own, and in a text you make one by tapping a word. How many new cards come in a day, and whether you type your answers, is under
+**More → Cards**.
+
+### Pop-ups and reminders on Android
+
+The Android app, which is a file of its own on the website, can bring cards to you. Turn that on under **More → Pop-ups and reminders**:
+
+- **Cards that come by themselves** come up as a notification every so often, over whatever you're doing. Look at the answer and tap how
+  well you knew it, without opening the app. You choose how often, how many at a time, and between which hours. Cards with pictures wait
+  for you in the app.
+- **A reminder once a day** says how many cards are due, if there are any.
+
+Android puts these off now and then to save the battery. There's also a widget with the number of cards due: hold a free place on your
+home screen, and look for Scriptorium among the widgets. An iPhone lets no web app do this while it's closed.
+
+### Reading on the phone
+
+**Read** has the texts on your phone, and leads to the others. **Library** says **What to read next** by the words you know, and has
+**Reading sets** and **All texts**. Ready-made texts can be read as soon as they're downloaded. Others the phone reads in by itself,
+which takes longer. **Add your own** takes a text that you paste or open from a file, **Search** looks through all your texts, and
+**Quotes and marks** has what you've saved from them.
+
+- **Tap a word** to see what it means, which form it is, and whether you have a card for it. From there you can add a card, open the
+  **Dictionary**, see the line **In English**, or find the word **In your texts**. If the app took it for the wrong word or form, tap
+  **Not right?** and choose the right one.
+- **Swipe** to turn the page, or use the arrows at the bottom. **English** between them shows the translation, if there is one.
+- **Hold a word and drag** to mark a passage. Then you can highlight it, write a note on it, save it as a quote or copy it.
+- **Tap the title** at the top to go to a place, such as 2.103, or to find a word.
+- The letters at the top right change how the page looks: what the words are coloured by (**What you know**, **Case** or **Part of
+  speech**), how large they are, and **Show how the lines scan**.
+
+### The exercises on the phone
+
+They're on **Train**, over your decks: the first weeks, whole sentences, forms, writing, scansion, the letters, and Greek and Latin
+together. They do what the [exercises on the computer](#sentences) do. In writing, you compare your sentence with a model answer. Only
+the computer checks it for you.
+
+### Notes and graphs on the phone
+
+**New note** asks for a name and lets you write. It saves by itself. The buttons over the keyboard make headings, bold, lists and tick
+boxes, and `[[` offers your notes to link to. In a note, tap a link to follow it, a box to tick it, and a Greek or Latin word to see what
+it means.
+
+A graph is moved with one finger and made larger with two. Tap a box to read all of it. Then you can change it, draw a line from it, take
+it off, or drag it to another place. **+** puts a text, a heading or a note on it, and the arrow at the top takes back what you did last.
+**Put it on a graph**, in a note, does it from the other side.
+
+Handwriting, frames, actions and scripts are made on the computer. The phone shows them, and [what a box works
+out](#scriptoriums-own-things-on-a-graph) is shown as it was on the computer the last time.
+
+### The phone and your computer
+
+Under **More → Phone and computer** the two get the same cards, answers, highlights, quotes, notes, graphs and texts of your own. What
+you do on one is added on the other. Connect Dropbox, choose a folder (on Android), or carry a file over. [Two computers in
+step](#two-computers-in-step) has the computer's side, and what happens if you change the same thing on both. The dictionaries and
+ready-made texts don't go along: the app offers to download the texts you have on the computer.
+
+### Copies, and new versions of the app
+
+Your cards and notes are only on the phone, unless it's in step with a computer. So save a copy now and then under **More → Copies of
+your cards and notes**, and always before you delete the app or clear the browser's data. A copy of your cards opens on the computer too,
+and your notes are saved as a zip of plain files.
+
+When there's a new version, the app says so at the top. Tap **Use it**. Everything you have stays.
 
 ## Class packs
 
