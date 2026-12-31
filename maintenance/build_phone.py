@@ -433,16 +433,22 @@ def _sum(path: str) -> list:
     return ["sha256-" + base64.b64encode(hashlib.sha256(its).digest()).decode(), len(its)]
 
 
+WEIGHTS = {"SemiBold": 600, "Bold": 700}
+# Gentium's letters are small for their size. So much larger, its lines are as wide and as high as those of Noto Serif, the font
+# that Android has, for which the sizes in style.css were chosen
+SIZES = {"Gentium": 112}
+
+
 def fonts() -> str:
-    """What says which fonts come with the app: those in phone/fonts, each named as its file is, such as GentiumPlus-Bold.woff2.
+    """What says which fonts come with the app: those in phone/fonts, each named as its file is, such as Gentium-SemiBold.woff2.
     Without any the phone's own are used."""
     out = ["/* made by maintenance/build_phone.py */"]
     for path in sorted(glob.glob(os.path.join(PHONE, "fonts", "*.woff2"))):
         name, _, kind = os.path.basename(path)[:-6].partition("-")
         family = "".join(f" {c}" if c.isupper() and n else c for n, c in enumerate(name))
+        weight, style = next((n for k, n in WEIGHTS.items() if k in kind), 400), "italic" if "Italic" in kind else "normal"
         out.append(f'@font-face {{ font-family: "{family}"; src: url("fonts/{os.path.basename(path)}") format("woff2"); '
-                   f'font-weight: {700 if "Bold" in kind else 400}; font-style: {"italic" if "Italic" in kind else "normal"}; '
-                   f'font-display: swap; }}')
+                   f'font-weight: {weight}; font-style: {style}; size-adjust: {SIZES.get(name, 100)}%; font-display: swap; }}')
     return "\n".join(out) + "\n"
 
 

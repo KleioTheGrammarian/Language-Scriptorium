@@ -61,6 +61,7 @@ export function about() {
       link('https://creativecommons.org/licenses/by-sa/4.0/', 'Creative Commons Attribution-ShareAlike 4.0')),
       el('p.small', { style: { margin: '0 0 .7rem' } }, el('b', {}, 'Python'), ': the Python Software Foundation. ', link('https://docs.python.org/3/license.html', 'PSF License'),
         '. In a browser: Pyodide and its contributors. ', link('https://github.com/pyodide/pyodide', 'Mozilla Public License 2.0')),
+      el('p.small', { style: { margin: '0 0 .7rem' } }, el('b', {}, 'Gentium'), ', the font for Greek and Latin: SIL Global. ', link('https://openfontlicense.org', 'SIL Open Font License 1.1')),
       el('p.small', {}, el('b', {}, 'Scriptorium'), ': the Scriptorium authors. ', link(HOME, 'GNU General Public License 3 or later; the source is on GitHub'))),
       el('p.small', {}, `Version ${app.version || kept.get('version', '')}${app.took ? `, started in ${(app.took / 1000).toFixed(1)} s` : ''}`)],
   };

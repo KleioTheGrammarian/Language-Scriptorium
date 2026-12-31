@@ -472,8 +472,25 @@ class PagesTest(unittest.TestCase):
                 for link in re.findall(r"https?://[\w./-]+", read(name)):
                     self.assertIn(link, ("https://github.com/KleioTheGrammarian/Language-Scriptorium", "http://www.w3.org/2000/svg",
                                          "https://github.com/pyodide/pyodide", "https://docs.python.org/3/license.html",
-                                         "https://creativecommons.org/licenses/by-sa/4.0/",
+                                         "https://creativecommons.org/licenses/by-sa/4.0/", "https://openfontlicense.org",
                                      f"{build_site.REPO}/issues", build_site.DISCORD, build_site.KOFI), name)
+
+    def test_the_font_is_as_its_makers_made_it(self):
+        """Its licence lets nobody call a changed one Gentium. Each file is there with its weight, and the licence beside them."""
+        folder, sums = os.path.join(PAGES, "fonts"), {}
+        for name in os.listdir(folder):
+            with open(os.path.join(folder, name), "rb") as f:
+                sums[name] = hashlib.sha256(f.read()).hexdigest()[:16]
+        self.assertEqual({n: s for n, s in sums.items() if n != "OFL.txt"},
+                         {"Gentium-Regular.woff2": "e8d06bee81222b58", "Gentium-Bold.woff2": "ef9459c65e3165e7",
+                          "Gentium-Italic.woff2": "afe837c18f4ecd73"})
+        self.assertIn('with Reserved Font Names "Gentium" and "SIL"', read(os.path.join("fonts", "OFL.txt")))
+        faces = re.findall(r'family: "(.+?)"; src: url\("fonts/([\w-]+)\.woff2"\).*?weight: (\d+); font-style: (\w+); '
+                           r'size-adjust: (\d+)%', build_phone.fonts())
+        self.assertEqual(faces, [("Gentium", "Gentium-Bold", "700", "normal", "112"),
+                                 ("Gentium", "Gentium-Italic", "400", "italic", "112"),
+                                 ("Gentium", "Gentium-Regular", "400", "normal", "112")])
+        self.assertIn("--serif: Gentium, ", read("style.css"))
 
     def test_the_page_is_strict(self):
         page = read("index.html")

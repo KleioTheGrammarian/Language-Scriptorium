@@ -11,7 +11,7 @@
   --r1: #E5484D; --r2: #E9634A; --r3: #EE7D45; --r4: #F2A33C; --r5: #E9B93A;
   --r6: #CFC43E; --r7: #A3C74A; --r8: #74BF58; --r9: #4CB567; --r10: #30A46C;
   --g1: #E5605E; --g2: #E9973F; --g3: #E0C64A; --g4: #5FB46B; --g5: #4FB8BE; --g6: #A585F0; --board: #17181C; --note: #23242B; --shade: #2C2D36;
-  --serif: "Gentium Plus", "Gentium Book Plus", "Noto Serif", "Palatino Linotype", Palatino, "Times New Roman", serif;
+  --serif: Gentium, "Gentium Plus", "Gentium Book Plus", "Noto Serif", "Palatino Linotype", Palatino, "Times New Roman", serif;
   --sans: system-ui, -apple-system, Roboto, "Segoe UI", "Noto Sans", sans-serif;
   --pressed: color-mix(in srgb, var(--accent) 95%, #000);      /* (so that white letters on it stand out enough) */
   --side: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));

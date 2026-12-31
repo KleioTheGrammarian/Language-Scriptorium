@@ -226,8 +226,14 @@ reminders isn't offered. A reminder, the widget and the icon's shortcuts open th
 
 ## Fonts
 
-Phones show polytonic Greek in a font of their own. To have one come with the app, put it into `phone/fonts` as `.woff2`, named like
-`GentiumPlus-Regular.woff2`, and build again.
+Greek and Latin are shown in [Gentium](https://software.sil.org/gentium/) 7.000, which comes with the app, as the fonts that phones have
+of their own differ and some lack letters with several marks. It's in `phone/fonts`: regular, bold and italic, 1.1 MB together.
+
+- The files are the makers' own web fonts (the folder `web` of `Gentium-7.000.zip`), **unchanged**. Its licence, `OFL.txt` beside them,
+  lets nobody call a changed one Gentium, and leaving letters out to make it smaller is a change, too.
+- `fonts()` in `maintenance/build_phone.py` makes the app's `fonts.css` from what's in the folder, by the files' names. It has Gentium shown
+  at 112 %, as its letters are small for their size: with that, lines are as wide and as high as in Noto Serif, Android's own.
+- To have another font, put it there as `.woff2`, named like `Gentium-SemiBold.woff2`, name it first in `--serif` in `style.css`, and build again.
 
 ## Tests
 

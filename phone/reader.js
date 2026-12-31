@@ -138,8 +138,14 @@ export function reader(state) {
     }
     box.style.setProperty('--read', `${((page.verse ? fit.size : LARGE) * kept.get('reading-size', 100) / 100).toFixed(2)}px`);
   }
-  const turned = () => { if (!box.isConnected) removeEventListener('resize', turned); else if (page) letters(); };
-  addEventListener('resize', turned);
+  /** Again, as the phone was turned, or the letters' font has come only now. */
+  const again = e => {
+    if (!box.isConnected) { removeEventListener('resize', again); document.fonts.removeEventListener('loadingdone', again); return; }
+    if (e.type === 'loadingdone') fit = null;
+    if (page) letters();
+  };
+  addEventListener('resize', again);
+  document.fonts.addEventListener('loadingdone', again);
 
   /** At the end of a page: the next one, and marking this one as finished. */
   function ending() {

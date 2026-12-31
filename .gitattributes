@@ -2,3 +2,5 @@
 * text=auto
 # shell scripts run on Linux (packaging/linux): always with its line ends
 *.sh text eol=lf
+# fonts go in and out as they are
+*.woff2 binary

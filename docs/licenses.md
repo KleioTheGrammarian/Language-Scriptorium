@@ -26,6 +26,10 @@ The dictionaries, texts, grammars and tools Scriptorium downloads when you set i
 part of it and keep their makers' licenses, some of them for non-commercial use only: see
 [CREDITS.md](../CREDITS.md).
 
+The phone app's font in `phone/fonts` is Gentium, copyright © 2003–2025 SIL Global, under the
+[SIL Open Font License 1.1](../phone/fonts/OFL.txt), with the reserved font names "Gentium" and "SIL": a changed copy needs
+another name.
+
 The website's pages (`website`) are under the GPL, too. The lines and dictionary entries on its first page
 (`website/assets/lines.json`) are from the Perseus Digital Library, CC BY-SA 4.0, and the manuscript in one of its clips is the
 Venetus A, photographed for the Homer Multitext, under a Creative Commons Attribution-ShareAlike license.

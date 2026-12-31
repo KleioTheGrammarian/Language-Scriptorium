@@ -226,6 +226,7 @@ function keepStep() {
 
 async function start(take = false) {
   app.ready = false;
+  for (const font of document.fonts) font.load().catch(() => {});      // (so that it's there before the first Greek is)
   try {
     const its = await (app.begun = begin(take));
     Object.assign(app, { here: its.here, packs: its.packs, version: its.version, ready: true, took: its.took, step: its.step });

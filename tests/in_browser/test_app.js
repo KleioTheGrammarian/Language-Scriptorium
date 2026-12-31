@@ -34,6 +34,7 @@ async function find(text) {
 
 const click = async (about, fn) => (await until(about, fn)).click();
 const button = text => all('button').find(b => b.innerText.includes(text));
+const fonts = () => [...frame.contentDocument.fonts].map(f => `${f.family} ${f.weight} ${f.style} ${f.status}`).sort();
 /** Something is done on a computer beside the phone, or with its Dropbox (dropbox.py). */
 const desk = (does, its = {}) => fetch('/desk/app', { method: 'POST', body: JSON.stringify({ does, ...its }) }).then(r => r.json());
 const give = (field, file) => { const its = new DataTransfer(); its.items.add(file); field.files = its.files; field.dispatchEvent(new Event('change')); };
@@ -566,6 +567,14 @@ export const tests = {
     await until('its first page', () => $('.r-title').innerText.startsWith('Iliad 1.1–45') && all('.w').length > 200);
     same([all('.r-l')[0].dataset.n, all('.r-l')[1].dataset.n, all('.r-l')[4].dataset.n], ['1', undefined, '5']);
     same(all('.r-l')[0].innerText, 'μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος');
+    same(fonts(), ['Gentium 400 italic loaded', 'Gentium 400 normal loaded', 'Gentium 700 normal loaded']);
+    const { CanvasRenderingContext2D: { prototype: canvas } } = frame.contentWindow, { measureText } = canvas;
+    const size = came => { frame.contentDocument.fonts.dispatchEvent(new Event(came)); return parseFloat($('.reader').style.getPropertyValue('--read')); };
+    const its = size('loadingdone');
+    canvas.measureText = function (text) { return { width: 1.02 * measureText.call(this, text).width }; };       // (as in a wider font)
+    same(Math.abs(size('loadingdone') - its / 1.02) < 0.02, true, 'the letters are measured again when their font comes');
+    canvas.measureText = measureText;
+    same(size('loadingdone'), its);
     await click('the first word', () => $('.w'));
     await until('what it is', () => /from μῆνις · noun · accusative feminine singular\s+wrath, revengeful temper/.test($('.sheet').innerText));
     await click('a card', () => button('Add a card'));
@@ -895,6 +904,7 @@ export const tests = {
     await click('Today', () => $('[data-tab=today]'));
     await click('go on reading', () => all('.card button.primary').find(b => b.innerText === 'Read'));
     await until('the page', () => /Iliad 2\.1–3/.test($('.r-title').innerText) && all('.w[data-color=blue]').length === 6);
+    same(fonts().filter(f => !f.endsWith(' loaded')), [], 'the font is on the phone');
     await click('leave', () => $('[aria-label="Close the text"]'));
   },
 
