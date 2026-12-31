@@ -5,7 +5,7 @@ import { authors, learn, library, set, text, works } from './library.js';
 import { more, about, looks } from './more.js';
 import { own } from './own.js';
 import { coming, packs, pair } from './packs.js';
-import { el, fill, goOnFrom, icon, keepTheFocus, kept, langOf } from './parts.js';
+import { DISCORD, TELL, el, fill, goOnFrom, icon, keepTheFocus, kept, langOf } from './parts.js';
 import { ask, begin, forget, listen, send } from './python.js';
 import { reader } from './reader.js';
 import { review } from './review.js';
@@ -173,7 +173,7 @@ function today() {
     out.push(el('div.card', {}, el('h2', {}, 'Learn words with cards'), el('p', {}, 'Start with the most common ones, or bring your cards from the computer.'),
       el('button', { onclick: () => tab('train') }, 'Begin')));
   }
-  if (app.ready && !none) out.push(el('p.small', {}, 'The phone app is new. It’s being tried out before it’s finished.'));
+  if (app.ready && !none) out.push(el('p.small', {}, 'The app is new. If something goes wrong, ', el('a', { href: TELL, target: '_blank', rel: 'noopener' }, 'tell us'), ' or ask on ', el('a', { href: DISCORD, target: '_blank', rel: 'noopener' }, 'Discord'), '.'));
   return { title: 'Scriptorium', page: out };
 }
 

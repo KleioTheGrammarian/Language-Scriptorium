@@ -1,5 +1,8 @@
 // Small things that all the pages are made of.
 
+/** Where to say what's wrong, and where people talk (as in maintenance/build_site.py). */
+export const TELL = 'https://github.com/KleioTheGrammarian/language-scriptorium/issues', DISCORD = 'https://discord.gg/PMN7QvyKeN', KOFI = 'https://ko-fi.com/languagescriptorium';
+
 /** An element: el('button.primary', { onclick }, 'Download'). What's given last goes in it; nothing, false and lists are fine. */
 export function el(what, its = {}, ...inside) {
   const [name, ...classes] = what.split('.'), node = document.createElement(name || 'div');

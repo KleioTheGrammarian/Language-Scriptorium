@@ -61,6 +61,7 @@ section > h2 { margin: 0 0 .5rem; }
 .card h2 { margin: 0 0 .3rem; }
 .card p { color: var(--text-dim); margin: 0 0 .8rem; }
 .card p:last-child { margin: 0; }
+.opening { padding: 30dvh 0 0; text-align: center; animation: opening .4s .5s both; } @keyframes opening { from { opacity: 0; } }
 .row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
 
 /* what's pressed */
@@ -74,6 +75,8 @@ button.primary { background: var(--pressed); color: #fff; }
 .list button .small { color: var(--muted); }
 button.primary:active { background: var(--accent-hi); }
 button.plain { background: none; color: var(--link); padding-inline: .3rem; }
+p > button.plain + button.plain { margin-left: .9rem; }
+p > button.plain { display: inline; min-height: 0; padding: .4rem 0; font-size: inherit; line-height: inherit; text-align: left; }
 button.icon { background: none; padding: 0; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; color: var(--text-dim); }
 button.icon:first-child { margin-left: -.7rem; }
 svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; display: block; }
@@ -349,6 +352,7 @@ label:focus-within { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
 /* decks, cards and their numbers */
 .actions { margin: 0 0 1.2rem; }
 main [role=status]:not(:empty, p) { margin: .9rem 0 1rem; }
+p.small + .row.actions { margin-top: .9rem; }
 main p.small + button, main ul + button { margin-top: .9rem; }
 .dim { color: var(--muted); }
 .one { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

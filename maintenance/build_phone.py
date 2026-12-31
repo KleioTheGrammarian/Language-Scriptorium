@@ -459,6 +459,15 @@ def _emptied(out: str) -> None:
         f.write("Everything in here is made by maintenance/build_phone.py, which empties this folder first.\n")
 
 
+def modules(first: str = "app.js") -> list[str]:
+    """The page's scripts, and all that they import: those that it needs before it can show anything."""
+    out = [first]
+    for name in out:                                    # (it grows meanwhile)
+        with open(os.path.join(PHONE, name), encoding="utf-8") as f:
+            out += [x for x in re.findall(r"^import [^;]*?from '\./([\w-]+\.js)';", f.read(), re.M) if x not in out]
+    return out
+
+
 def build(out: str = OUT, data: str = "", python: str = PYTHON, dropbox: dict | None = None) -> str:
     """The app in a folder. What it's called: a number that changes whenever anything in it does. dropbox: for the tests, what
     to have in place of phone/dropbox.json."""
@@ -472,6 +481,12 @@ def build(out: str = OUT, data: str = "", python: str = PYTHON, dropbox: dict | 
                 g.write(f.read())
         elif name.endswith(".png"):
             shutil.copy(path, os.path.join(out, name))
+    # (so that they're fetched all at once, and not each when another one asks for it)
+    with open(os.path.join(out, "index.html"), encoding="utf-8") as f:
+        page = f.read()
+    links = "".join(f'<link rel="modulepreload" href="{name}">\n' for name in modules()[1:])
+    with open(os.path.join(out, "index.html"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(page.replace('<script type="module"', links + '<script type="module"'))
     if dropbox:
         with open(os.path.join(out, "dropbox.json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(dropbox, f)

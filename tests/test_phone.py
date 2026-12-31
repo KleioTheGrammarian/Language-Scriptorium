@@ -16,7 +16,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from maintenance import build_phone, make_texts
+from maintenance import build_phone, build_site, make_texts
 from scriptorium.lang import parts, typed
 from scriptorium.lang.latin_morph import LatinMorph
 from scriptorium.phone.asked import Phone
@@ -427,6 +427,17 @@ class PagesTest(unittest.TestCase):
         self.assertEqual([x for x in sorted(named - ways) if f"'{x.replace(chr(39), '’')}'" not in said and x not in said], [])
         self.assertLessEqual(ways, named)
 
+    def test_the_addresses_are_the_websites(self):
+        parts = read("parts.js")
+        for address in (f"{build_site.REPO}/issues", build_site.DISCORD, build_site.KOFI):
+            self.assertIn(f"'{address}'", parts)
+
+    def test_what_the_page_fetches_at_once(self):
+        its = build_phone.modules()
+        self.assertEqual(len(its), len(set(its)))
+        self.assertLessEqual({"app.js", "parts.js", "graph.js", "reader.js", "shared.js"}, set(its))
+        self.assertEqual(set(its) & {"worker.js", "mount.js", "network.js", "sw.js"}, set())           # (those are the worker's)
+
     def test_the_colours_are_the_programs(self):
         with open(os.path.join(build_phone.ROOT, "scriptorium", "ui", "theme.py"), encoding="utf-8") as f:
             text = f.read()
@@ -461,7 +472,8 @@ class PagesTest(unittest.TestCase):
                 for link in re.findall(r"https?://[\w./-]+", read(name)):
                     self.assertIn(link, ("https://github.com/KleioTheGrammarian/Language-Scriptorium", "http://www.w3.org/2000/svg",
                                          "https://github.com/pyodide/pyodide", "https://docs.python.org/3/license.html",
-                                         "https://creativecommons.org/licenses/by-sa/4.0/"), name)
+                                         "https://creativecommons.org/licenses/by-sa/4.0/",
+                                     f"{build_site.REPO}/issues", build_site.DISCORD, build_site.KOFI), name)
 
     def test_the_page_is_strict(self):
         page = read("index.html")

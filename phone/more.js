@@ -1,6 +1,6 @@
 // More: the dictionaries, how the app looks, and what it's made of.
 import { app } from './app.js';
-import { el, icon, kept } from './parts.js';
+import { DISCORD, KOFI, TELL, el, icon, kept } from './parts.js';
 import { inAndroid } from './reminders.js';
 
 const HOME = 'https://github.com/KleioTheGrammarian/Language-Scriptorium';
@@ -45,7 +45,8 @@ export function about() {
   return {
     title: 'About',
     page: [app.top('About Scriptorium'),
-      el('p.lead', {}, 'Scriptorium is a free program for reading ancient Greek and Latin. This is its phone app, as far as it’s built.'),
+      el('p.lead', {}, 'Scriptorium is a free program for reading ancient Greek and Latin. This is its phone app.'),
+      el('section', {}, el('h2', {}, 'Questions and mistakes'), el('p.small', {}, link(TELL, 'Tell us on GitHub'), ', or ask on ', link(DISCORD, 'Discord'), '. If the app helps you and you’d like to give something back, there’s ', link(KOFI, 'Ko-fi'), '.')),
       el('section', {}, el('h2', {}, 'Your data'), el('p.small', {}, 'What you look up, read and learn stays on your phone, and the app sends nothing about you anywhere, unless you connect Dropbox: then your cards, answers, '
         + 'marks and own texts go into your own Dropbox, to be the same on your computer. '
         + 'The English translations, and texts that aren’t ready-made, are fetched from GitHub, which sees that somebody asked for them.')),

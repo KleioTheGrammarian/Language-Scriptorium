@@ -2,7 +2,7 @@
 
 One app for iPhones and Android: a website of plain files, which the phone keeps and then needs no internet for. Its pages are new
 (`phone/`). What they show comes from the same core as on the computer, which runs in the phone's browser, in
-[Pyodide](https://pyodide.org). It's being built in stages. So far it has the dictionaries,
+[Pyodide](https://pyodide.org). It has the dictionaries,
 your cards, the Library and a reader, the exercises, and your notes and graphs, and it can be kept in step with a computer.
 
 ## Build it and try it
