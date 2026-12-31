@@ -16,7 +16,7 @@ from scriptorium.phone.cards import Cards
 from scriptorium.phone.practice import Rounds
 from scriptorium.texts import sentences
 
-FEW = 60                        # with fewer words than this, the commonest are asked about too
+FEW = 60                        # with fewer words than this, the most common are asked about too
 
 
 class FormQuestions(Rounds):

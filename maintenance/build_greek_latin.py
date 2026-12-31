@@ -7,7 +7,7 @@ verse by verse (texts/across.py; resources/greek_latin/README.md).
 `bible` wants libraries with the Greek New Testament and Septuagint and the Vulgate, imported with OdyCy and LatinCy by
 the app's own tool (tools/build_library.py). `write` reads what that found, the dictionaries of the data folder
 (SCRIPTORIUM_DATA), and the lists written by hand beside this file: greek_latin_common.tsv and latin_greek_common.tsv, the
-commonest words of each language; greek_latin_kin.tsv, words of one origin; and greek_latin_wrong.tsv, what's to be left
+most common words of each language; greek_latin_kin.tsv, words of one origin; and greek_latin_wrong.tsv, what's to be left
 out. --look prints N pairs at random of those the dictionary is sure of, to be judged."""
 from __future__ import annotations
 
@@ -403,7 +403,7 @@ class Maker:
         for i, name, head, gloss in rows:
             if i not in entries:
                 continue
-            first = next(r for r in rows if r[1] == name)           # (the commonest of them mostly comes first)
+            first = next(r for r in rows if r[1] == name)           # (the most common of them mostly comes first)
             if main & words(gloss) and (first[0] == i or first[3] and not main & words(first[3])):
                 return None
             others.append((nfc(latin_head(head)), shorter(gloss or "")))

@@ -312,7 +312,7 @@ class InWords(Working):
     size = (380.0, 300.0)
     WHICH = {"": "Every word", "new": "Not in your cards", "learning": "Those you don’t know well", "VERB": "Verbs",
              "NOUN": "Nouns", "ADJ": "Adjectives"}
-    ORDER = {"": "As they come", "often": "The commonest first", "abc": "By the alphabet"}
+    ORDER = {"": "As they come", "often": "The most common first", "abc": "By the alphabet"}
     LETTERS = {"VERB": "v", "NOUN": "n", "ADJ": "a"}
 
     def _these(self, things: Things, of: dict, entries: list[dict]) -> tuple[list[Item], Counter]:
@@ -463,7 +463,7 @@ class Compare(Working):
         shared = self._shared(sides)
         blocks = [para(bold(f"In {'both' if len(sides) == 2 else 'all of them'}: {len(shared)}"))]
         blocks.append(self._list([sides[0][1][u] for u in shared], most) if shared else
-                      para(run("No word but the commonest.", ITALIC, "muted"), gap=False))
+                      para(run("No word but the most common.", ITALIC, "muted"), gap=False))
         for n, (name, its) in enumerate(sides):
             others = {u for k, (_, x) in enumerate(sides) if k != n for u in x}
             only = [w for u, w in its.items() if u not in others]
@@ -489,7 +489,7 @@ class Compare(Working):
     def options(self, things: Things, of: dict) -> list[Option]:
         """See Source."""
         on = of.get("every") is True
-        return [Option("The commonest words too", {**of, "every": not on}, on), *more_fewer(of, 30, 30, 300),
+        return [Option("The most common words too", {**of, "every": not on}, on), *more_fewer(of, 30, 30, 300),
                 *super().options(things, of)]
 
 

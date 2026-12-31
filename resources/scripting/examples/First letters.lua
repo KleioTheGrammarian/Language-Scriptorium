@@ -3,7 +3,7 @@ node {
   wants = "a passage",
   settings = {
     most = setting.number("How many letters", 6, 1, 24),
-    marks = setting.yesno("Mark the commonest in the passage", true),
+    marks = setting.yesno("Mark the most common in the passage", true),
   },
 }
 

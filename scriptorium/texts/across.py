@@ -1,7 +1,7 @@
 """From Greek to Latin and back: two dictionaries of the app's own, which say of every pair of words how it's known.
 
 They come with the program, in one file (resources/greek_latin/across.db; the README there says how it was made, and
-maintenance/build_greek_latin.py makes it). A pair can be the usual one, chosen by hand for the commonest words; one that
+maintenance/build_greek_latin.py makes it). A pair can be the usual one, chosen by hand for the most common words; one that
 a dictionary states; one word taken from the other language; two words of one origin; or one that translators used,
 counted in the Greek and the Latin Bible. All the rest are guesses from the words' English, and are called that wherever
 they're shown.

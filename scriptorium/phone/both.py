@@ -18,7 +18,7 @@ from scriptorium.texts.across import SIDES, Across, Verse
 from scriptorium.texts.looking_up import to_greek
 from scriptorium.texts.pair_drill import WORD, Round
 
-SHOWN = 100                     # words of a list, the commonest first
+SHOWN = 100                     # words of a list, the most common first
 FIRST = ("JOH", "1")            # where the Bible opens
 
 

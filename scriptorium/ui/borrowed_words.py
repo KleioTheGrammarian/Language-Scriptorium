@@ -38,7 +38,7 @@ FROM = Kind("From Greek", FROM_GREEK,
                                        "that's spelled like another can be counted with it.")
 KINDRED = Kind("Of one origin", KIN,
                "Neither took these from the other: both have them from the language before them. The list has only "
-                                     "the surest and commonest ones.")
+                                     "the surest and most common ones.")
 KINDS = {"la": (FROM, KINDRED), "grc": (FROM._replace(name="Taken into Latin",
                                                       about="Latin took these over, by Lewis and Short, so "
                                                       "you know them there too."),
@@ -108,7 +108,7 @@ class BorrowedWords:
         return its["grc"], its["la"]
 
     def _sounds(self) -> list[tuple[Change, list[tuple[str, str]]]]:
-        """Each change of a sound or an ending in the words that Latin took over, with the words it's in: the commonest
+        """Each change of a sound or an ending in the words that Latin took over, with the words it's in: the most common
         first."""
         found: dict[Change, list[tuple[str, str]]] = {}
         for k in KINDS[self.lang]:
@@ -130,7 +130,7 @@ class BorrowedWords:
         shown = self.table if its is not None else self.changed
         shown.grid(row=3, column=0, sticky="nsew")
         if its is None:
-            self.about.config(text="What became of the Greek sounds and endings in these words. What's commonest comes first.")
+            self.about.config(text="What became of the Greek sounds and endings in these words. What's most common comes first.")
             self.changed.fill((c.greek, c.latin, f"{len(pairs):,}", ", ".join(f"{a} {b}" for a, b in pairs[:4]))
                               for c, pairs in self.sounds)
         else:

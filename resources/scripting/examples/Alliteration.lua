@@ -26,7 +26,7 @@ function show(input)
     end
   end
 
-  -- a colour for each sound, the commonest first
+  -- a colour for each sound, the most common first
   local times = {}
   for _, s in pairs(found) do times[s] = (times[s] or 0) + 1 end
   local of, said = {}, {}

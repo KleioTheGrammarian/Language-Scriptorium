@@ -5,7 +5,7 @@
 `texts/recommend.py`).
 
 - They're SQLite files, and the app only reads them. `words` has every word once, by its headword as the app counts it
-  (`core/vocab.py`), the commonest first. `texts` has a row for each text: its names, about how many words it has, how many
+  (`core/vocab.py`), the most common first. `texts` has a row for each text: its names, about how many words it has, how many
   were counted, what its level is worked out from, and two lists, packed: the words' numbers and how often each comes.
 - A text's words were counted in at most 8,000 running words, taken from all over it. Of the texts whose files are larger
   than 120 KB, about half were counted in their first 120 KB only. Names aren't counted, nor words no dictionary has.

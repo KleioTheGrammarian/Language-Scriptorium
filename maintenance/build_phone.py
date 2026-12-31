@@ -12,7 +12,7 @@ Python is downloaded once, into phone/_python. The folder with the dictionaries 
 fits together.
 
 Only what may be passed on goes in. Middle Liddell and the short Greek meanings don't: whoever made them says nothing about
-that. The commonest Greek words have the short meanings of Scriptorium's own deck instead."""
+that. The most common Greek words have the short meanings of Scriptorium's own deck instead."""
 from __future__ import annotations
 
 import argparse
@@ -156,7 +156,7 @@ def _copied(db: sqlite3.Connection, table: str, where: str = "", rows: bool = Tr
 
 
 def common_words() -> list[tuple[str, str]]:
-    """[(headword, meaning)] of Scriptorium's own deck of common Greek words, the commonest first."""
+    """[(headword, meaning)] of Scriptorium's own deck of common Greek words, the most common first."""
     out = []
     for path in sorted(glob.glob(os.path.join(ROOT, "resources", "decks", "Greek Top 1000", "*.tsv"))):
         with open(path, encoding="utf-8") as f:

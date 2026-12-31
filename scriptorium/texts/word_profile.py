@@ -175,7 +175,7 @@ def profiling(path: str, key: str, parsed: Parsed, folder: str = "") -> Generato
 
 
 def _in_forms(forms: dict[tuple[str, str], Counter], parsed: Parsed) -> list[InForm]:
-    """Its forms, the commonest first. A noun's gender goes without saying, and so do two parses that sound the same."""
+    """Its forms, the most common first. A noun's gender goes without saying, and so do two parses that sound the same."""
     said: dict[str, list] = {}
     for (pos, feats), spelt in forms.items():
         less = "|".join(p for p in feats.split("|") if not (pos in ("NOUN", "PROPN") and p.startswith("Gender=")))

@@ -37,7 +37,7 @@ def unit_label(cov, unit: str) -> tuple[str, str]:
 
 
 class TextDetails:
-    """The panel beside the list: a text's level, its words by how well you know them, the commonest new ones."""
+    """The panel beside the list: a text's level, its words by how well you know them, the most common new ones."""
 
     def __init__(self, page: LibraryPage, f: tk.Frame):
         self.page, self.app = page, page.app

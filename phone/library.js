@@ -223,7 +223,7 @@ export function learn(state) {
     fill(body, el('p.lead', {}, el('span.word', {}, its.title), its.parts.length > 0 && [' ', el('select', { 'aria-label': 'Which part', onchange: e => { part = e.target.value; app.remember({ part }); again(); } },
       el('option', { value: '' }, 'all of it'), its.parts.map(p => el('option', { value: p, selected: p === part }, p)))]),
     el('p', {}, its.total ? `You have cards for ${its.have} % of its words. ${its.marks.slice(0, 2).map(m => `${m.words.toLocaleString('en')} more make it ${m.pct} %`).join(', ')}.` : 'You have a card for every word in it.'),
-    its.total > 0 && [el('p.small', {}, 'The commonest first:'), el('ul', {}, its.words.map(w => el('li', {}, el('label.tick', {}, el('input', { type: 'checkbox', checked: picked.has(w.unit), onchange: e => { picked[e.target.checked ? 'add' : 'delete'](w.unit); count(); } }),
+    its.total > 0 && [el('p.small', {}, 'The most common first:'), el('ul', {}, its.words.map(w => el('li', {}, el('label.tick', {}, el('input', { type: 'checkbox', checked: picked.has(w.unit), onchange: e => { picked[e.target.checked ? 'add' : 'delete'](w.unit); count(); } }),
       el('span', {}, el('span.word', { lang: langOf(w.front) }, w.front), ` ${w.back} `, el('span.small', {}, `${w.times}×`)))))),
     el('div.stuck', {}, button)]);
   };

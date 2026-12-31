@@ -278,7 +278,7 @@ class Pair(Source):
             blocks.append(para(run(f"They share {len(shared)} word{'s' * (len(shared) != 1)}: ", look="muted"),
                                run(", ".join(its) + "…" * (len(shared) > MOST_PAIRED))))
         elif lang_of_urn(parts[0].urn) == lang_of_urn(parts[1].urn):
-            blocks.append(para(run("They share no words but the commonest.", ITALIC, "muted")))
+            blocks.append(para(run("They share no words but the most common.", ITALIC, "muted")))
         return Shown("Side by side", blocks, parts[0].quote, opens=("text", parts[0].urn, *parts[0].quote.start),
                      others=(parts[1].quote,))
 

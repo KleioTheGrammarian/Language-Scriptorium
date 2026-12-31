@@ -112,8 +112,8 @@ class MatchPairs:
         f = self.frame = tk.Frame(parent, bg=BG)
         f.columnconfigure(0, weight=1)
         f.rowconfigure(2, weight=1)
-        wrapped(f, "Click a word, and then the one in the other language that goes with it. The pairs are of the commonest words "
-                   "of both languages.", fg=TEXT_DIM, font=F_UI).grid(row=0, column=0, sticky="ew")
+        wrapped(f, "Click a word, and then the one in the other language that goes with it. The pairs are of the most common "
+                   "words of both languages.", fg=TEXT_DIM, font=F_UI).grid(row=0, column=0, sticky="ew")
         row = tk.Frame(f, bg=BG)
         row.grid(row=1, column=0, sticky="ew", pady=(int(8 * s), int(6 * s)))
         small = {"font": F_SMALL, "padx": int(10 * s), "pady": int(4 * s)}
@@ -138,7 +138,7 @@ class MatchPairs:
             self.start()
 
     def choose(self, known_only: bool):
-        """Pairs of all the commonest words, or only of those you have a card for in either language."""
+        """Pairs of all the most common words, or only of those you have a card for in either language."""
         self.known_only = known_only
         self.start()
 
@@ -166,7 +166,7 @@ class MatchPairs:
                 t.grid(row=r, column=col, sticky="ew", padx=(0, int(10 * s)), pady=(0, int(6 * s)))
                 t.bind("<ButtonRelease-1>", lambda e, c=col, w=word: self.click(c, w))
         if not self.round.pairs:
-            wrapped(self.board, "None of the commonest words is in your cards yet.", fg=MUTED, font=F_UI).grid(row=0, column=0)
+            wrapped(self.board, "None of the most common words is in your cards yet.", fg=MUTED, font=F_UI).grid(row=0, column=0)
         self.foot.show(*([self.again] if self.round.pairs else []))
         self._say()
 
@@ -404,7 +404,7 @@ class HalfKnownWords:
         self.table.fill((h.word, h.gloss, h.by, h.how) for h in self.rows)
         name, other, n = LANG_NAMES[lang], SIDES[lang].name, len(self.rows)
         self.said.config(text=f"{n:,} {name} word{'' if n == 1 else 's'} you haven't got {'is' if n == 1 else 'are'} kin to {other} words "
-                              f"you know, or went from one language to the other. The commonest come first." if n else
+                              f"you know, or went from one language to the other. The most common come first." if n else
                          f"Nothing here yet: it lists the {name} words that the {other} words you know give you a start on, so it "
                          f"fills up as you learn {other}.")
 

@@ -9,7 +9,7 @@ app only reads it.
 
 | Known because | Pairs | Where it's from |
 |---|---|---|
-| it's the usual word | 2,469 | Written for Scriptorium, for the commonest words of both languages |
+| it's the usual word | 2,469 | Written for Scriptorium, for the most common words of both languages |
 | a dictionary states it | 2,860 | "Lat. *ira*" in Middle Liddell and LSJ; "= περιφέρεια" in Lewis & Short |
 | one language took it from the other | 7,669 | Lewis, Lewis & Short, LSJ |
 | translators used it | 5,512 | Counted in the Bible |

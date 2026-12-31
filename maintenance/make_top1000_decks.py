@@ -2,7 +2,7 @@
 
     python -m maintenance.make_top1000_decks --corpus <library.db>
 
-Each is a hundred words a deck, commonest first: the dictionary form on the
+Each is a hundred words a deck, most common first: the dictionary form on the
 front, the meaning on the back. New copies of Scriptorium import them on first
 start (see core/shipped_decks.py).
 
@@ -13,7 +13,7 @@ has lost one of each pair of homographs (līber free / liber book, os bone /
 
 Greek: words 1-524 are the DCC Greek Core Vocabulary (Christopher Francese,
 2014, CC BY-SA), with its dictionary forms and meanings. Words 525-1000 are the
-next commonest headwords in CORPUS below, 54 works in six kinds of Greek, each
+next most common headwords in CORPUS below, 54 works in six kinds of Greek, each
 kind counting the same however long its works are, and only words found in at
 least four of the six (so Homer's or the New Testament's own words don't get
 in). Names are left out, and so are spellings of words the DCC list has (SKIP).

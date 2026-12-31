@@ -52,7 +52,7 @@ TOPICS_OF = {"n": ("nouns", "nouns3"), "a": ("adjectives",), "p": ("pronouns",),
              "v": ("present", "tenses", "moods", "infinitives")}
 RARELY = {"l": 0.4, "t": 0.12}                  # how often a tense is asked for, next to the others
 FULL = 0.8                                      # a table to fill in has at least so many forms that can be asked for
-KNOWN_ENOUGH = 60                               # with fewer words than this, the commonest are added to those you know
+KNOWN_ENOUGH = 60                               # with fewer words than this, the most common are added to those you know
 COMMON = 150                                    # so many of them at a time
 MOST_TRIES = 500                                # words looked at for one question
 DECKS = {"grc": "Greek Top 1000", "la": "Latin Top 1000"}
@@ -321,7 +321,7 @@ class Round:
 
 @functools.cache
 def common(lang: str) -> tuple[str, ...]:
-    """The headwords of a language's commonest words, in order: those of the deck the app comes with."""
+    """The headwords of a language's most common words, in order: those of the deck the app comes with."""
     out: dict[str, None] = {}
     for path in shipped_decks.available().get(DECKS.get(lang, ""), []):
         with open(path, encoding="utf-8-sig") as f:
@@ -445,7 +445,7 @@ class Maker:
         return Question(NAME, p, shown, can_be, also, pos=pos, listed=listed, found=found)
 
     def _names(self, used: set[str]) -> Iterator[Question | None]:
-        """Forms from the texts, of words you know, or of the commonest if you don't know many; then any forms."""
+        """Forms from the texts, of words you know, or of the most common if you don't know many; then any forms."""
         its = [f for f in self._in_texts if f.pos in TAG_LETTERS and f.pos != "PROPN"]
         yours = [f for f in its if self.vocab.level(f.unit) >= KNOWN_FROM]
         if len({f.unit for f in yours}) < KNOWN_ENOUGH:
@@ -483,7 +483,7 @@ class Maker:
 
     # -------------------------------------------------------- forms to give
     def words(self) -> Iterator[str]:
-        """The words to ask about, in no order: those you know, with the commonest if they're few; then the others."""
+        """The words to ask about, in no order: those you know, with the most common if they're few; then the others."""
         rest = [w for w in common(self.lang) if w not in set(self.known)]
         some = list(self.known)
         if len(some) < KNOWN_ENOUGH:

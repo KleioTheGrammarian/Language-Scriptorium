@@ -71,7 +71,7 @@ sentence, so where a form could come from two words it decides in this order:
 - a few very common forms are fixed by hand (*est* is *sum*, not *edō*);
 - then **LatinCy**'s table of 1.5 million forms and their headwords (Patrick Burns, from
   Wiktionary and the Latin treebanks), where that table is sure;
-- otherwise the commonest headword Whitaker allows, preferring a noun or adjective in the
+- otherwise the most common headword Whitaker allows, preferring a noun or adjective in the
   accusative or ablative after a preposition.
 
 Then, as for Greek, headwords are matched to the dictionaries' spellings (Lewis & Short's
@@ -116,7 +116,7 @@ The Latin ones (about 100 MB of sources) go into `latin.db`:
   Latin Dictionary* (1890), the Latin Middle Liddell: Perseus Digital Library, CC BY-SA 4.0;
 - **Whitaker's Words** (stems, endings and short meanings): free for any use, by William
   Whitaker's own grant, from the mk270/whitakers-words repository;
-- the **Dickinson College Commentaries Latin core vocabulary** (the ~1,000 commonest
+- the **Dickinson College Commentaries Latin core vocabulary** (the ~1,000 most common
   words, with short definitions; levels and the Latin Top 1000 deck come from it): CC BY-SA;
 - **LatinCy**'s table of forms (`la_latincy_lookups`): Patrick J. Burns; its code is MIT,
   its data comes from Wiktionary (CC BY-SA) and the Universal Dependencies treebanks
@@ -165,7 +165,7 @@ those.
   opened (`importing/translation_tei.py`).
 - **Who people are**, `resources/names`: a list for each language, written by hand. Its
   [README](../resources/names/README.md) has the format.
-- **Principal parts**, `resources/principal_parts`: the commonest Greek verbs', written by hand and checked against Smyth's
+- **Principal parts**, `resources/principal_parts`: the most common Greek verbs', written by hand and checked against Smyth's
   list of verbs and Morpheus's forms. A compound's are made from its simple verb's (`texts/principal_parts.py`).
 - **Word families**, `resources/families`: what a word comes from. `python -m maintenance.make_families` makes them from Middle
   Liddell's and Lewis's notes and the corrections in `maintenance/family_fixes.tsv`. The English relatives beside them are

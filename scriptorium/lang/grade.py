@@ -2,7 +2,7 @@
 
 What a reader meets, measured four ways:
   - new words: how many different words outside the core vocabulary (Wilfred
-    Major's list of the ~1,100 commonest headwords, about 80% of most Greek)
+    Major's list of the ~1,100 most common headwords, about 80% of most Greek)
     turn up per 100 words, counted in stretches of 1,000 words so a word that
     keeps coming back is only new once;
   - sentence length;

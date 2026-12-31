@@ -12,7 +12,7 @@ rēx	~regō
 ```
 
 A line has a word, a tab, and the parts it comes from, with spaces between them. A part that ends in `-` is a prefix; one
-after `~` is of the same root, but the word doesn't come from it. The commonest words come first, and those in fewer than two
+after `~` is of the same root, but the word doesn't come from it. The most common words come first, and those in fewer than two
 of the catalog's texts are left out.
 
 They're made by `python -m maintenance.make_families`, from:
@@ -20,7 +20,7 @@ They're made by `python -m maintenance.make_families`, from:
 - what Middle Liddell and Lewis's *Elementary Latin Dictionary* say of a word's origin, and how they divide compounds with a
   hyphen. Lewis's list of roots is from 1890, and is only used where it still holds (`maintenance/latin_roots.tsv`);
 - the letters of compound verbs, and of nouns and adjectives with a common ending, where there's no doubt;
-- `maintenance/family_fixes.tsv`, written by hand after reading the 2,500 commonest words' lines. **Correct a word there**, not
+- `maintenance/family_fixes.tsv`, written by hand after reading the 2,500 most common words' lines. **Correct a word there**, not
   here, as these files are made anew each time.
 
 ## `english_greek.tsv` and `english_latin.tsv`

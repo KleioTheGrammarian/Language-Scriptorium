@@ -375,7 +375,7 @@ class NextNode(Source):
         if known < recommend.START:
             return Shown(title,
                          [para(f"Texts are recommended once you know {recommend.START} words. You know {known} so far."),
-                                 para(run("The commonest words help most.", look="dim"), gap=False)], opens=opens)
+                                 para(run("The most common words help most.", look="dim"), gap=False)], opens=opens)
 
         def begin():
             lib, done = app.library, app.finished

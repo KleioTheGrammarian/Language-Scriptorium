@@ -151,7 +151,7 @@ CREDITS = [
         ("Whitaker's Words", "William A. Whitaker", "Free for any use (the author's own grant)",
          "https://github.com/mk270/whitakers-words", "Latin word forms and short meanings."),
         ("DCC Latin Core Vocabulary", "Dickinson College Commentaries", "CC BY-SA",
-         "https://dcc.dickinson.edu/latin-core-list1", "Text levels and the commonest words' meanings."),
+         "https://dcc.dickinson.edu/latin-core-list1", "Text levels and the most common words' meanings."),
         ("LatinCy", "Patrick J. Burns (trained on the Universal Dependencies Latin treebanks and LASLA's)", "MIT",
          "https://huggingface.co/latincy/la_core_web_md", "Reads each Latin word in its sentence. Optional."),
         ("spaCy, the packages it needs, Python 3.12 and uv", "Explosion, Astral and others",

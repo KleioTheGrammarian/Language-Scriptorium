@@ -17,7 +17,7 @@ Everything goes in `voice/`, which is never in git: the recordings are yours.
     start voice/script.html
 
 This makes a page of 150 sentences out of the Plato, Xenophon and Lysias in your own library, in six parts. They're
-chosen so that the commonest pairs of sounds all come in the first three parts and more than once by the end. Only
+chosen so that the most common pairs of sounds all come in the first three parts and more than once by the end. Only
 sentences whose every vowel is certainly long or short are taken, and a red, underlined α, ι or υ is long. Click a
 line's number when you have its take.
 

@@ -170,7 +170,7 @@ function today() {
   }
   out.push(el('section', {}, lately()));
   if (app.day && !app.day.total) {
-    out.push(el('div.card', {}, el('h2', {}, 'Learn words with cards'), el('p', {}, 'Start with the commonest ones, or bring your cards from the computer.'),
+    out.push(el('div.card', {}, el('h2', {}, 'Learn words with cards'), el('p', {}, 'Start with the most common ones, or bring your cards from the computer.'),
       el('button', { onclick: () => tab('train') }, 'Begin')));
   }
   if (app.ready && !none) out.push(el('p.small', {}, 'The phone app is new. It’s being tried out before it’s finished.'));

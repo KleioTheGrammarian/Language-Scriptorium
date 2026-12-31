@@ -140,7 +140,7 @@ class WordProfile:
         if p.out_of:
             text = f"Of the catalogue's {p.out_of:,} {lang} texts, {p.listed:,} have it (in a sample of each)."
             if p.most:
-                text += " It's commonest in " + "; ".join(f"{author}, {title}" if author and title else author or title
+                text += " It's most common in " + "; ".join(f"{author}, {title}" if author and title else author or title
                                                           for author, title, _ in p.most[:3]) + "."
             self.listed.config(text=text)
         most = max((u.rate for u in p.uses), default=0)

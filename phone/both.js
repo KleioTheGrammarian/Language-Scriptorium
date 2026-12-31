@@ -60,7 +60,7 @@ export function pairs(state) {
         its.over ? [el('ul.pairs', {}, its.pairs.map(p => el('li', { class: p.missed ? 'missed' : null }, look(p.greek), look(p.latin), el('div.small', {}, p.gloss)))),
           el('div.row.actions', {}, el('button.primary', { onclick: e => doing(e.target, start) }, 'Another round')), el('div.row', {}, el('button', { onclick: e => doing(e.target, cards('grc')) }, 'Cards: Greek → Latin'), el('button', { onclick: e => doing(e.target, cards('la')) }, 'Cards: Latin → Greek'))]
           : el('div.board', {}, el('div', {}, its.greek.map(tile('greek'))), el('div', {}, its.latin.map(tile('latin'))))]
-        : el('p.lead', {}, 'None of the commonest words is in your cards yet.'));
+        : el('p.lead', {}, 'None of the most common words is in your cards yet.'));
     await start();
   }, true);
 }
@@ -109,7 +109,7 @@ export function half(state) {
     const button = el('button.primary', { onclick: e => doing(e.target, add) }), count = () => { button.textContent = `Add ${picked.size} card${picked.size === 1 ? '' : 's'}`; button.disabled = !picked.size; };
     count();
     fill(body, pick('Which language', its.langs, x => x === its.lang, lang => { state.lang = lang; app.remember({ lang }); app.again(); }),
-      its.total ? [el('p.small.first', {}, `${its.total.toLocaleString('en')} ${its.name} words you haven’t got go with ${its.other} words you know. The commonest first:`),
+      its.total ? [el('p.small.first', {}, `${its.total.toLocaleString('en')} ${its.name} words you haven’t got go with ${its.other} words you know. The most common first:`),
         el('ul', {}, its.words.map(w => el('li', {}, el('label.tick', {}, el('input', { type: 'checkbox', checked: picked.has(w.word), onchange: e => { picked[e.target.checked ? 'add' : 'delete'](w.word); count(); } }),
           el('span', {}, el('span.word', { lang: its.lang }, w.word), ` ${w.gloss} `, el('div.small', {}, el('span.word', { lang: langOf(w.by) }, w.by), ` · ${w.how}`)))))), el('div.stuck', {}, button)]
         : el('p.lead', {}, `Nothing here yet. It has the ${its.name} words that the ${its.other} words you know give you a start on, so it fills up as you learn ${its.other}.`));

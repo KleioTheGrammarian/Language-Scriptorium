@@ -5,7 +5,7 @@ card comes back after each rating.
     python -m maintenance.make_site_lines "<a data folder with library.db, lexicon.db, latin.db and morph.db>"
 
 It only reads that folder. The Iliad, John and the Aeneid have to be in its library. How well each word is known is made up:
-it's what somebody would see who has worked through the first few hundred words of the shipped decks, the commonest first.
+it's what somebody would see who has worked through the first few hundred words of the shipped decks, the most common first.
 
 The models that read the texts are sometimes wrong, and these are lines that many visitors know by heart. So what they got
 wrong, and meanings that don't suit the line, are put right by hand, in RIGHT. Read what comes out after changing TEXTS.
@@ -87,7 +87,7 @@ ENTRY = 240                                              # letters of a dictiona
 
 
 def ranks(lang: str) -> dict[str, int]:
-    """{a headword's key: its place among the commonest words}, by the shipped deck."""
+    """{a headword's key: its place among the most common words}, by the shipped deck."""
     folder = os.path.join(RESOURCES, "decks", {"grc": "Greek Top 1000", "la": "Latin Top 1000"}[lang])
     out: dict[str, int] = {}
     for name in sorted(n for n in os.listdir(folder) if n.endswith(".tsv")):

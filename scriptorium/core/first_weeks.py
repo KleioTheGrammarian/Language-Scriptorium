@@ -1,4 +1,4 @@
-"""The first weeks of a language, in five steps: its letters, its commonest words, the first forms, sentences, and a page of
+"""The first weeks of a language, in five steps: its letters, its most common words, the first forms, sentences, and a page of
 a real text. What's kept is only which steps you've ticked yourself; the rest is counted from what you've done.
 
 It's for new learners, so it isn't shown to somebody who knows a good many words already, unless they ask for it
@@ -31,7 +31,7 @@ def first_text(lang: str) -> tuple[str, str]:
 
 
 def deck_on(store, lang: str) -> bool:
-    """Whether the deck of the commonest words is being learned: it's there, and not turned off."""
+    """Whether the deck of the most common words is being learned: it's there, and not turned off."""
     deck, off = DECKS[lang], store.paused()
     return any(d not in off for d in store.decks() if d == deck or d.startswith(deck + "::"))
 

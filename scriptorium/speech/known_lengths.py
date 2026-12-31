@@ -1,4 +1,4 @@
-"""Vowel lengths by heart: the commonest words, and what endings and the stems of verbs are known to have.
+"""Vowel lengths by heart: the most common words, and what endings and the stems of verbs are known to have.
 
 Written with the marks of length themselves (ᾱ long, ᾰ short), only on the α, ι and υ that need one: accents and
 circumflexes settle the rest. A word here goes before every other way of finding out, so this is also the place to

@@ -14,7 +14,7 @@ Sources, kept in the data folder's sources/latin folder (see paths.py):
                             for short meanings. Free for any use, by the author's own grant
                             (mk270/whitakers-words).
   dcc_core.html             The Dickinson College Commentaries Latin core
-                            vocabulary: the ~1,000 commonest words, with short
+                            vocabulary: the ~1,000 most common words, with short
                             definitions. Levels are measured against it. CC BY-SA.
   la_latincy_lookups.whl    LatinCy's table of 1.5 million forms and their
                             headwords (Wiktionary and the treebanks), for forms

@@ -88,7 +88,7 @@ A computer builds each language's dictionaries into one file. A phone gets them 
 them together as if they were one. They come in parts of 4 MB, so a download that was broken off goes on where it stopped.
 
 Middle Liddell and the short Greek meanings aren't among them, as whoever made those files hasn't said that they may be passed on.
-The commonest thousand words have the short meanings of Scriptorium's own deck.
+The most common thousand words have the short meanings of Scriptorium's own deck.
 
 ## Texts
 

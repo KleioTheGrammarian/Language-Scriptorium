@@ -11,7 +11,7 @@ const CARDS = 'They come as cards, a few new ones a day, and come back just befo
 const ABOUT = {
   letters: { grc: 'Twenty-four letters, half of which you know already. Learn the small ones, with their sounds, and the breathings. The quiz on the alphabet finishes this step.',
     la: 'The letters are ours, but a few were said differently: c is always a k, and v is a w. The quiz on the consonants finishes this step.' },
-  words: { grc: `The fifty commonest words are about half of any Greek text. ${CARDS}`, la: `The fifty commonest words are about a third of any Latin text. ${CARDS}` },
+  words: { grc: `The fifty most common words are about half of any Greek text. ${CARDS}`, la: `The fifty most common words are about a third of any Latin text. ${CARDS}` },
   forms: 'The end of a word says what it does in the sentence. Read these tables through once or twice, and tick the step when they look familiar. You needn’t know them by heart: you’ll meet them in every sentence.',
   sentences: 'Whole sentences from the texts on your phone, with no more new words in them than you choose. Tap any word to see what it is, and look at the translation when you’ve had a try.',
   page: 'Slowly, a word at a time: tap any word you don’t know. When you’ve read it, mark the page as finished at the end of it.',

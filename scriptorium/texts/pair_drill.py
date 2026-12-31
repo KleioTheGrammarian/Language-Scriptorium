@@ -21,7 +21,7 @@ class Pair(NamedTuple):
 
 
 def usual_pairs(across: Across) -> list[Pair]:
-    """The usual Latin word for each of the commonest Greek ones, or the other way round where that's the usual one."""
+    """The usual Latin word for each of the most common Greek ones, or the other way round where that's the usual one."""
     out, seen = [], set()
     for lang, side in SIDES.items():
         for (_, head, gloss), others in across.marked(lang, USUAL).items():

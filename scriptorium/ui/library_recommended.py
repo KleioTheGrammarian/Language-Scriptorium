@@ -205,7 +205,7 @@ class RecommendedTab:
             note = ("There's nothing to choose from yet: import some texts, or download the catalog." if not self.only_mine
                     else "There's no such text in your library yet.")
         elif n < recommend.START:
-            note = (f"Texts are recommended here once you know {recommend.START} {name} words. You know {n} so far. The commonest words help "
+            note = (f"Texts are recommended here once you know {recommend.START} {name} words. You know {n} so far. The most common words help "
                     f"most, so start with the {name} Top 1000 deck, on the Cards page.")
         else:
             note = (f"By the {n:,} {name} words you know. Names don't count. For texts you don't have yet it's an estimate, "

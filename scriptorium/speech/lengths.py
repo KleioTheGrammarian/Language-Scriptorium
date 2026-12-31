@@ -3,7 +3,7 @@
 The spelling doesn't show it, and a voice has to know: φῐ́λος has a short ι, νῑ́κη a long one. Spelling and accent
 settle about three words in five. For the rest, in this order, until one of them knows:
 
-  by heart      the commonest words (known_lengths.py)
+  by heart      the most common words (known_lengths.py)
   the accent    δῶρα has a short α, χώρα a long one (lang/meter.py)
   the ending    from the word's parse: the -ας of ἐλπίδας is short, that of ἡμέρας long (endings.py)
   a dictionary  LSJ and Middle Liddell mark the vowels of about a third of their headwords
@@ -261,7 +261,7 @@ class VowelLengths:
         return out
 
     def _relatives(self, start: str, k: int) -> list[tuple[str, int]]:
-        """[(a length, how many headwords that start so have it at letter k)], the commonest first."""
+        """[(a length, how many headwords that start so have it at letter k)], the most common first."""
         if not self.lex.available or len(start) < 3:
             return []
         rows = self.lex.db.execute("SELECT id, head, forms FROM entries WHERE bare >= ? AND bare < ? AND dict='lsj' "

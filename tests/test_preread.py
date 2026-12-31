@@ -161,7 +161,7 @@ class WindowTest(unittest.TestCase):
         self.assertEqual(self.targets(d), ["90%  ·  3 words  ·  2 days", "95%  ·  4 words  ·  2 days",
                                            "98%  ·  4 words  ·  2 days"])
         d.targets.shown[1].command()
-        self.assertEqual(self.ticked(d), ["ἵππος", "θεός", "ὁδός"], "the commonest, whatever was ticked before")
+        self.assertEqual(self.ticked(d), ["ἵππος", "θεός", "ὁδός"], "the most common, whatever was ticked before")
         self.assertTrue(d.gain.cget("text").endswith("→ 90% with these 3"))
         self.assertEqual(d.pace.cget("text"), "At 2 new cards a day that's 2 days. Another new card is waiting too.")
         d.save()

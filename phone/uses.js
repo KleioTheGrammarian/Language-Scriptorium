@@ -41,7 +41,7 @@ function inTexts(its) {
     return el('p', {}, el('b', {}, what), ': ', of.slice(0, 6).map(x => `${x.name} ${Math.round(100 * x.times / all)} %`).join(', '));
   };
   return [part('In your texts', el('p', {}, `${its.times.toLocaleString('en')} times, ${its.rate} in 10,000 words.`), el('ul.answers', {}, its.uses.map(u => el('li.use', {}, el('span', {}, el('span.word', {}, u.title), el('span.small', {}, ` ${u.author}`)), el('span', {}, `${u.times}×`))))),
-    its.shares.length > 0 && part('Its forms', its.shares.map(share)), part(its.shares.length ? 'The commonest of them' : 'Its forms', el('ul.answers', {}, its.forms.map(f => el('li.use', {}, el('span', {}, f.spelt.map((x, i) => [i > 0 && ', ', word(x)]), el('span.small', {}, ` ${f.said}`)), el('span', {}, `${f.times}×`))))),
+    its.shares.length > 0 && part('Its forms', its.shares.map(share)), part(its.shares.length ? 'The most common of them' : 'Its forms', el('ul.answers', {}, its.forms.map(f => el('li.use', {}, el('span', {}, f.spelt.map((x, i) => [i > 0 && ', ', word(x)]), el('span.small', {}, ` ${f.said}`)), el('span', {}, `${f.times}×`))))),
     its.beside.length > 0 && part('Often beside it', el('p.small', {}, 'More often than chance would have it.'), several(its.beside.map(b => b.word))), its.out_of > 0 && part('In all the texts there are', catalogue(its))];
 }
 

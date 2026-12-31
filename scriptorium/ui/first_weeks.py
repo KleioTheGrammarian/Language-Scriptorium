@@ -25,8 +25,8 @@ ABOUT = {
                      "breathings. The quiz on the alphabet finishes this step.",
               "la": "The letters are ours, but a few were said differently: c is always a k, and v is a w. The quiz on the "
                     "consonants finishes this step."},
-    WORDS: {"grc": f"The fifty commonest words are about half of any Greek text. {CARDS}",
-            "la": f"The fifty commonest words are about a third of any Latin text. {CARDS}"},
+    WORDS: {"grc": f"The fifty most common words are about half of any Greek text. {CARDS}",
+            "la": f"The fifty most common words are about a third of any Latin text. {CARDS}"},
     FORMS: "The end of a word says what it does in the sentence. Read these tables through once or twice, and tick the step "
            "when they look familiar. You needn't know them by heart: you'll meet them in every sentence.",
     SENTENCES: "Whole sentences from your own texts, with no more new words in them than you choose. Click any word to see "
@@ -215,11 +215,11 @@ class FirstWeeksPage:
             page.choose_lang(self.lang)
 
     def _deck_on(self) -> bool:
-        """Whether the deck of the commonest words is being learned."""
+        """Whether the deck of the most common words is being learned."""
         return deck_on(self.app.store, self.lang)
 
     def start_deck(self):
-        """Turn the deck of the commonest words on."""
+        """Turn the deck of the most common words on."""
         store, deck = self.app.store, DECKS[self.lang]
         if not any(d == deck or d.startswith(deck + "::") for d in store.decks()):
             messagebox.showinfo(TITLE, f"You've deleted the {deck} deck. Any other cards for words will do as well: they all "

@@ -137,7 +137,7 @@ class RecommendedTest(unittest.TestCase):
         self.assertEqual(list(self.tab.set_rows), [TRIAL.id])
 
     def test_with_hardly_any_words(self):
-        """The commonest words come first: with none, a few pages of geometry would be the nearest there is."""
+        """The most common words come first: with none, a few pages of geometry would be the nearest there is."""
         self.know(20)
         self.look()
         self.assertEqual((list(self.tab.rows), list(self.tab.set_rows)), ([], [TRIAL.id]))

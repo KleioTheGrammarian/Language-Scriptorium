@@ -70,7 +70,7 @@ class Choice:
     start: int
     end: int
     form: str
-    options: list                   # [form], the commonest first
+    options: list                   # [form], the most common first
 
 
 class Sentence:

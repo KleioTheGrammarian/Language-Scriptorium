@@ -90,7 +90,7 @@ const deckRow = d => el('li', {}, el('button.places', { style: { 'padding-left':
 function beginning() {
   const begin = deck => async () => { await ask('begin', { deck }); await app.dayNow(); app.go({ at: 'review' }); };
   return [el('p.lead', {}, 'Cards bring back each word just before you’d forget it.'),
-    el('div.card', {}, el('h2', {}, 'Start with the commonest words'), el('p', {}, 'A thousand of each language, ten new ones a day.'), el('div.row', {},
+    el('div.card', {}, el('h2', {}, 'Start with the most common words'), el('p', {}, 'A thousand of each language, ten new ones a day.'), el('div.row', {},
       el('button.primary', { onclick: begin('Greek Top 1000') }, 'Greek'), el('button.primary', { onclick: begin('Latin Top 1000') }, 'Latin'))),
     el('div.card', {}, el('h2', {}, 'Or bring your cards from the computer'), el('p', {}, 'With everything you’ve learned already.'),
       el('button', { onclick: () => app.go({ at: 'copies' }) }, 'Open a copy')),

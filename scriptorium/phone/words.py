@@ -33,7 +33,7 @@ class Words:
         return part.BIG if part.BIG in its else its[0] if its else ""
 
     def _common(self, lang: str) -> list[tuple[str, str]]:
-        """[(headword, meaning)] of a language's commonest words: Scriptorium's own list, or Dickinson College's."""
+        """[(headword, meaning)] of a language's most common words: Scriptorium's own list, or Dickinson College's."""
         if lang not in self._commonest:
             try:
                 self._commonest[lang] = self.lex.part(lang).db.execute(
@@ -67,8 +67,8 @@ class Words:
         return {"heads": list(heads.values()), "forms": list(forms.values())}
 
     def english(self, text: str) -> list[dict]:
-        """The entries whose meaning has this in it, from the first dictionary of each language: the commonest words first (ἵππος
-        before κόττος, a horse too)."""
+        """The entries whose meaning has this in it, from the first dictionary of each language: the most common words first
+        (ἵππος before κόττος, a horse too)."""
         out, q = [], re.sub("^(to|an?|the) (?=.)", "", text.strip().lower())
         if not q:
             return []

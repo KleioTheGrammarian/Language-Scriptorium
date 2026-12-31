@@ -1,4 +1,4 @@
-"""The forms to learn first: what each case says, a noun of each of the commonest kinds, and a verb. The First weeks tab
+"""The forms to learn first: what each case says, a noun of each of the most common kinds, and a verb. The First weeks tab
 shows them. (All the others are in the grammars.)"""
 from __future__ import annotations
 

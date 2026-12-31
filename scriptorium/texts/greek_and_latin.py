@@ -206,7 +206,7 @@ class Taken(NamedTuple):
 
 def related(across: Across, lang: str, counts: dict[str, int], how: int, unit) -> list[Taken]:
     """The words of a text that the other language's have to do with in one of these ways (`how`, by across.py's marks), the
-    commonest first. counts: {a word's unit: how often it's in the text}; `unit` gives a headword's key's."""
+    most common first. counts: {a word's unit: how often it's in the text}; `unit` gives a headword's key's."""
     out = []
     for (key, head, gloss), others in across.marked(lang, how).items():
         if n := counts.get(unit(key), 0):
@@ -230,7 +230,7 @@ HOW = ((KIN, "of one origin"), (FROM_GREEK, "Latin took it from Greek"), (FROM_L
 
 def half_known(across: Across, lang: str, level, folder: str = "", least: int = 12) -> list[HalfKnown]:
     """The words of a language that you haven't got, and that a word you know in the other is kin to or was borrowed from
-    or into: the commonest first. level: gives how well you know a word, by its headword's key (0 for not in your
+    or into: the most common first. level: gives how well you know a word, by its headword's key (0 for not in your
     cards)."""
     its = Profiles(lang, folder)
     try:

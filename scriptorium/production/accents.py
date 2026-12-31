@@ -49,7 +49,7 @@ def with_grave(word: str) -> str:
 
 
 class Accents:
-    """Fills in the accents and breathings of words typed without them. The commonest
+    """Fills in the accents and breathings of words typed without them. The most common
     spelling is right for about nine words in ten, so the others are offered too."""
 
     def __init__(self, morph: Morph, library: sqlite3.Connection | None = None, table=()):
@@ -67,7 +67,7 @@ class Accents:
         return nfc(word.lower()) not in NO_ACCENT and (plain or nfc(word.lower()) not in _ENCLITIC_PLAIN)
 
     def spellings(self, word: str) -> list[str]:
-        """Every way to accent a word, the commonest first, as it was typed otherwise."""
+        """Every way to accent a word, the most common first, as it was typed otherwise."""
         db = self.morph.db
         if db is None:
             return []

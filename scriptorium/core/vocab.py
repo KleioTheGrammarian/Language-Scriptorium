@@ -634,7 +634,7 @@ class Vocab:
         return self._with_levels(finish(self._count_words(urn, rows, seqs)))
 
     def to_learn(self, urn: str, part: str | None = None) -> ToLearn:
-        """The words of a text, or of a part of it, that aren't in your cards, the commonest first."""
+        """The words of a text, or of a part of it, that aren't in your cards, the most common first."""
         cov = self.part_coverage(urn, part) if part else self.coverage(urn)
         sample = {u: (lemma, pos, form) for u, (lemma, form, pos) in cov.sample.items()}
         words = sorted(self.offered(self.unknown(cov, limit=None)), key=lambda w: -w[1])

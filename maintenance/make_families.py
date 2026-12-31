@@ -110,7 +110,7 @@ class Words:
         return self.texts.get(match_key(word), 0)
 
     def find(self, word: str) -> str:
-        """The headword a word is, or "". Without its accents, only if there's one that's much the commonest."""
+        """The headword a word is, or "". Without its accents, only if there's one that's much the most common."""
         word = word.strip("*-,.;: ")
         word = MEANT.get(word, word)
         if match_key(word) in self.by_key:
@@ -417,7 +417,7 @@ def _as_listed(part: str, words: Words) -> str:
 
 
 def lines(made: dict[str, list[str]], words: Words) -> Iterator[str]:
-    """The file's lines, the commonest words first."""
+    """The file's lines, the most common words first."""
     wanted = {w for w, its in made.items() if its and words.common(w) >= RARE}
     more = list(wanted)
     while more:                                         # and what those come from

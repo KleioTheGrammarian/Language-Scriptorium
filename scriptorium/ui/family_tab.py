@@ -128,7 +128,7 @@ class FamilyTab:
                 self._word(o.word)
 
     def _words(self, title: str, words: tuple[str, ...]):
-        """A list of words with their meanings, the commonest first."""
+        """A list of words with their meanings, the most common first."""
         if not words:
             return
         self._title(title)

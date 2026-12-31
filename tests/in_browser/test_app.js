@@ -620,7 +620,7 @@ export const tests = {
     await click('Read', () => $('[data-tab=read]'));
     await click('about the Iliad', () => $('[aria-label="About Iliad"]'));
     await click('its words', () => button('Words to learn'));
-    await until('the commonest', () => all('.tick').length > 5 && /You have cards for \d+ % of its words/.test(said()));
+    await until('the most common', () => all('.tick').length > 5 && /You have cards for \d+ % of its words/.test(said()));
     all('.tick input').forEach((x, i) => { if (i && x.checked) x.click(); });
     await click('add one', () => button('Add 1 card'));
     await until('it is there', () => /1 new card in Pre-read › Iliad/.test($('#status').innerText));

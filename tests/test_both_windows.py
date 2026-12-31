@@ -132,7 +132,7 @@ class MatchTest(Base):
         its = self.page("match")
         its.choose(True)
         self.assertEqual(its.round.pairs, [])
-        self.assertIn("None of the commonest words", self.said(its.frame))
+        self.assertIn("None of the most common words", self.said(its.frame))
         self.know("λόγος", "rex", "pater")
         its.choose(True)
         self.assertLessEqual({p.greek for p in its.round.pairs}, {"λόγος", "βασιλεύς", "πατήρ", "ἄναξ", "τύραννος"})

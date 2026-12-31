@@ -514,7 +514,7 @@ class SentencesPage:
                    if new == 1 else f"{HOW_MANY[new].lower()} words that are new to you")
             text = (f"{'There are only ' + str(n) if n > 1 else 'There is only one' if n else 'There are no'} "
                     f"sentence{'s' * (n != 1)} here with {has}. You'll get more by allowing more new words, by adding easy "
-                    f"prose on the Library page, and as you learn the commonest words of your texts (its Pre-read).")
+                    f"prose on the Library page, and as you learn the most common words of your texts (its Pre-read).")
         if text != self.note.cget("text"):
             self.note.config(text=text)
             self.note.grid() if text else self.note.grid_remove()

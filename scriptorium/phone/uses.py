@@ -20,7 +20,7 @@ class Uses:
         self.folder, self.reading = folder, reading
 
     def family(self, word: str) -> dict:
-        """A headword's relatives, the commonest first in each list."""
+        """A headword's relatives, the most common first in each list."""
         its = families(lang_of(word)).of(word)
         return {"from": [{"word": o.word, "kind": o.kind} for o in its.origins], "further": list(its.further),
                 "made": list(its.made[:RELATIVES]), "akin": list(its.akin[:RELATIVES]),

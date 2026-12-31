@@ -214,7 +214,7 @@ class Catalogue:
 
     # ------------------------------------------------------------ words to learn first
     def to_learn(self, urn: str, part: str = "") -> Generator:
-        """The words of a text, or of a book of it, that you have no card for, the commonest first, in small steps; and how many
+        """The words of a text, or of a book of it, that you have no card for, the most common first, in small steps; and how many
         of them it takes to have so much of it in your cards."""
         vocab = self._vocab
         yield from vocab.covering(urn)

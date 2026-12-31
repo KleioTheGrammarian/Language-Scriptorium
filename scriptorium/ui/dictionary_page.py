@@ -28,7 +28,7 @@ from scriptorium.ui.word_profile import WordProfile
 
 ACROSS_INTRO = ("Pick a headword on the left, or type a word above it, in either language: a word of the other one opens the other "
                 "dictionary. Click any word to go across to it, and use ← and → to go back and forward.\n\n"
-                "Under each word is how it’s known. “The usual word” is chosen by hand, for the commonest words of both languages. "
+                "Under each word is how it’s known. “The usual word” is chosen by hand, for the most common words of both languages. "
                 "“In the Bible 236 of 386 times” is how often translators used it, counted in the New Testament and the Psalms, "
                 "which were put into Latin from Greek, or in the rest of the Old Testament. That’s late Latin, and a program "
                 "matched the words, so a small number can be a slip. “Of like meaning” is only a guess, from the English.")

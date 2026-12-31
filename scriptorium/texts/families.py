@@ -35,7 +35,7 @@ class Origin(NamedTuple):
 
 
 class Family(NamedTuple):
-    """The relatives of a word. All its lists have the commonest first."""
+    """The relatives of a word. All its lists have the most common first."""
     origins: tuple[Origin, ...]             # the parts it comes from
     further: tuple[str, ...]                # what the one it comes from comes from, and so on back
     made: tuple[str, ...]                   # what comes from it
@@ -56,7 +56,7 @@ class Families:
         self._lock = threading.Lock()
         self._from: dict[str, tuple[str, tuple[Origin, ...]]] = {}      # {its key: (word, what it comes from)}
         self._made: dict[str, list[tuple[str, bool]]] = {}              # {a word's key: (what comes from it, or is only akin)}
-        self._bare: dict[str, str] = {}                                 # {its letters: the commonest word's key}
+        self._bare: dict[str, str] = {}                                 # {its letters: the most common word's key}
         self._english: dict[str, str] = {}
         self._loaded = False
 
@@ -115,7 +115,7 @@ class Families:
         return tuple(out[1:])
 
     def _under(self, top: str) -> list[str]:
-        """Everything that comes from a word, straight or through others, and what's akin to it, the commonest first."""
+        """Everything that comes from a word, straight or through others, and what's akin to it, the most common first."""
         found, more = {top}, [top]
         while more:
             for word, only_akin in self._made.get(more.pop(), ()):

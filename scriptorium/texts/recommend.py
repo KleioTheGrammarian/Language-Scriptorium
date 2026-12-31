@@ -35,14 +35,14 @@ WORTH = 5                       # words: a mark nearer than this isn't worth tel
 LONG = 12_000                   # words: a longer text is suggested a book at a time, if it has books
 SHORTEST = 250                  # words counted: a shorter one is a scrap
 EACH = 5                        # how many are in a list
-START = 100                     # words known: below this none is recommended, as learning the commonest ones is worth more
+START = 100                     # words known: below this none is recommended, as learning the most common ones is worth more
 DONE = 0.98                     # finished, if you've finished this much of it
 CHANCE = 0.7                    # how much of a word's count in a sample is luck: see known()
 
 
 class Known(NamedTuple):
     """How much of a text you know: its running words that count, how many of those you know, and how often each word
-    comes that you don't, the commonest first."""
+    comes that you don't, the most common first."""
     total: int
     known: int
     new: tuple[float, ...]

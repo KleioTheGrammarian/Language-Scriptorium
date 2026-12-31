@@ -362,7 +362,7 @@ Click the tray icon (or right-click → Manage cards) to open it.
   on a card with a Greek verb that has no principal parts yet: λαμβάνω becomes *λαμβάνω, λήψομαι, ἔλαβον, εἴληφα,
   εἴλημμαι, ἐλήφθην*. Select several cards (`Ctrl+A` for all that are listed) to do them together. Straight after,
   the button is **Undo**. Only the front changes, not when the card is due. New cards you make from a text have them
-  already. There are parts for the 420 commonest verbs and for their compounds. **Add card** tells you when you have a card
+  already. There are parts for the 420 most common verbs and for their compounds. **Add card** tells you when you have a card
   for the word already: save it again to add it all the same.
 - **Notes**: notes of your own in folders, with links to each other, to your texts and to the grammars, and graphs to lay
   them out on and connect them: see [Notes](#notes).
@@ -519,7 +519,7 @@ after they arrive; delete one and it stays deleted.
 
 - **Greek Top 1000**: words 1–524 are the Dickinson College Commentaries Greek Core
   Vocabulary (Christopher Francese, CC BY-SA), with its dictionary forms and meanings;
-  525–1000 are the next commonest headwords in 54 Perseus texts (1.5 million words of
+  525–1000 are the next most common headwords in 54 Perseus texts (1.5 million words of
   history, philosophy, oratory, epic, drama and koine, each kind counting the same, and
   only words found in at least four kinds), their cards written for the deck.
 - **Latin Top 1000**: the Dickinson College Commentaries Latin Core Vocabulary, all 997
@@ -527,7 +527,7 @@ after they arrive; delete one and it stays deleted.
 
 Both decks are CC BY-SA 4.0, like the lists they come from (see [License](../README.md#license)).
 
-Each is ten decks of a hundred, commonest first (`Greek Top 1000::1–100` …), with the
+Each is ten decks of a hundred, most common first (`Greek Top 1000::1–100` …), with the
 dictionary form on the front (`βουλή, βουλῆς, ἡ`, `ferō, ferre, tulī, lātum`) and the
 meaning on the back.
 
@@ -554,7 +554,7 @@ time. The page fills in as it counts, so it opens at once even when the computer
   | 7–8 | Advanced | tragedy, Aristophanes, Homer, Plutarch |
   | 9–10 | Very hard | Aeschylus, Pindar, Callimachus, Apollonius |
 
-  It comes from the vocabulary (how many words outside the ~1,100 commonest headwords
+  It comes from the vocabulary (how many words outside the ~1,100 most common headwords
   turn up per 100 words: Wilfred Major's core list), sentence length, verse, and how
   plain the style is (Koine narrative, with almost none of the classical particles, reads
   more easily than its vocabulary suggests). The weights were fitted to about 50 texts in
@@ -769,7 +769,7 @@ The **Family** tab, next to **Grammar** in a word's panel, shows what the word c
 back to the same word: δικαιοσύνη comes from δίκαιος, which is from δίκη, and so do ἄδικος and δικαστής. The dot before each has the
 colour of how well you know it. Click one for its entry.
 
-**English relatives** are there for most of the thousand commonest words of each language: *biology* for λόγος, *culture* for
+**English relatives** are there for most of the thousand most common words of each language: *biology* for λόγος, *culture* for
 *colō*. *Akin to* means that the English word doesn't come from it but from the same ancestor, as *foot* does with πούς.
 
 What comes from what is taken from the notes in Middle Liddell and Lewis, about 18,000 Greek words and 9,000 Latin ones. The dictionaries
@@ -788,7 +788,7 @@ Click any word in an entry to go across to it. Each line says how the pair is kn
 
 | It says | It means |
 |---|---|
-| the usual word | Chosen by hand, for the commonest words of both languages |
+| the usual word | Chosen by hand, for the most common words of both languages |
 | Middle Liddell, LSJ, Lewis, Lewis & Short | That dictionary gives it. The gold words are the meaning it gives it for |
 | Latin took it from Greek | φιλοσοφία, *philosophia* |
 | of one origin | πατήρ, *pater*. Those that no longer mean the same, such as ἄνεμος and *animus*, are listed apart |
@@ -852,7 +852,7 @@ A word's profile says how it's used. Right-click a word in the reader and choose
 **Word profile** in a dictionary, or in the window **Find in texts** opens. It has three lists:
 
 - **Who uses it**: your texts that have it, those that use it most for their length first. Above the lists it says how many of the
-  catalogue's texts have it, counted in a sample of each, and where it's commonest.
+  catalogue's texts have it, counted in a sample of each, and where it's most common.
 - **Its forms**: every form it has in your texts and how often, with how they share out: λαμβάνω is an aorist three
   times in four.
 - **Words with it**: the words within four words of it, in the same sentence, clearly more often than chance would have them there:
@@ -1769,7 +1769,7 @@ people who know from 150 to 3,500 words, they were within 5 points of the real n
 mostly within 2. How many *more words* you'd need is less sure: for most texts it's within a fifth or so, but for a long one it can be
 half as many again. Names don't count as words. It can't see how hard the grammar is, so look at the level too.
 
-Below 100 words it doesn't recommend texts yet: the commonest words will help you more than any one text would.
+Below 100 words it doesn't recommend texts yet: the most common words will help you more than any one text would.
 
 **Reading sets**, below the lists, are short lists on a theme, such as the trial of Socrates or Caesar in Gaul: 21 in all. **Add this set** downloads
 the texts you don't have, and puts the set in a category of its own in your Library. The percentage is how much of each you know now.
@@ -1783,9 +1783,9 @@ pack](#class-packs).
 **Practice → First weeks** is for somebody new to a language: five steps, one after another. It opens at the one you're at.
 
 1. **The letters**: a quiz on the [Letters](#letters) tab finishes it (the alphabet's in Greek, the consonants' in Latin).
-2. **The first 50 words**: turns on the deck of the commonest words. Fifty of them are about half of the words in any Greek text, and
+2. **The first 50 words**: turns on the deck of the most common words. Fifty of them are about half of the words in any Greek text, and
    about a third in Latin.
-3. **The first forms**: the article and the commonest endings, with a link to the grammar for each table.
+3. **The first forms**: the article and the most common endings, with a link to the grammar for each table.
 4. **10 real sentences**: on the [Sentences](#sentences) tab.
 5. **A page of a real text**: the Gospel of John for Greek, and Nepos' *Hannibal* for Latin, unless you choose something else.
 
@@ -1824,7 +1824,7 @@ as words.
 
 The first time, your texts are gone through in the background, which takes a few seconds for some thirty of them. If
 there are few sentences to choose from, the tab says so, and what would help: allow more new words, add easy prose, or
-learn more of the commonest words. In Latin especially, with only a hundred words or so there won't be many yet. Nothing here
+learn more of the most common words. In Latin especially, with only a hundred words or so there won't be many yet. Nothing here
 changes when your cards are due.
 
 A sentence can be wrong now and then: when a word has been matched to the wrong headword, it may not be one you know. Of
@@ -1844,7 +1844,7 @@ it…** gives the form [a card of its own](#cards-of-a-form).
 
 - Choose what to practise in the second row: nouns, adjectives, pronouns, the present, the other tenses, the moods, infinitives and
   participles. With nothing chosen, you get everything.
-- The words are those you know, by your cards. If you know few, the commonest ones come too.
+- The words are those you know, by your cards. If you know few, the most common ones come too.
 - What you get wrong comes back later in the round, and first in later rounds, until you know it the first time.
 - **Accents count** decides whether leaving out accents and breathings matters. It's the same setting as for typed answers.
 
@@ -1876,14 +1876,14 @@ never come up.
 If you study both languages, the **Practice** page has a **Greek and Latin** tab, with six parts.
 
 - **Match pairs**: Greek words at the left, Latin ones at the right. Click one, and then the one it goes with. The pairs are of
-  the commonest words of both languages, or only of the words in your cards. At the end you can make cards of the ones you had
+  the most common words of both languages, or only of the words in your cards. At the end you can make cards of the ones you had
   wrong, with Greek on the front or with Latin. They go in the deck *Greek and Latin*.
 - **Translate a verse**: a verse of the New Testament or the Psalms, to put into the other language. **Compare** (or `Ctrl+Enter`)
   shows the Bible's under yours. Green words are as they stand there, gold ones are the same word in another form, and purple
   ones are another word for it: *sermo* where the Vulgate has *Verbum*. Only words are compared, not their order, so yours can
   be as good and still look different. Greek can be typed in Beta Code.
 - **Words you half know**: Latin words you have no card for that are kin to a Greek word you know, or were borrowed from one, and
-  the other way round. The commonest come first. **Make cards of them…** lets you choose which.
+  the other way round. The most common come first. **Make cards of them…** lets you choose which.
 - **Forms side by side**: the tables of a Greek and a Latin word beside each other, such as λόγος and *dominus*, or λύω and
   *amō*. Endings that are one and the same light up, and a line says why. Type both words, or one of them and it finds the
   other.
@@ -2196,7 +2196,7 @@ English meaning. The phone's own way back always takes you one step back, and cl
 **Good** or **Easy**. These stand for the [ten numbers](#the-110-scale-and-how-cards-are-scheduled) of the computer. Hold one of them to
 choose the exact number, or have all ten shown with **More → Cards → Rate from 1 to 10**. **Undo** takes your last answer back.
 
-To begin without cards from a computer, tap **Train** and then **Start with the commonest words**. **Add a card** there makes one of
+To begin without cards from a computer, tap **Train** and then **Start with the most common words**. **Add a card** there makes one of
 your own, and in a text you make one by tapping a word. How many new cards come in a day, and whether you type your answers, is under
 **More → Cards**.
 

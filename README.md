@@ -25,7 +25,7 @@ Language Scriptorium is a free program for your computer. Open a text, and every
 
 ## Is it for you?
 
-- **You're just starting.** *First weeks* takes you from the alphabet to a page of the Gospel of John, or of Nepos in Latin. The 1,000 commonest words of each language are ready as cards. It goes well with a course or a textbook, and doesn't replace one.
+- **You're just starting.** *First weeks* takes you from the alphabet to a page of the Gospel of John, or of Nepos in Latin. The 1,000 most common words of each language are ready as cards. It goes well with a course or a textbook, and doesn't replace one.
 - **You have a text to prepare.** Learn the words of the next chapter before you read it, drill the forms, scan the verse, and print a sheet to work on by hand.
 - **You read already.** Search all your texts by word, form or parse (*ut* with a subjunctive, within ten words), compare two editions, read beside the manuscript, and keep notes that link to the passages and the grammars.
 - **You teach.** Put decks, texts, notes and reading lists into one file for your students. Nobody needs an account.

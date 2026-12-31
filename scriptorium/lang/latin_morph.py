@@ -14,7 +14,7 @@ rest of the app reads both alike.
 LatinLemmatizer picks one headword for each word of a text, without
 context: a few very common forms that could be two words are fixed by hand
 (est is sum, not edo), then LatinCy's table of forms (forms it is sure of),
-then the commonest headword Whitaker allows.
+then the most common headword Whitaker allows.
 
 Standard library only: the import tool runs this from any Python.
 """
@@ -465,7 +465,7 @@ class LatinMorph:
         return []
 
     def _scored(self, f: str) -> list:
-        best: dict[tuple, tuple] = {}          # (headword, tag) -> the commonest entry giving it
+        best: dict[tuple, tuple] = {}          # (headword, tag) -> the most common entry giving it
         for n in range(0, min(len(f), self.max_end) + 1):
             ending = f[len(f) - n:] if n else ""
             infls = self.by_end.get(ending)
@@ -689,7 +689,7 @@ class LatinLemmatizer:
             for l, t, sc, _ in scored:
                 lemmas.setdefault(match_key(l), []).append((l, t, sc))
             tk = match_key(self.table(k) or "")
-            top = min(sc[0] for _, _, sc, _ in scored)      # the commonest entry's frequency
+            top = min(sc[0] for _, _, sc, _ in scored)      # the most common entry's frequency
 
             def rank(lk):
                 # a word in its dictionary form (genus, cano, patientia) is that word, if it's

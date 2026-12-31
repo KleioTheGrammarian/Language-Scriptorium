@@ -248,8 +248,8 @@ class FormsPage:
                 TABLE: "Fill in what you know. Return goes to the next box."}[self.drill]
         self.line(self.panel.body, said, F_SMALL, TEXT_DIM)
         words = ("The words are those you know, by your cards." if self.few >= 60 else
-                 "The words are those you know, by your cards, and the commonest ones." if self.few else
-                 "The words are the commonest ones. As your cards teach you others, they come up here too.")
+                 "The words are those you know, by your cards, and the most common ones." if self.few else
+                 "The words are the most common ones. As your cards teach you others, they come up here too.")
         self.line(self.panel.body, words, F_SMALL, TEXT_DIM, gap=8)
 
     def answer_changed(self):

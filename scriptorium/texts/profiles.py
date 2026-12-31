@@ -157,7 +157,7 @@ def write(path: str, texts: list[tuple[Listed, dict[str, int]]]):
         for unit, n in words.items():
             total[unit] = total.get(unit, 0) + n
             found_in[unit] = found_in.get(unit, 0) + 1
-    ids = {unit: i for i, unit in enumerate(sorted(total, key=lambda u: (-total[u], u)))}   # the commonest first
+    ids = {unit: i for i, unit in enumerate(sorted(total, key=lambda u: (-total[u], u)))}   # the most common first
     if os.path.exists(path):
         os.remove(path)
     db = sqlite3.connect(path)

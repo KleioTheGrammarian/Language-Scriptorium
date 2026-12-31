@@ -46,7 +46,7 @@ You needn't come back for this. While Scriptorium runs, three cards at most pop 
 quarter of an hour or so, and wait there. They never take the keyboard while you're typing, and if you have no time, close
 them.
 
-## 6. Turn on the commonest words
+## 6. Turn on the most common words
 
 At the left there are two decks, **Greek Top 1000** and **Latin Top 1000**, turned off. Tick **1–100** of yours. The first fifty
 words alone are about half of the words on any page of Greek, and about a third in Latin. You get ten new cards a day, which
