@@ -774,7 +774,8 @@ export const tests = {
       if (tries > 60) throw new Error('it never ends');
       const a = left().find(b => !b.disabled), free = right().filter(b => !b.disabled), before = $('main [role=status]').innerText;
       a.click();
-      await until('it is chosen', () => left().some(b => b.getAttribute('aria-pressed') === 'true'));
+      // (when the words have only just come the page may be drawn once more, and nothing is chosen then)
+      await until('it is chosen', () => left().some(b => b.getAttribute('aria-pressed') === 'true') || void left().find(b => !b.disabled)?.click());
       right().filter(b => !b.disabled)[tries % free.length].click();
       await until('what it is', () => !$('.board') || $('main [role=status]').innerText !== before);
       await until('it goes on', () => !$('.tile.not'));

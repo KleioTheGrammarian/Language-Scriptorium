@@ -38,8 +38,10 @@ export function both() {
 }
 
 // ---------------------------------------------------------------- pairs
+let round = 0;                                         // (the page may be drawn anew while a wrong pair is still shown: then that round is over)
 export function pairs(state) {
   return page('Match pairs', async body => {
+    const mine = ++round;
     let its, chosen = { greek: '', latin: '' }, wrong = [];
     const start = async () => { its = await ask('begin_pairs', { mine: !!state.mine }); chosen = { greek: '', latin: '' }; draw(); };
     const tap = async (side, word) => {
@@ -55,7 +57,7 @@ export function pairs(state) {
     };
     const tile = side => ({ word, done }) => el('button', { lang: side === 'greek' ? 'grc' : 'la', disabled: done, class: `tile ${done ? 'done' : wrong.includes(word) ? 'not' : ''}`, 'aria-pressed': String(chosen[side] === word), onclick: () => tap(side, word) }, word);
     const cards = front => async () => { const n = await ask('cards_of_pairs', { front }); await app.dayNow(); app.say(n.made ? `${n.made} card${n.made === 1 ? '' : 's'} in the deck ${n.deck}.` : `They’re in the deck ${n.deck} already.`); setTimeout(() => app.say(''), 3500); };
-    const draw = () => fill(body, pick('Which words', { '': 'Common words', mine: 'Words in my cards' }, x => !!x === !!state.mine, x => { state.mine = !!x; app.remember({ mine: state.mine }); start(); }),
+    const draw = () => mine === round && fill(body, pick('Which words', { '': 'Common words', mine: 'Words in my cards' }, x => !!x === !!state.mine, x => { state.mine = !!x; app.remember({ mine: state.mine }); start(); }),
       its.greek.length ? [el('p.small', { role: 'status' }, `${its.greek.filter(x => x.done).length} of ${its.greek.length}${its.wrong ? ` · ${its.wrong} wrong` : ''}`),
         its.over ? [el('ul.pairs', {}, its.pairs.map(p => el('li', { class: p.missed ? 'missed' : null }, look(p.greek), look(p.latin), el('div.small', {}, p.gloss)))),
           el('div.row.actions', {}, el('button.primary', { onclick: e => doing(e.target, start) }, 'Another round')), el('div.row', {}, el('button', { onclick: e => doing(e.target, cards('grc')) }, 'Cards: Greek → Latin'), el('button', { onclick: e => doing(e.target, cards('la')) }, 'Cards: Latin → Greek'))]
