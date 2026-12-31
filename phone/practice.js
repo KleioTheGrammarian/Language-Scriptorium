@@ -1,7 +1,7 @@
 // The exercises: the list of them, and what they have in common. Each begins with a question at once, so that a few minutes are enough,
 // and has the whole screen, as reviewing does. What comes of an answer is worked out by the core, as on a computer.
 import { app } from './app.js';
-import { el, fill, icon } from './parts.js';
+import { el, fill, goOnFrom, icon } from './parts.js';
 import { ask, asking } from './python.js';
 
 // { its page: [its picture, its name, what it's about] }
@@ -37,20 +37,24 @@ export const pick = (title, its, on, choose) => el('div.picks', { role: 'group',
 /** A page for a round of questions. go(what, its) asks the core for something and draws what it says; draw(its) says what to show then:
  * { where: how far it is, body, bottom }. */
 export function round(title, draw) {
-  const box = el('div.review'), where = el('span.small.r-where'), card = el('div.r-card.asks', { 'aria-live': 'polite' }), bottom = el('div.r-bottom');
-  fill(box, el('div.r-top', {}, el('button.icon', { 'aria-label': 'Stop', onclick: () => app.leave() }, icon('close')), where), card, bottom);
+  const box = el('div.review'), where = el('span.small.r-where'), card = el('div.r-card.asks', { 'aria-live': 'polite', tabindex: -1 }), bottom = el('div.r-bottom');
+  const name = el('h1.heard', {}, title);
+  fill(box, el('div.r-top', {}, el('button.icon', { 'aria-label': 'Stop', onclick: () => app.leave() }, icon('close')), name, where), card, bottom);
   let busy = false, now = null;
   const its = {
     page: { title, page: box, whole: true },
     /** Show something, or what the core said last once more. */
     show(what = now) {
       now = what;
-      const said = draw(what);
+      const said = draw(what), at = document.activeElement, was = box.contains(at) && at.matches('button') ? at.getAttribute('aria-label') ?? at.textContent : null;
       fill(where, said.where ?? '');
       fill(card, said.body);
       fill(bottom, said.bottom ?? '');
+      name.hidden = !!card.querySelector('h1');
       card.scrollTop = 0;
-      (said.focus || null)?.focus({ preventScroll: true });
+      // (the same button again, if there is one; or the question, which a screen reader reads)
+      const same = was !== null && [...box.querySelectorAll('button:not(:disabled)')].find(b => (b.getAttribute('aria-label') ?? b.textContent) === was);
+      if (said.focus) said.focus.focus({ preventScroll: true }); else if (was !== null || document.activeElement === document.body) goOnFrom(same || card);
     },
     wait: text => { fill(card, el('p.small', {}, text)); fill(bottom); },
     async go(what, more = {}, long = '') {

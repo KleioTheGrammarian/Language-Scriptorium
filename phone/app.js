@@ -5,7 +5,7 @@ import { authors, learn, library, set, text, works } from './library.js';
 import { more, about, looks } from './more.js';
 import { own } from './own.js';
 import { coming, packs, pair } from './packs.js';
-import { el, fill, icon, kept, langOf } from './parts.js';
+import { el, fill, goOnFrom, icon, keepTheFocus, kept, langOf } from './parts.js';
 import { ask, begin, forget, listen, send } from './python.js';
 import { reader } from './reader.js';
 import { review } from './review.js';
@@ -122,7 +122,7 @@ function show(state, back = false) {
   document.title = its.title === 'Scriptorium' ? its.title : `${its.title} · Scriptorium`;
   for (const b of tabs.children) if (b.dataset.tab === (state.tab ?? state.at)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   scrollTo({ top: state.y ?? 0, behavior: 'instant' });
-  if (touched && !(back && again)) (its.focus ?? page.querySelector('h1'))?.focus({ preventScroll: true });
+  if (touched) goOnFrom(back && again ? page.querySelector('h1') : its.focus ?? page.querySelector('h1'));
 }
 
 function tab(name) {
@@ -298,6 +298,7 @@ document.addEventListener('visibilitychange', () => {        // (it may be anoth
   if (document.visibilityState === 'visible' && app.ready && ['today', 'train'].includes(now.at)) redraw();
 });
 history.scrollRestoration = 'manual';
+keepTheFocus();
 // (an iPhone's page stays as high as it was when the keyboard comes up, and only what can be seen of it gets smaller)
 visualViewport?.addEventListener('resize', () => document.documentElement.style.setProperty('--room', `${visualViewport.height}px`));
 tabs.append(...Object.entries(TABS).map(([name, title]) => el('button', { 'data-tab': name, onclick: () => tab(name) }, icon(name), title)));

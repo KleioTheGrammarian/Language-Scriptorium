@@ -5,7 +5,7 @@ import { doing } from './cards.js';
 import { formTable } from './forms.js';
 import { greekRow } from './greek.js';
 import { pair } from './packs.js';
-import { el, fill, icon, langOf } from './parts.js';
+import { announce, el, fill, icon, langOf } from './parts.js';
 import { pick } from './practice.js';
 import { ask } from './python.js';
 
@@ -161,13 +161,19 @@ export function bible(state) {
         for (const w of box.querySelectorAll('.on')) w.classList.remove('on');
         for (const [s, x] of [[side, start], [1 - side, got.other]]) box.querySelector(`[data-at="${n}.${s}.${x}"]`)?.classList.add('on');
         said.hidden = false;
-        fill(said, got.said, got.word && [' ', el('button.plain', { onclick: () => app.go({ at: 'entry', word: got.word }) }, 'Look it up')]);
+        its.now = [n, side, start];
+        fill(said, el('button.icon.heard', { 'aria-label': 'The word before', onclick: () => step(-1) }), el('button.icon.heard', { 'aria-label': 'The next word', onclick: () => step(1) }), got.said, got.word && [' ', el('button.plain', { onclick: () => app.go({ at: 'entry', word: got.word }) }, 'Look it up')]);
+      };
+      /** From word to word, for somebody who can't tap one, as they hear the text. */
+      const step = by => {
+        const all = [...box.querySelectorAll('.w')], k = its.now ? all.findIndex(w => w.dataset.at === its.now.join('.')) + by : 0, w = all[k];
+        if (w) tap(...w.dataset.at.split('.').map(Number)); else announce(by > 0 ? 'That was the last word here.' : 'That was the first word here.');
       };
       const line = (n, side, words) => el('p', { lang: ['grc', 'la'][side] }, words.map(([before, word, start]) => [before, word && el('span.w', { 'data-at': `${n}.${side}.${start}`, onclick: () => tap(n, side, start) }, word)]));
       const turn = by => el('button.icon', { 'aria-label': by < 0 ? 'The chapter before' : 'The next chapter', disabled: !its.chapters[at + by], onclick: () => go(its.book, its.chapters[at + by]) }, icon(by < 0 ? 'back' : 'on'));
       fill(box, its.verses.map((v, n) => el('div.verse', {}, el('span.small', {}, v.cite), line(n, 0, v.greek), line(n, 1, v.latin))));
       fill(body, el('div.asked', {}, el('select', { 'aria-label': 'Book', onchange: e => go(e.target.value, '') }, its.books.map(([code, title]) => el('option', { value: code, selected: code === its.book }, title))),
-        el('div.row', {}, turn(-1), el('select', { 'aria-label': 'Chapter', onchange: e => go(its.book, e.target.value) }, its.chapters.map(c => el('option', { value: c, selected: c === its.chapter }, c))), turn(1))), box, said);
+        el('div.row', {}, turn(-1), el('select', { 'aria-label': 'Chapter', onchange: e => go(its.book, e.target.value) }, its.chapters.map(c => el('option', { value: c, selected: c === its.chapter }, c))), turn(1))), el('button.heard', { onclick: () => step(1) }, 'Go through the words one by one'), box, said);
     }
     draw(await ask('bible', { book: state.book ?? '', chapter: state.chapter ?? '' }, true));
   }, true);

@@ -50,7 +50,7 @@ export function sentence(state) {
     }
     box = el('textarea', { rows: 2, 'aria-label': 'Your translation', placeholder: 'Your translation, if you’d like to try', oninput: () => { own = box.value; clearTimeout(keeping); keeping = setTimeout(keep, 700); }, onchange: keep });
     box.value = own;
-    return { where: what.source, body: [el('p.sentence', { lang: what.lang, 'data-verse': String(what.verse), 'data-by': 1 }, words(what)), box, answers],
+    return { where: what.source, body: [word.oneByOne(), el('p.sentence', { lang: what.lang, 'data-verse': String(what.verse), 'data-by': 1 }, words(what)), box, answers],
       bottom: el('div.two', {}, el('button', { disabled: !!english, onclick: e => doing(e.target, compare).then(() => { e.target.disabled = !!english; }) }, 'In English'), el('button.primary', { onclick: next }, 'Next')) };
   });
   const frame = its.page.page, card = frame.querySelector('.r-card'), answers = el('div.beneath');
@@ -88,7 +88,7 @@ export function sentence(state) {
   frame.append(word.sheet);
   card.addEventListener('click', e => {
     const w = e.target.closest('.w');
-    if (w && !w.classList.contains('on')) word.tap(+w.closest('.t').dataset.p, +w.dataset.s); else if (!e.target.closest('textarea')) word.close();
+    if (w && !w.classList.contains('on')) word.tap(+w.closest('.t').dataset.p, +w.dataset.s); else if (!w && !e.detail && e.target.closest('.sentence')) word.first(); else if (!e.target.closest('textarea, button')) word.close();
   });
 
   // ---------------------------------------------------------------- in English

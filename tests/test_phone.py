@@ -423,6 +423,7 @@ class PagesTest(unittest.TestCase):
         said = "".join(read(name) for name in os.listdir(build_phone.PHONE) if name.endswith(".js"))
         named = {" ".join(x.split()).rstrip(":") for bold in re.findall(r"\*\*(.+?)\*\*", its, re.S) for x in bold.split("→")}
         ways = {"Tap a word", "Swipe", "Hold a word and drag", "Tap the title", "+"}            # (what a finger does, and a picture)
+        ways |= {"A text's words", "A page", "Reviewing", "A note", "A graph", "Greek"}            # (what a paragraph is about)
         self.assertEqual([x for x in sorted(named - ways) if f"'{x.replace(chr(39), '’')}'" not in said and x not in said], [])
         self.assertLessEqual(ways, named)
 

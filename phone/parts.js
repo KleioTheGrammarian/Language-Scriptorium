@@ -46,6 +46,50 @@ export function icon(name) {
   return svg;
 }
 
+// ---------------------------------------------------------------- for somebody who hears the screen
+/** Say something that a screen reader reads out, and that can't be seen. */
+export function announce(text) {
+  const at = document.getElementById('heard');
+  if (!at) return;
+  at.textContent = '';
+  setTimeout(() => { at.textContent = text; }, 60);    // (it's only read out if it's something else than before)
+}
+
+/** Move the focus to something that isn't pressed, such as a heading: a screen reader goes on from there. */
+export function goOnFrom(node) {
+  if (!node || node === document.body) return;
+  if (!node.matches('a, button, input, select, textarea, [tabindex]')) node.tabIndex = -1;
+  node.focus({ preventScroll: true });
+}
+
+let last = null;                                       // what was pressed last
+/** What's in focus, or was pressed last: not every phone puts the focus on what's tapped. */
+export const whereNow = () => document.activeElement && document.activeElement !== document.body ? document.activeElement : last?.isConnected ? last : null;
+
+const PRESSED = 'button, a[href], select, summary, input[type=checkbox], input[type=radio]';
+const nameOf = x => `${x.tagName} ${x.getAttribute('aria-label') ?? x.textContent.trim()}`;
+/** What was pressed is often drawn anew, or can't be pressed for a moment, and then the focus is nowhere: a screen reader would begin
+ * again at the top. It's put on the same thing again, or if that's gone, on the heading of where it was. */
+export function keepTheFocus() {
+  let looking = 0;
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.(PRESSED);
+    if (!b) return;
+    last = b;
+    const name = nameOf(b), its = b.closest('.sheet, main') ?? document.body, began = Date.now();
+    clearInterval(looking);
+    looking = setInterval(() => {
+      const lost = !document.activeElement || document.activeElement === document.body;
+      if (!lost && document.activeElement !== b || Date.now() - began > 4000) { clearInterval(looking); return; }
+      if (!lost || b.disabled) return;
+      if (b.isConnected && b.checkVisibility?.() !== false) { b.focus({ preventScroll: true }); return; }
+      const now = its.isConnected && !its.hidden ? its : document.querySelector('main');
+      goOnFrom([...now.querySelectorAll(PRESSED)].find(x => !x.disabled && nameOf(x) === name) ?? now.querySelector('h1, h2'));
+      clearInterval(looking);
+    }, 120);
+  }, true);
+}
+
 const GREEK = /[Ͱ-Ͽἀ-῿]/;
 /** What language a word is in, for its font and for a screen reader. */
 export const langOf = word => GREEK.test(word) ? 'grc' : 'la';

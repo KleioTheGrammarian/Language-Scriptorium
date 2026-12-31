@@ -2254,6 +2254,21 @@ you do on one is added on the other. Connect Dropbox, choose a folder (on Androi
 step](#two-computers-in-step) has the computer's side, and what happens if you change the same thing on both. The dictionaries and
 ready-made texts don't go along: the app offers to download the texts you have on the computer.
 
+### With a screen reader
+
+The app is made to work with TalkBack on Android and VoiceOver on an iPhone. It has been checked by its structure and with automatic tests,
+and not yet by somebody who uses one every day, so please say what gets in your way.
+
+- **A text's words:** at the top of each page there's a button that can only be heard, **Go through the words one by one**. It opens the
+  first word and says what it is. **The next word** and **The word before** go on from there. In the Bible and in Sentences it's the same.
+- **A page** is turned with the buttons at the bottom, and you begin again at the top of the text.
+- **Reviewing:** the question is read first, and the answer after **Show answer**. For the exact numbers, without holding a button, switch
+  on **More → Cards → Rate from 1 to 10**.
+- **A note** has **Its Greek and Latin words, in a list** after the text.
+- **A graph:** the menu at the top right has **Everything on it, in a list**. Open a box to hear what's in it, and under it **Its lines**
+  lead to the boxes it's connected with. The arrows there move a box without dragging it.
+- **Greek** is marked as ancient Greek. Whether it's read out, and how, depends on the voices on your phone.
+
 ### Copies, and new versions of the app
 
 Your cards and notes are only on the phone, unless it's in step with a computer. So save a copy now and then under **More → Copies of

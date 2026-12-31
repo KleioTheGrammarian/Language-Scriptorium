@@ -1,25 +1,31 @@
 // What comes up from below over a page: a menu, a question or a word. The phone's own way back closes it.
 import { app } from './app.js';
-import { el, fill, icon } from './parts.js';
+import { el, fill, goOnFrom, icon, whereNow } from './parts.js';
 
 /** closed: called when it's put away. `node` goes on the page. */
 export function sheet(closed = () => {}) {
   const typing = is => e => { if (e.target.matches('input:not([type=checkbox]), textarea')) document.body.classList.toggle('typing', is); };
   const node = el('div.sheet.up', { hidden: true, role: 'dialog', onfocusin: typing(true), onfocusout: typing(false) });
+  let before = null;                                   // what was in focus when it came up
   function close() {
     if (node.hidden) return;
+    const inside = node.contains(document.activeElement);
     app.notOver();
     node.hidden = true;
     document.body.classList.remove('typing');
+    if (inside && before?.isConnected) goOnFrom(before);
     closed();
   }
   /** Have it show this, under a title. */
   function open(title, ...inside) {
-    node.setAttribute('aria-label', typeof title === 'string' ? title : title.textContent);
-    fill(node, el('div.r-head', {}, typeof title === 'string' ? el('h2', {}, title) : title, el('button.icon', { 'aria-label': 'Close', onclick: close }, icon('close'))), inside);
+    const head = typeof title === 'string' ? el('h2', {}, title) : title;
+    node.setAttribute('aria-label', head.textContent);
+    if (node.hidden) before = whereNow();
+    fill(node, el('div.r-head', {}, head, el('button.icon', { 'aria-label': 'Close', onclick: close }, icon('close'))), inside);
     if (node.hidden) app.over(close);
     node.hidden = false;
     node.scrollTop = 0;
+    goOnFrom(head);
   }
   return { node, open, close };
 }

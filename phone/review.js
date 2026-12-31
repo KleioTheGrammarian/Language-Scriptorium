@@ -2,7 +2,7 @@
 // moment, each shows its own.
 import { app } from './app.js';
 import { greekRow } from './greek.js';
-import { el, fill, icon, kept, langOf } from './parts.js';
+import { el, fill, goOnFrom, icon, kept, langOf } from './parts.js';
 import { ask } from './python.js';
 
 const HOLD = 420;                                      // milliseconds that a button is held to show its numbers
@@ -68,7 +68,7 @@ export function review(state) {
     const field = !shown && card.typing && el('input', { type: 'text', 'aria-label': 'Your answer', placeholder: gap ? 'Type the missing word' : 'Type the answer', autocomplete: 'off',
       autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'go', onkeydown: e => { if (e.key === 'Enter') show(field.value); } });
     const middle = el('div.r-card', { onclick: e => { if (!field && !e.target.closest('button, input, a')) show(); } },
-      gap ? [el('div.r-front.long', { lang: langOf(gap.whole) }, shown ? filled(gap) : gap.asked), shown ? el('p.small', {}, gap.place)
+      el('h1.heard', {}, 'Reviewing'), gap ? [el('div.r-front.long', { lang: langOf(gap.whole) }, shown ? filled(gap) : gap.asked), shown ? el('p.small', {}, gap.place)
         : meaning ? el('p', {}, gap.means) : el('button.plain', { onclick: e => { meaning = true; e.target.replaceWith(el('p', {}, gap.means)); } }, 'What it means')]
         : [side(card, 'front'), card.asks && el('p.small', {}, card.asks)], field && [field, greekRow(field)],
       shown && [answer?.typed && el('p.verdict', { 'data-rating': suggested ?? '' }, `You typed: ${answer.typed}`, el('br'), answer.said),
@@ -81,8 +81,9 @@ export function review(state) {
       : el('button.primary', { onclick: () => show(field ? field.value : undefined) }, field ? 'Check' : 'Show answer'));
     fill(box, top, middle, bottom);
     middle.scrollTop = 0;
+    // (a screen reader reads what's in focus: the question first, and then the answer)
     if (field) field.focus({ preventScroll: true });
-    else (shown ? bottom.querySelector('.suggested') ?? middle : bottom.querySelector('button')).focus?.({ preventScroll: true });
+    else goOnFrom(shown ? answer?.typed ? middle.querySelector('.verdict') : middle.querySelector('.r-back') ?? middle : middle.querySelector('.r-front') ?? middle);
   }
 
   function ratings() {
@@ -95,6 +96,7 @@ export function review(state) {
       let held = 0, late = 0;
       const b = el(`button.rate${on ? '.suggested' : ''}`, { 'data-rating': gives, onclick: () => { if (!held) rate(gives); held = 0; },
         onpointerdown: () => { held = 0; late = setTimeout(() => { held = numbers.length > 1; if (held) exact(name, numbers); }, HOLD); },
+        'aria-label': card.when[gives] ? `${name}, then it comes back in ${card.when[gives]}` : name,
         onpointerup: () => clearTimeout(late), onpointerleave: () => clearTimeout(late), oncontextmenu: e => e.preventDefault() },
       name, el('small', {}, card.when[gives]));
       return b;
@@ -121,7 +123,7 @@ export function review(state) {
   box.addEventListener('keydown', e => {
     if (e.target.matches('input') || e.ctrlKey || e.metaKey || e.altKey) return;
     const n = e.key === '0' ? 10 : +e.key;
-    if (e.key === ' ' && !shown) { e.preventDefault(); show(); }
+    if ((e.key === ' ' || e.key === 'Enter' && !e.target.closest('button')) && !shown) { e.preventDefault(); show(); }
     else if (shown && n >= 1 && n <= 10) rate(n);
     else if (e.key === 'u' && its?.undo) undo();
   });
@@ -140,7 +142,7 @@ function filled({ whole, spans }) {
 /** One side of a card: its picture, if it has one, and its text. */
 export function side(card, which) {
   const text = card[which];
-  return [card.images[which] && el('img.r-image', { src: card.images[which], alt: '' }),
+  return [card.images[which] && el('img.r-image', { src: card.images[which], alt: 'A picture that you put on this card' }),
     card.cutouts.includes(which) && el('p.small', {}, 'There’s a piece of a manuscript here. It’s on your computer.'),
     text && el(`div.r-${which}${text.length > 90 ? '.long' : ''}`, { lang: langOf(text) === 'grc' ? 'grc' : null }, text)];
 }

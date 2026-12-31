@@ -4,10 +4,10 @@ import { doing } from './cards.js';
 import { greekRow } from './greek.js';
 import { drawn, pictured, wordAt, words } from './markdown.js';
 import { sure } from './packs.js';
-import { el, fill, icon, langOf, named, word } from './parts.js';
+import { announce, el, fill, icon, langOf, named, word } from './parts.js';
 import { ask, send } from './python.js';
 import { line, menu, sheet } from './sheet.js';
-import { into } from './words.js';
+import { everyWord, into } from './words.js';
 
 const PAUSE = 250, SAVES = 1200;                       // milliseconds without a letter typed: before it's looked for, and before it's saved
 const n = (x, one) => `${x.toLocaleString('en')} ${one}${x === 1 ? '' : 's'}`;
@@ -17,7 +17,7 @@ export const openIt = its => app.go(its.folder === true ? { at: 'notes', folder:
 
 // ---------------------------------------------------------------- the list
 export function notes(state) {
-  const folder = state.folder ?? '', list = el('div', { 'aria-live': 'polite' }), up = sheet();
+  const folder = state.folder ?? '', list = el('div'), up = sheet();
   let turn = 0, late = 0, came = false;
   const field = el('input', { type: 'search', 'aria-label': 'Search your notes', placeholder: 'Search your notes', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'search',
     oninput: () => { clearTimeout(late); late = setTimeout(again, PAUSE); }, onkeydown: e => { if (e.key === 'Enter') { again(); field.blur(); } },
@@ -34,6 +34,7 @@ export function notes(state) {
       const tags = !text && !folder && its.inside.length ? await ask('note_tags') : [];
       if (mine !== turn) return;
       fill(list, text ? found(its, text) : inside(its, tags));
+      if (text) announce(its.length ? n(its.length, 'note') : list.textContent);
       if (!came) app.settled();
       came = true;
     } catch (e) { if (mine === turn) fill(list, app.trouble(e)); }
@@ -122,7 +123,7 @@ export function note(state) {
     // (a heading that only says its name again needn't be there twice)
     const blocks = its.blocks[0]?.k === 'head' && words(its.blocks[0].in).trim() === its.name ? its.blocks.slice(1) : its.blocks;
     fill(body, its.empty ? el('p.lead', {}, 'There’s nothing in it yet.') : drawn(blocks, { link: follow, tick: k => ask('note_tick', { path, line: k }).then(got => { show(got); app.wrote(); }, e => app.say(e.message)) }));
-    fill(more, el('div.row.actions', {}, its.sound && el('button.primary', { onclick: write }, 'Write in it'), el('button', { onclick: () => toGraph(path, up) }, 'Put it on a graph')),
+    fill(more, el('div.row.actions', {}, its.sound && el('button.primary', { onclick: write }, 'Write in it'), el('button', { onclick: () => toGraph(path, up) }, 'Put it on a graph'), el('button.heard', { onclick: every }, 'Its Greek and Latin words, in a list')),
       its.back.length > 0 && el('section', {}, el('h2', {}, 'Where it’s linked from'), el('ul.list', {}, its.back.map(x => row(x, x.line)))));
     pictured(body, read);
     if (shown) return;
@@ -137,6 +138,11 @@ export function note(state) {
   const write = () => app.go({ at: 'writenote', path });
   const follow = to => go(to, path, up);
   function tapped(e) { const its = wordAt(e); if (its) aWord(up, its); }
+  /** Its Greek and Latin words in a list, for somebody who can't tap one, as they hear the text. */
+  const every = () => {
+    const all = everyWord(body);
+    up.open('Its Greek and Latin words', all.length ? menu(all.map(w => [word(w), () => aWord(up, w), 'find'])) : el('p.small', {}, 'There are none in it.'));
+  };
 
   const options = () => up.open(name, menu([['Put it on a graph', () => toGraph(path, up), 'notes'], ...changes(path, up, { then: now => now ? app.swap({ at: 'note', path: now }) : app.leave() })]));
   again();

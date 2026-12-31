@@ -2,7 +2,7 @@
 // could be. It comes up from below, over a text (reader.js) or a sentence (sentences.js).
 import { app } from './app.js';
 import { doing } from './cards.js';
-import { el, fill, icon, langOf } from './parts.js';
+import { announce, el, fill, goOnFrom, icon, langOf, whereNow } from './parts.js';
 import { ask, send } from './python.js';
 import { into } from './words.js';
 
@@ -12,13 +12,15 @@ const COLORS = { yellow: 'Yellow', green: 'Green', blue: 'Blue', pink: 'Pink' };
 /** box: what it's over; body: the part of that with the words, each a .w in a .t; its: { place(): { urn, lang, translated, page }, refresh(),
  * mark(p, s): have a word stand out, and give it, say(text) }. */
 export function panel(box, body, { place, refresh, mark, say }) {
-  const sheet = el('div.sheet', { hidden: true });
-  let here = null;
+  const sheet = el('div.sheet', { hidden: true, role: 'region', 'aria-label': 'About the word' });
+  let here = null, arrow = '';                         // (arrow: which of the two was pressed to come to this word)
 
   function close() {
     if (sheet.hidden) return;
+    const inside = sheet.contains(document.activeElement), line = body.querySelector('.on')?.closest('p');
     app.notOver();
     sheet.hidden = true;
+    if (inside) goOnFrom(line ?? (before?.isConnected ? before : body));      // (on from the line that the word is in)
     delete sheet.dataset.for;
     body.style.removeProperty('--sheet');
     sheet.classList.remove('high');
@@ -27,7 +29,10 @@ export function panel(box, body, { place, refresh, mark, say }) {
     body.querySelector('.on')?.classList.remove('on');
   }
 
+  let before = null;                                   // what was in focus when it came up
   function open(...inside) {
+    const had = sheet.contains(document.activeElement);
+    if (sheet.hidden) before = whereNow();
     fill(sheet, inside);
     if (sheet.hidden) app.over(close);
     sheet.hidden = false;
@@ -35,6 +40,7 @@ export function panel(box, body, { place, refresh, mark, say }) {
     delete sheet.dataset.for;
     body.style.setProperty('--sheet', `${sheet.offsetHeight}px`);              // (so that the word can be scrolled to above it)
     box.classList.add('sheeted');
+    if (!had) goOnFrom(sheet.querySelector('.r-head > :first-child'));
   }
 
   async function tap(p, s) {
@@ -52,10 +58,17 @@ export function panel(box, body, { place, refresh, mark, say }) {
   /** The word before or after the one that's open. */
   function next(by) {
     const all = [...body.querySelectorAll('.w')], w = all[all.indexOf(body.querySelector('.on')) + by];
-    if (w) tap(+w.closest('.t').dataset.p, +w.dataset.s);
+    arrow = w ? by < 0 ? 'The word before' : 'The next word' : '';
+    if (w) tap(+w.closest('.t').dataset.p, +w.dataset.s); else announce(by > 0 ? 'That was the last word here.' : 'That was the first word here.');
   }
+  /** Begin with the first word there is, or the first of a line: from there one goes on with the arrows in the panel. */
+  function first(of = body) { const w = of.querySelector('.w'); if (w) tap(+w.closest('.t').dataset.p, +w.dataset.s); }
+  /** That for somebody who can't tap a word, as they hear the text: it's only seen when it's in focus. */
+  const oneByOne = () => el('button.heard', { onclick: e => { e.stopPropagation(); first(); } }, 'Go through the words one by one');
 
   function word(its) {
+    const at = arrow;
+    arrow = '';
     const more = el('div.r-more'), status = el('div', { role: 'status' });
     const add = async () => {
       const made = await ask('add_word', { urn: place().urn, p: its.p, s: its.s });
@@ -82,6 +95,9 @@ export function panel(box, body, { place, refresh, mark, say }) {
       el('button', { onclick: high(box => into(box, its.head)) }, 'Dictionary'), place().translated && el('button', { onclick: high(passage) }, 'In English'),
       its.level !== null && el('button', { onclick: () => app.go({ at: 'places', urn: place().urn, p: its.p, s: its.s }) }, 'In your texts'),
       el('button', { onclick: high(others) }, 'Not right?'), swatches(color => doing(sheet.querySelector('.swatches'), () => colour(color)), its.mark?.color)), more);
+    // (the arrows stay in focus, so that one can go on with them; and what's said of the word is read out)
+    goOnFrom(sheet.querySelector(at ? `[aria-label="${at}"]` : '.r-form'));
+    announce([its.form, its.lemma && its.lemma !== its.form && `from ${its.lemma}`, its.parse, its.gloss, its.said].filter(Boolean).join(', '));
   }
 
   const swatches = (then, now) => el('span.swatches', { role: 'group', 'aria-label': 'Highlight' }, Object.entries(COLORS).map(([c, name]) =>
@@ -128,5 +144,5 @@ export function panel(box, body, { place, refresh, mark, say }) {
     return ask('translation', wants);
   }
 
-  return { sheet, open, close, tap, note, swatches, translated, get here() { return here; }, forget() { here = null; } };
+  return { sheet, open, close, tap, next, first, oneByOne, note, swatches, translated, get here() { return here; }, forget() { here = null; } };
 }

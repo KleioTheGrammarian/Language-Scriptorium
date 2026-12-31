@@ -421,6 +421,42 @@ export const tests = {
     await click('Today', () => $('[data-tab=today]'));
   },
 
+  async 'a graph and a word without a finger, as with a screen reader'() {
+    const active = () => frame.contentDocument.activeElement, heard = () => $('#heard').textContent;
+    await click('Notes', () => $('[data-tab=notes]'));
+    await click('the graph', () => all('.list button').find(b => /^Epic/.test(b.innerText)));
+    await until('it, with the focus on its name', () => all('.g-box').length === 2 && active().innerText === 'Epic');
+    await click('what can be done', () => $('[aria-label=More]'));
+    await until('the list, and where the focus is', () => active().matches('.sheet h2'));
+    await click('all of it in a list', () => button('Everything on it'));
+    await until('its boxes', () => all('.sheet .menu button').length === 2 && /Poets/.test(said()));
+    all('.sheet .menu button').find(b => /Poets/.test(b.innerText)).click();
+    await click('its lines', () => $('.sheet summary'));
+    await click('the one to Vergil', () => all('.sheet .menu button').find(b => /^To Vergil/.test(b.innerText)));
+    await until('it, between two boxes', () => /From Poets.* to Vergil/.test($('.sheet').innerText));
+    await click('there', () => button('Where it goes'));
+    await until('Vergil', () => $('.g-note.on') && active().innerText === 'Vergil');
+    const was = $('.g-note').style.left;
+    await click('moved without a finger', () => $('[aria-label="Move it right"]'));
+    await until('that', () => $('.g-note').style.left !== was);
+    await click('close', () => $('.sheet [aria-label=Close]'));
+    await until('the focus where it was', () => active() !== frame.contentDocument.body);
+    all('.g-text')[0].click();                          // (as a screen reader presses it: no finger is anywhere)
+    await until('what is in it', () => /of Rome/.test($('.sheet .m')?.innerText ?? ''));
+    await click('undo', () => $('[aria-label=Undo]:not(:disabled)'));
+    await until('that it is back', () => $('.g-note').style.left === was);
+    await click('close', () => $('.sheet [aria-label=Close]'));
+    await until('that', () => $('.sheet').hidden);
+    await pause(150);
+    await click('back', () => $('.graph .r-top [aria-label=Back]'));
+    await click('a note', () => !$('.graph') && all('.list button').find(b => /^Homer/.test(b.innerText)));
+    await click('it', () => all('.list button').find(b => /^Iliad/.test(b.innerText)));
+    await click('its words in a list', () => button('Its Greek and Latin words'));
+    await click('one', () => all('.sheet .menu button').find(b => /λόγος/.test(b.innerText)));
+    await until('it', () => /λόγος/.test($('.sheet .r-form')?.innerText) && active().matches('.r-form'));
+    await click('Today', () => $('[data-tab=today]'));
+  },
+
   async 'an answer goes there when the reviewing is over'() {
     await desk('asked');
     await click('review', () => $('.duty button.primary'));
@@ -505,7 +541,7 @@ export const tests = {
     await until('how it was said', () => /The sd in wisdom\./.test(said()) && /In many classes: the dz in adze/.test(said()));
     await click('the quiz', () => button('Quiz me'));
     const learnt = {}, plain = b => b.innerText.replace(/^[✓✗] /, '');
-    for (let k = 0; !/You know them all|Done/.test($('h1')?.innerText ?? ''); k++) {
+    for (let k = 0; !/You know them all|Done/.test($('.r-over h1')?.innerText ?? ''); k++) {
       if (k > 60) throw new Error('it never ends');
       const which = await until('a question', () => $('.r-front')?.innerText && all('.choices button').length > 1 && $('.r-front').innerText);
       (all('.choices button').find(b => plain(b) === learnt[which]) ?? $('.choices button')).click();
@@ -539,6 +575,21 @@ export const tests = {
     await until('the entry', () => $('.sheet .entry .h'));
     await click('another word', () => button('Not right?'));
     await until('that there is none', () => /It can’t be a form of any other/.test($('.r-more').innerText));
+  },
+
+  async 'the words of a text one by one, without a finger'() {
+    const active = () => frame.contentDocument.activeElement, heard = () => $('#heard').textContent;
+    await click('the first word', () => $('.page .heard'));
+    await until('it, read out', () => $('.w.on') === $('.w') && active().matches('.r-form') && heard().startsWith($('.w').textContent));
+    for (const k of [1, 2]) {
+      await click('the next', () => $('[aria-label="The next word"]'));
+      await until('it, with the arrow still in focus', () => all('.w').indexOf($('.w.on')) === k && active().getAttribute('aria-label') === 'The next word' && heard().startsWith(all('.w')[k].textContent));
+    }
+    await click('close', () => $('.sheet [aria-label=Close]'));
+    await until('on from its line', () => $('.sheet').hidden && active().tagName === 'P');
+    const line = all('.page p').filter(p => p.querySelector('.w'))[1];
+    line.click();                                      // (a screen reader presses the whole line)
+    await until('its first word', () => $('.w.on') === line.querySelector('.w') && !$('.sheet').hidden);
   },
 
   async 'the way back closes the word first'() {
@@ -852,6 +903,22 @@ export const tests = {
     await came;
     await until('the search', () => $('input[type=search]'), 60);
     same(frame.contentWindow.location.search, '');
+  },
+
+  async 'every page has a heading, and everything on it a name'() {
+    const { history, dispatchEvent, PopStateEvent, getComputedStyle } = frame.contentWindow;
+    const named = x => (x.getAttribute('aria-label') || x.innerText || x.labels?.[0]?.innerText || x.alt || '').trim();
+    for (const at of ['find', 'today', 'train', 'read', 'notes', 'more', 'deck', 'stats', 'rules', 'library', 'search', 'saved', 'own', 'weeks', 'letters', 'forms', 'sentences', 'scansion', 'writing', 'both', 'bible', 'pairs', 'beside', 'alike', 'packs', 'looks',
+      'about', 'together', 'copies', 'notetrash', 'card']) {
+      history.pushState({ at, tab: 'more', deep: 1 }, '');
+      dispatchEvent.call(frame.contentWindow, new PopStateEvent('popstate'));
+      await pause(350);
+      same(all('main h1').length, 1, `${at}: headings`);
+      const bare = all('main button, main a[href], main input, main select, main textarea, main summary, main [role=button], nav button').filter(x => x.checkVisibility() && !named(x)).map(x => x.outerHTML.slice(0, 200));
+      same(bare, [], at);
+      same(all('main img:not([alt])').length, 0, `${at}: pictures`);
+    }
+    await click('Today', () => $('[data-tab=today]'));
   },
 
   async 'the colours can be chosen'() {

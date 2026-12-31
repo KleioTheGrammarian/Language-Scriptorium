@@ -3,7 +3,7 @@
 import { app } from './app.js';
 import { doing } from './cards.js';
 import { panel } from './panel.js';
-import { el, fill, icon, kept } from './parts.js';
+import { announce, el, fill, icon, kept } from './parts.js';
 import { ask } from './python.js';
 
 const LANGS = { grc: 'Greek', la: 'Latin' };
@@ -19,7 +19,7 @@ let stayed = null;                                     // how long somebody was 
 
 export function reader(state) {
   const body = el('div.page', { tabindex: -1 }), title = el('button.plain.r-title', { onclick: () => page && contents().catch(e => say(e.message)) }, '…'), foot = el('div.r-foot');
-  const box = el('div.reader', {}, el('div.p-top', {}, el('button.icon', { 'aria-label': 'Close the text', onclick: leave }, icon('back')), title,
+  const box = el('div.reader', {}, el('div.p-top', {}, el('button.icon', { 'aria-label': 'Close the text', onclick: leave }, icon('back')), el('h1', {}, title),
     el('button.icon', { 'aria-label': 'How the page looks', onclick: () => page && looks() }, icon('text'))), body, foot);
   let page = null, ahead = null, asked = 0, by = '1', scan = kept.get('reading-scan', false), english = !!state.english, busy = false, fit = null;
   const word = panel(box, body, { place: () => page, refresh, mark, say }), { sheet, open, close, tap, note, swatches, translated } = word;
@@ -58,8 +58,9 @@ export function reader(state) {
 
   function say(text) {
     box.querySelector('.said')?.remove();
-    const its = el('div.said', { role: 'status' }, text);
+    const its = el('div.said', {}, text);
     box.append(its);
+    announce(text);
     setTimeout(() => its.remove(), 2600);
   }
 
@@ -108,16 +109,19 @@ export function reader(state) {
 
   async function draw(from, at = 0) {
     fill(title, el('span.word', {}, page.title), ` ${page.label} ▾`);
+    title.setAttribute('aria-label', `${page.title} ${page.label}: go to another place`);
+    body.setAttribute('aria-label', `${page.title} ${page.label}`);
     box.dataset.by = by;
     box.classList.toggle('scan', scan && page.verse);
     letters();
-    if (english) await inEnglish(); else fill(body, page.metre && el('p.small.r-whose', {}, page.metre), page.rows.map(rowOf), ending());
+    if (english) await inEnglish(); else fill(body, word.oneByOne(), page.metre && el('p.small.r-whose', {}, page.metre), page.rows.map(rowOf), ending());
     fill(foot, el('button.icon', { 'aria-label': 'The page before', disabled: !page.page, onclick: () => turn(-1) }, icon('back')),
       el('button', { 'aria-pressed': String(english), disabled: !page.translated, onclick: () => { english = !english; app.remember({ english }); draw(0); } }, english ? LANGS[page.lang] : 'English'),
-      el('span.small', {}, `${page.page + 1} of ${page.pages}`),
+      el('span.small', {}, el('span.heard', {}, 'Page '), `${page.page + 1} of ${page.pages}`),
       el('button.icon', { 'aria-label': 'The next page', disabled: page.page + 1 >= page.pages, onclick: () => turn(1) }, icon('on')));
     paint();
     body.scrollTop = at;
+    if (from) { body.focus({ preventScroll: true }); announce(`${page.label}, page ${page.page + 1} of ${page.pages}`); }
     if (from && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
       body.animate([{ transform: `translateX(${from * 30}px)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 160, easing: 'ease-out' });
     }
@@ -150,7 +154,8 @@ export function reader(state) {
   function rowOf(row) {
     if (row.k === 'h') return el('h2.r-h', {}, row.t);
     if (row.k === 'sp') return el('p.r-sp', { lang: page.lang }, row.t);
-    return el(`p.r-${row.k}`, { 'data-n': row.n || null }, el('span.t', { lang: page.lang, 'data-p': row.p }, pieces(row)), row.metre && el('span.small.r-metre', {}, row.metre));
+    return el(`p.r-${row.k}`, { 'data-n': row.n || null }, el('span.t', { lang: page.lang, 'data-p': row.p }, pieces(row)), row.metre && el('span.small.r-metre', {}, row.metre),
+      row.feet && el('span.heard', {}, ` ${row.feet.map(f => f[2] || 'other foot').join(', ')}`));
   }
 
   /** A row's text: words to tap, and with the scansion, each cut where a syllable or a foot begins or ends. */
@@ -243,6 +248,7 @@ export function reader(state) {
     open(el('div.row', {}, swatches(color => doing(sheet.querySelector('.swatches'), async () => { await ask('mark', { ...place, color }); await done(''); })),
       el('button', { onclick: e => doing(e.target, written) }, 'Note'), el('button', { onclick: e => doing(e.target, quote) }, 'Save as a quote'), el('button', { onclick: e => doing(e.target, copy) }, 'Copy')));
     sheet.dataset.for = 'passage';
+    announce('A passage is marked. You can highlight it, write a note, save it as a quote or copy it.');
   }
 
   // -------------------------------------------------------------- the translation
@@ -315,12 +321,13 @@ export function reader(state) {
   }, { passive: true });
   body.addEventListener('click', e => {
     if (!getSelection().isCollapsed) return;
-    const w = e.target.closest('.w');
-    if (w && !w.classList.contains('on')) tap(+w.closest('.t').dataset.p, +w.dataset.s); else close();
+    const w = e.target.closest('.w'), line = !e.detail && e.target.closest('p');         // (a screen reader presses the whole line)
+    if (w && !w.classList.contains('on')) tap(+w.closest('.t').dataset.p, +w.dataset.s); else if (!w && line?.querySelector('.w')) word.first(line); else close();
   });
   box.addEventListener('keydown', e => {
     if (e.target.matches('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === 'ArrowRight') turn(1); else if (e.key === 'ArrowLeft') turn(-1); else if (e.key === 'Escape') close();
+    const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (by && word.here?.form) word.next(by); else if (by) turn(by); else if (e.key === 'Escape') close();
   });
 
   const begin = async () => {

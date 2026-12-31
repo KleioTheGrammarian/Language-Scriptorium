@@ -2,7 +2,7 @@
 // two large buttons, or the feet are chosen from the first on. Then it's shown how the line scans, and why.
 import { app } from './app.js';
 import { doing } from './cards.js';
-import { el, fill } from './parts.js';
+import { announce, el, fill } from './parts.js';
 import { languages, over, pick, round } from './practice.js';
 import { ask } from './python.js';
 
@@ -69,7 +69,8 @@ export function scanning(state) {
       const inside = edges.slice(0, -1).map((x, i) => el('span', { class: q.unheard.some(([c, d]) => x >= c && x < d) ? 'unheard' : null, 'data-q': x === from && mark ? SIGN[mark] : null }, text.slice(x, edges[i + 1])));
       return el('span', { class: ['syl', said ? `ft ${said.bands[band]?.[2] || 'part'}` : feet[k]?.[2] ?? '', (said ? band : feet[k]?.[0] ?? k) % 2 ? 'odd' : '',
         !said && q.way === 'mark' && k === at ? 'here' : '', wrong ? 'not' : '', said && said.caesura !== null && a <= said.caesura && said.caesura < b ? 'rest' : ''].filter(Boolean).join(' '), 'data-k': k,
-      role: 'button', 'aria-label': `${text.slice(a, b).trim()}${mark ? `, ${SIGN[mark]}` : ''}`, onclick: () => tap(k) }, inside);
+      role: 'button', tabindex: 0, 'aria-current': !said && q.way === 'mark' && k === at ? 'true' : null, 'aria-label': `${text.slice(a, b).trim()}${mark ? `, ${SIGN[mark]}` : ''}`,
+        onclick: () => tap(k), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(k); } } }, inside);
     }));
   }
 
@@ -92,7 +93,12 @@ export function scanning(state) {
   const check = (whole = true) => its.go('say_scan', { given: whole ? given : null });
 
   function put(mark) {
-    if (q.way === 'mark') { given[at] = mark; const next = given.findIndex((m, k) => k > at && !m && !free(k)); if (next >= 0) at = next; else move(1); }
+    if (q.way === 'mark') {
+      given[at] = mark;
+      const next = given.findIndex((m, k) => k > at && !m && !free(k));
+      if (next >= 0) at = next; else move(1);
+      announce(ready() ? 'All are marked.' : `Next: ${q.text.slice(...q.syllables[at]).trim()}, syllable ${at + 1} of ${q.syllables.length}`);
+    }
     else { const n = given.findIndex(f => !f); if (n >= 0) given[n] = mark; }
     its.show(q);
   }

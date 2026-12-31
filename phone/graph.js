@@ -26,10 +26,13 @@ const curve = c => `M${c[0]} ${c[1]}C${c.slice(2).join(' ')}`;
 
 export function graph(state) {
   const { path } = state, name = path.split('/').at(-1).replace(/\.canvas$/i, '');
-  const frames = el('div'), lines = svg('svg', { class: 'g-lines' }), labels = el('div'), boxes = el('div'), ink = svg('svg', { class: 'g-ink' });
-  const over = svg('svg', { class: 'g-lines g-over' }), upper = el('div');  // (lines from a word begin in a box, so they lie over the boxes, with their labels)
+  const frames = el('div'), lines = svg('svg', { class: 'g-lines', 'aria-hidden': 'true' }), labels = el('div'), boxes = el('div'), ink = svg('svg', { class: 'g-ink', 'aria-hidden': 'true' });       // (a line is found from the boxes at its ends)
+  const over = svg('svg', { class: 'g-lines g-over', 'aria-hidden': 'true' }), upper = el('div');  // (lines from a word begin in a box, so they lie over the boxes, with their labels)
   const world = el('div.g-world', {}, frames, lines, labels, boxes, over, upper, ink), told = el('div.g-told', { role: 'status' });
-  const view = el('div.g-view', { onpointerdown: down, onpointermove: move, onpointerup: up, onpointercancel: up, onwheel: wheel, onkeydown: key }, world);
+  const view = el('div.g-view', { onpointerdown: down, onpointermove: move, onpointerup: up, onpointercancel: up, onwheel: wheel, onkeydown: key, role: 'group', 'aria-label': 'The graph',
+    // (a screen reader presses a box without a finger being anywhere; and what's in focus is brought into view)
+    onclick: e => { const id = e.target.closest('[data-id]')?.dataset.id; if (!e.detail && id && performance.now() - tapped.t > 700) tap({ id }); },
+    onfocusin: e => { const n = cam && nodes.get(e.target.dataset.id); if (n && e.target.matches(':focus-visible')) show(n); } }, world);
   const box = sheet(() => choose(null)), back = el('button.icon', { 'aria-label': 'Undo', disabled: true, onclick: () => change('graph_undo', {}, true) }, icon('undo'));
   let nodes = new Map(), edges = new Map(), cam = null, chosen = null, carried = null, joins = null, its = null, near = [0, 0];
 
@@ -114,18 +117,18 @@ export function graph(state) {
     if (is === 'graph') inside.push(n.boxes ? small(n) : el('p.g-dim', {}, n.gone ? 'This graph isn’t there.' : 'There’s nothing on it yet.'));
     if (is === 'file') inside.push(el('div.g-in', {}, n.text));
     if (is === 'note' && n.gone) inside.push(el('p.g-in.g-dim', {}, 'This note isn’t there.'));
-    if (is === 'pad') inside.push(svg('svg', { class: 'g-ink' }));
+    if (is === 'pad') inside.push(svg('svg', { class: 'g-ink', 'aria-hidden': 'true' }));
     const label = n.title || (n.blocks ? n.blocks.map(b => words(b.in)).join(' ').trim() || 'Empty' : n.text) || 'Empty', name = ['frame', 'heading', 'pad', 'picture'].includes(is) ? null : named(label.slice(0, 200), 'span');
     // (what's in it is as large as usual, in a box that's made as large as the node's scale)
     const node = el(`div.g-box.g-${is}${n.gone ? '.g-gone' : ''}`, { 'data-id': n.id, role: 'button', tabindex: 0, 'aria-label': `${{ note: 'Note', graph: 'Graph', frame: 'Frame', picture: 'Picture', pad: 'Handwriting' }[is] ?? 'Box'}: ${label.slice(0, 80)}`, style: { left: `${n.x}px`, top: `${n.y}px`, width: `${n.w}px`, height: `${n.h}px`, '--s': n.scale, ...c && { '--c': c } } },
       el('div.g-full', { 'data-paper': is === 'pad' ? n.text : null }, inside), name && el('div.g-far', {}, name));
     watching.observe(node);
-    return { ...n, node, name };
+    return { ...n, node, name, label: label.length > 50 ? `${label.slice(0, 50).replace(/\s\S*$/, '')} …` : label };
   }
   /** Another graph, small. */
   function small(n) {
     const [a, b, c, d] = n.round;
-    return svg('svg', { class: 'g-small', viewBox: `${a} ${b} ${c - a} ${d - b}` }, ...n.between.map(x => svg('path', { d: curve(x) })), ...n.boxes.map(([x, y, w, h, color, kind]) => { const its = svg('rect', { x, y, width: w, height: h, class: kind === 'frame' ? 'g-frame' : null }); if (colour(color)) its.style.setProperty('--c', colour(color)); return its; }));
+    return svg('svg', { class: 'g-small', 'aria-hidden': 'true', viewBox: `${a} ${b} ${c - a} ${d - b}` }, ...n.between.map(x => svg('path', { d: curve(x) })), ...n.boxes.map(([x, y, w, h, color, kind]) => { const its = svg('rect', { x, y, width: w, height: h, class: kind === 'frame' ? 'g-frame' : null }); if (colour(color)) its.style.setProperty('--c', colour(color)); return its; }));
   }
 
   /** An arrow's head at the end of a curve that comes from (x, y). */
@@ -307,7 +310,8 @@ export function graph(state) {
     box.open(named(title, 'h2'), el('div.row', {},
       opens && !n.gone && button('Open it', () => app.go({ at: opens, path: n.path }), '.primary'), is === 'web' && /^https?:/i.test(n.text) && el('a.button.primary', { href: n.text, target: '_blank', rel: 'noopener noreferrer' }, 'Open it'),
       ['text', 'heading', 'frame', 'web'].includes(is) && button('Change', () => write(n)), button('Draw a line', () => begin(n)), button('Take it off', () => change('graph_delete', { id: n.id }).then(() => { box.close(); if (is === 'note') said('It’s off the graph. The note is still in its folder.'); }))),
-    is === 'web' && el('p.small', {}, n.text), inside, el('p.small', {}, is === 'app' && 'This is worked out on your computer. Here it’s as it was there last. ', 'Drag it to put it somewhere else.'));
+    is === 'web' && el('p.small', {}, n.text), inside, el('p.small', {}, is === 'app' && 'This is worked out on your computer. Here it’s as it was there last. ', 'Drag it to put it somewhere else, or ', el('span.g-moves', {}, 'move it: ', [['←', 'left', -1, 0], ['↑', 'up', 0, -1], ['↓', 'down', 0, 1], ['→', 'right', 1, 0]].map(([says, way, x, y]) =>
+      el('button.plain', { 'aria-label': `Move it ${way}`, onclick: () => change('graph_move', { id: n.id, by: [80 * x * n.scale, 80 * y * n.scale] }).then(() => show(nodes.get(n.id))) }, says)))), ofLines(n));
     choose(n.id);
     show(n);
     if (n.covered) fill(inside, drawn(n.blocks, { link: follow }), el('button', { onclick: async () => all(await ask('note_shown', { text: n.text, at: path })) }, 'See the answer'));
@@ -315,9 +319,21 @@ export function graph(state) {
     else if (n.blocks) all(n.blocks);
     if (is === 'picture' && n.path) { inside.append(el('div.g-whole', { 'data-picture': n.path })); pictured(inside, read); }
   }
+  /** The lines from a box and to it, by what's at their other ends. */
+  function ofLines(n) {
+    const its = [...edges.values()].filter(e => e.a === n.id || e.b === n.id);
+    return its.length > 0 && el('details.more', {}, el('summary', {}, `Its lines: ${its.length}`), menu(its.map(e => [[e.a === n.id ? `To ${nodes.get(e.b).label}` : `From ${nodes.get(e.a).label}`, e.label && el('span.small', {}, ` ${e.label}`)], () => openLine(e), 'line'])));
+  }
+  /** All there is on it, from the top left to the bottom right, for somebody who can't see where it is, or can't find it. */
+  function every() {
+    const kinds = { note: ['Note', 'page'], graph: ['Graph', 'notes'], frame: ['Frame', 'fit'], heading: ['Heading', 'text'], picture: ['Picture', 'copy'], pad: ['Handwriting', 'pen'] };
+    const all = [...nodes.values()].sort((a, b) => Math.round(a.y / 100) - Math.round(b.y / 100) || a.x - b.x);
+    box.open('Everything on it', all.length ? menu(all.map(n => { const [kind, pic] = kinds[n.kind] ?? ['Box', 'text']; return [[el('span.small', {}, `${kind} `), named(n.label)], () => { box.close(); openBox(nodes.get(n.id)); }, pic]; })) : el('p.small', {}, 'There’s nothing on it yet.'));
+  }
   function openLine(e) {
-    box.open(e.label ? named(e.label, 'h2') : 'A line', line({ label: 'What it says', value: e.label, button: 'Write it', may: () => true, does: text => change('graph_write', { id: e.id, text }).then(() => box.close()) }),
-      el('div.row', {}, el('button', { onclick: () => change('graph_delete', { id: e.id }).then(() => box.close()) }, 'Take it off')));
+    const ends = [nodes.get(e.a), nodes.get(e.b)];
+    box.open(e.label ? named(e.label, 'h2') : 'A line', el('p.small', {}, `From ${ends[0].label} to ${ends[1].label}`), line({ label: 'What it says', value: e.label, button: 'Write it', may: () => true, does: text => change('graph_write', { id: e.id, text }).then(() => box.close()) }),
+      el('div.row', {}, el('button', { onclick: () => change('graph_delete', { id: e.id }).then(() => box.close()) }, 'Take it off'), ends.map((n, k) => el('button', { onclick: () => openBox(nodes.get(n.id)) }, k ? 'Where it goes' : 'Where it’s from'))));
     choose(e.id);
   }
 
@@ -459,7 +475,7 @@ export function graph(state) {
       await fromWords(its.lines);
     } catch (e) { said(''); fill(told, app.trouble(e)); } finally { drawing = false; }
   }
-  const options = () => box.open(name, menu(changes(path, box, { then: now => now ? app.swap({ at: 'graph', path: now }) : app.leave() })));
+  const options = () => box.open(name, menu([['Everything on it, in a list', every, 'notes'], ...changes(path, box, { then: now => now ? app.swap({ at: 'graph', path: now }) : app.leave() })]));
   setTimeout(again);                                   // (once it's on the page, and known how large that is)
   return { title: name, whole: true, again, page: [el('div.graph', {}, el('div.r-top', {}, app.back(), named(name, 'h1.r-where'), back, el('button.icon', { 'aria-label': 'See all of it', onclick: () => cam && goTo(whole()) }, icon('fit')),
     el('button.icon', { 'aria-label': 'More', onclick: options }, icon('dots'))), view, told, el('button.g-plus.primary', { 'aria-label': 'Put something on it', onclick: more }, icon('plus')), box.node)] };

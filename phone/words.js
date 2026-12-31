@@ -1,6 +1,6 @@
 // Looking words up: the search, and a word's entries.
 import { app } from './app.js';
-import { el, fill, icon, kept, langOf, word } from './parts.js';
+import { announce, el, fill, icon, kept, langOf, word } from './parts.js';
 import { ask } from './python.js';
 
 const HINTS = {
@@ -12,7 +12,7 @@ const PAUSE = { grc: 120, la: 120, en: 350 };          // milliseconds without a
 // ---------------------------------------------------------------- the search
 export function find(state) {
   let turn = 0, late = 0;
-  const list = el('div', { 'aria-live': 'polite' }), field = el('input', {
+  const list = el('div'), field = el('input', {
     type: 'search', 'aria-label': 'Look up a word', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false',
     enterkeyhint: 'search', maxlength: 60, oninput: () => { clearTimeout(late); late = setTimeout(look, PAUSE[state.lang]); },
     onkeydown: e => { if (e.key === 'Enter') { look(); field.blur(); } },
@@ -39,14 +39,17 @@ export function find(state) {
     if (!app.ready) { fill(list, el('p.small', {}, 'One moment: the dictionaries are being opened.')); return; }       // (again() comes then)
     try {
       const its = state.lang === 'en' ? await ask('english', { text }, true) : await ask('typed', { text, lang: state.lang }, true);
-      if (mine === turn) fill(list, state.lang === 'en' ? meanings(its, text) : headwords(its, text, state.lang));
+      if (mine !== turn) return;
+      fill(list, state.lang === 'en' ? meanings(its, text) : headwords(its, text, state.lang));
+      const n = list.querySelectorAll('.list li').length;
+      announce(n ? `${n} word${n === 1 ? '' : 's'}` : list.textContent);
     } catch (e) { if (mine === turn) fill(list, app.trouble(e)); }
   }
 
   pick(state.lang ?? kept.get('lang', 'grc'));
   return {
     title: 'Look up a word', focus: field, again: look,
-    page: [el('div.ask', {}, el('div.top', {}, app.back(), field), choice), list],
+    page: [el('h1.heard', {}, 'Look up a word'), el('div.ask', {}, el('div.top', {}, app.back(), field), choice), list],
   };
 }
 
@@ -197,6 +200,10 @@ export function under(x, y) {
   }
   return null;
 }
+
+/** Every Greek and Latin word of a note, once. */
+export const everyWord = box => [...new Set([...box.querySelectorAll('[lang=grc]')].flatMap(x => x.textContent.match(GREEK_WORD) ?? [])
+  .concat([...box.querySelectorAll('.m-la')].flatMap(x => x.textContent.match(LATIN_WORD) ?? [])).filter(w => w.length > 1))];
 
 /** Have a word stand out for a moment. */
 export function shine(range) {
