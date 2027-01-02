@@ -77,6 +77,7 @@ def program() -> bytes:
         for f in os.listdir(ROOT):
             if os.path.isfile(os.path.join(ROOT, f)):
                 z.write(os.path.join(ROOT, f), f)
+        z.write(os.path.join(ROOT, "phone", "fonts", "OFL.txt"), "phone/fonts/OFL.txt")         # (a page of the docs leads there)
     return out.getvalue()
 
 
